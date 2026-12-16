@@ -86,6 +86,8 @@
 #include "Camera.hpp"
 #include "Mouse3DController.hpp"
 #include "Tab.hpp"
+#include "ProcessQuickView.hpp"
+#include "SettingsHints.hpp"
 #include "Jobs/OrientJob.hpp"
 #include "Jobs/ArrangeJob.hpp"
 #include "Jobs/FillBedJob.hpp"
@@ -376,6 +378,9 @@ struct Sidebar::priv
 
     Search::OptionsSearcher     searcher;
     std::string ams_list_device;
+
+    // ui-next: short view of the process settings
+    ProcessQuickView* quick_view = nullptr;
 
     priv(Plater *plater) : plater(plater) {}
     ~priv();
@@ -730,20 +735,8 @@ Sidebar::Sidebar(Plater *parent)
         //spliter_1->SetBackgroundColour("#A6A9AA");
         //scrolled_sizer->Add(spliter_1, 0, wxEXPAND);
 
-        // add printer title
-        scrolled_sizer->Add(p->m_panel_printer_title, 0, wxEXPAND | wxALL, 0);
-        p->m_panel_printer_title->Bind(wxEVT_LEFT_UP, [this] (auto & e) {
-            if (p->m_panel_printer_content->GetMaxHeight() == 0)
-                p->m_panel_printer_content->SetMaxSize({-1, -1});
-            else
-                p->m_panel_printer_content->SetMaxSize({-1, 0});
-            m_scrolled_sizer->Layout();
-        });
-
-        // add spliter 2
-        auto spliter_2 = new ::StaticLine(p->scrolled);
-        spliter_2->SetLineColour("#CECECE");
-        scrolled_sizer->Add(spliter_2, 0, wxEXPAND);
+        // ui-next: no "Printer" title bar; the printer is a single compact row below.
+        p->m_panel_printer_title->Hide();
 
 
         /*************************** 2. add printer content ************************/
@@ -774,12 +767,8 @@ Sidebar::Sidebar(Plater *parent)
         wxBoxSizer* vsizer_printer = new wxBoxSizer(wxVERTICAL);
         wxBoxSizer* hsizer_printer = new wxBoxSizer(wxHORIZONTAL);
 
-        vsizer_printer->AddSpacer(FromDIP(16));
-        hsizer_printer->Add(combo_printer, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ContentMargin()));
-        hsizer_printer->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
-        hsizer_printer->Add(connection_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::IconSpacing()));
-        hsizer_printer->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
-        vsizer_printer->Add(hsizer_printer, 0, wxEXPAND, 0);
+        vsizer_printer->AddSpacer(FromDIP(10));
+        hsizer_printer->Add(combo_printer, 3, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ContentMargin()));
 
         // Bed type selection
         wxBoxSizer* bed_type_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -824,11 +813,20 @@ Sidebar::Sidebar(Plater *parent)
 
         int bed_type_idx = bed_type_value - 1;
         m_bed_type_list->Select(bed_type_idx);
-        bed_type_sizer->Add(bed_type_title, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(SidebarProps::ContentMargin()));
-        bed_type_sizer->Add(m_bed_type_list, 1, wxLEFT | wxEXPAND, FromDIP(SidebarProps::ElementSpacing()));
-        bed_type_sizer->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
-        vsizer_printer->Add(bed_type_sizer, 0, wxEXPAND | wxTOP, FromDIP(5));
-        vsizer_printer->AddSpacer(FromDIP(16));
+        // ui-next: printer, bed type and the printer buttons share one row.
+        bed_type_title->Hide();
+        m_bed_type_list->SetToolTip(_L("Bed type"));
+        hsizer_printer->Add(m_bed_type_list, 2, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
+        hsizer_printer->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
+        hsizer_printer->Add(connection_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
+        auto *printer_wizard_btn = new ScalableButton(p->m_panel_printer_content, wxID_ANY, "settings");
+        printer_wizard_btn->SetToolTip(_L("Choose printers"));
+        printer_wizard_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent &) { wxGetApp().run_wizard(ConfigWizard::RR_USER, ConfigWizard::SP_PRINTERS); });
+        hsizer_printer->Add(printer_wizard_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
+        hsizer_printer->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
+        vsizer_printer->Add(hsizer_printer, 0, wxEXPAND, 0);
+        delete bed_type_sizer;
+        vsizer_printer->AddSpacer(FromDIP(4));
 
         auto& project_config = wxGetApp().preset_bundle->project_config;
         /*const t_config_enum_values* keys_map = print_config_def.get("curr_bed_type")->enum_keys_map;
@@ -850,7 +848,7 @@ Sidebar::Sidebar(Plater *parent)
     p->m_panel_filament_title = new StaticBox(p->scrolled, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxBORDER_NONE);
     p->m_panel_filament_title->SetBackgroundColor(title_bg);
     p->m_panel_filament_title->SetBackgroundColor2(0xF1F1F1);
-    p->m_panel_filament_title->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &e) {
+    if (false) p->m_panel_filament_title->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &e) {
         if (e.GetPosition().x > (p->m_flushing_volume_btn->IsShown()
                 ? p->m_flushing_volume_btn->GetPosition().x : (p->m_bpButton_add_filament->GetPosition().x - FromDIP(30)))) // ORCA exclude area of del button from titlebar collapse/expand feature to fix undesired collapse when user spams del filament button 
             return;
@@ -873,13 +871,11 @@ Sidebar::Sidebar(Plater *parent)
 
     p->m_panel_filament_title->SetSizer( bSizer39 );
     p->m_panel_filament_title->Layout();
-    auto spliter_1 = new ::StaticLine(p->scrolled);
-    spliter_1->SetLineColour("#A6A9AA");
-    scrolled_sizer->Add(spliter_1, 0, wxEXPAND);
-    scrolled_sizer->Add(p->m_panel_filament_title, 0, wxEXPAND | wxALL, 0);
-    auto spliter_2 = new ::StaticLine(p->scrolled);
-    spliter_2->SetLineColour("#CECECE");
-    scrolled_sizer->Add(spliter_2, 0, wxEXPAND);
+    // ui-next: no "Filament" title bar; its buttons sit at the right end of the filament row.
+    p->m_filament_icon->Hide();
+    p->m_staticText_filament_settings->Hide();
+    p->m_panel_filament_title->SetBackgroundColor(*wxWHITE);
+    p->m_panel_filament_title->SetBackgroundColor2(*wxWHITE);
 
     bSizer39->AddStretchSpacer(1);
 
@@ -1038,12 +1034,15 @@ Sidebar::Sidebar(Plater *parent)
 
     //bSizer_filament_content->Add(p->sizer_filaments, 1, wxALIGN_CENTER | wxALL);
     wxSizer *sizer_filaments2 = new wxBoxSizer(wxVERTICAL);
-    sizer_filaments2->AddSpacer(FromDIP(16));
+    sizer_filaments2->AddSpacer(FromDIP(4));
     sizer_filaments2->Add(p->sizer_filaments, 0, wxEXPAND, 0);
-    sizer_filaments2->AddSpacer(FromDIP(16));
+    sizer_filaments2->AddSpacer(FromDIP(8));
     p->m_panel_filament_content->SetSizer(sizer_filaments2);
     p->m_panel_filament_content->Layout();
-    scrolled_sizer->Add(p->m_panel_filament_content, 0, wxEXPAND, 0);
+    auto *filament_row = new wxBoxSizer(wxHORIZONTAL);
+    filament_row->Add(p->m_panel_filament_content, 1, wxEXPAND, 0);
+    filament_row->Add(p->m_panel_filament_title, 0, wxALIGN_TOP | wxTOP, FromDIP(4));
+    scrolled_sizer->Add(filament_row, 0, wxEXPAND, 0);
     }
 
     {
@@ -1052,12 +1051,9 @@ Sidebar::Sidebar(Plater *parent)
     if (params_panel) {
         params_panel->get_top_panel()->Reparent(p->scrolled);
         auto spliter_1 = new ::StaticLine(p->scrolled);
-        spliter_1->SetLineColour("#A6A9AA");
-        scrolled_sizer->Add(spliter_1, 0, wxEXPAND);
+        spliter_1->SetLineColour("#EEEEEE");
+        scrolled_sizer->Add(spliter_1, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(SidebarProps::ContentMargin()));
         scrolled_sizer->Add(params_panel->get_top_panel(), 0, wxEXPAND);
-        auto spliter_2 = new ::StaticLine(p->scrolled);
-        spliter_2->SetLineColour("#CECECE");
-        scrolled_sizer->Add(spliter_2, 0, wxEXPAND);
     }
 
     //add project content
@@ -1126,6 +1122,11 @@ Sidebar::Sidebar(Plater *parent)
     if (params_panel) {
         params_panel->Reparent(p->scrolled);
         scrolled_sizer->Add(params_panel, 3, wxEXPAND);
+        // ui-next: short view (default) and its footer (warnings + "All settings")
+        p->quick_view = new ProcessQuickView(p->scrolled);
+        scrolled_sizer->Add(p->quick_view, 3, wxEXPAND);
+        scrolled_sizer->Add(p->quick_view->footer(), 0, wxEXPAND);
+        params_panel->set_quick_view(p->quick_view);
     }
 #endif
     }
@@ -1507,6 +1508,7 @@ void Sidebar::msw_rescale()
     // BBS
     //p->object_manipulation->msw_rescale();
     p->object_settings->msw_rescale();
+    if (p->quick_view) p->quick_view->msw_rescale();
     p->m_search_item->Rescale();
     p->m_search_item->GetTextCtrl()->SetSize(wxSize(-1, FromDIP(16)));
     p->m_search_bar->Layout();
@@ -1561,6 +1563,7 @@ void Sidebar::sys_color_changed()
     p->frequently_changed_parameters->sys_color_changed();
 #endif
     p->object_settings->sys_color_changed();
+    if (p->quick_view) p->quick_view->sys_color_changed();
 
     //BBS: remove print related combos
 #if 0
@@ -1599,6 +1602,9 @@ void Sidebar::jump_to_option(const std::string& opt_key, Preset::Type type, cons
 {
     //const Search::Option& opt = p->searcher.get_option(opt_key, type);
     if (type == Preset::TYPE_PRINT) {
+        // ui-next: the setting lives in the full view
+        if (ParamsPanel *pp = wxGetApp().params_panel(); pp && !pp->is_all_settings())
+            pp->show_all_settings(true);
         auto tab = dynamic_cast<TabPrintModel*>(wxGetApp().params_panel()->get_current_tab());
         if (tab && tab->has_key(opt_key)) {
             tab->activate_option(opt_key, category);
@@ -1895,6 +1901,11 @@ ObjectList* Sidebar::obj_list()
     // BBS
     //return obj_list();
     return p->m_object_list;
+}
+
+ProcessQuickView* Sidebar::quick_view()
+{
+    return p->quick_view;
 }
 
 ObjectSettings* Sidebar::obj_settings()
@@ -5239,8 +5250,11 @@ void Plater::priv::update_print_volume_state()
 
 void Plater::priv::process_validation_warning(StringObjectException const &warning) const
 {
-    if (warning.string.empty())
+    if (warning.string.empty()) {
         notification_manager->close_notification_of_type(NotificationType::ValidateWarning);
+        if (ProcessQuickView *qv = sidebar->quick_view())
+            qv->set_validation_warning({}, {}, nullptr);
+    }
     else {
         std::string text = warning.string;
         auto po = dynamic_cast<PrintObjectBase const *>(warning.object);
@@ -5281,11 +5295,15 @@ void Plater::priv::process_validation_warning(StringObjectException const &warni
         //    };
         //}
 
-        notification_manager->push_notification(
-            NotificationType::ValidateWarning,
-            NotificationManager::NotificationLevel::WarningNotificationLevel,
-            _u8L("WARNING:") + "\n" + text, hypertext, action_fn
-        );
+        // ui-next: validation warnings are shown in the settings sidebar instead of over the 3D scene.
+        if (ProcessQuickView *qv = sidebar->quick_view())
+            qv->set_validation_warning(text, hypertext, action_fn);
+        else
+            notification_manager->push_notification(
+                NotificationType::ValidateWarning,
+                NotificationManager::NotificationLevel::WarningNotificationLevel,
+                _u8L("WARNING:") + "\n" + text, hypertext, action_fn
+            );
     }
 }
 

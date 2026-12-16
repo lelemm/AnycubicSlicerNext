@@ -1,0 +1,101 @@
+{
+  "section:profile": {
+    "title": "Perfil de processo",
+    "text": "Conjunto pronto de ajustes para esta impressora e este bico. O número é a altura de cada camada, em milímetros.",
+    "less": { "label": "Número menor · mais fino", "text": "Curvas e detalhes mais lisos. A impressão demora bem mais." },
+    "more": { "label": "Número maior · mais grosso", "text": "Bem mais rápido. Degraus visíveis em superfícies inclinadas." }
+  },
+  "section:most_used": {
+    "title": "Mais usados",
+    "text": "Os ajustes que mais mudam de uma peça para outra. Todo o resto continua em “Todos os ajustes”, com busca."
+  },
+  "section:changed": {
+    "title": "Alterado no perfil",
+    "text": "O que você mudou em relação ao perfil escolhido, com o valor original antes da seta. “Salvar” guarda as mudanças em um perfil seu; “Desfazer” volta aos valores do perfil."
+  },
+  "section:scope": {
+    "title": "Onde o ajuste vale",
+    "text": "Em “Projeto”, o ajuste vale para tudo. Com um objeto escolhido, vale só para ele e passa por cima do valor do projeto."
+  },
+  "wall_loops": {
+    "title": "Paredes",
+    "text": "Número de voltas de contorno em cada camada. É o que mais pesa na resistência da peça.",
+    "less": { "label": "Menos voltas", "text": "Mais rápido e mais leve. Peça mais frágil; o preenchimento pode marcar a superfície." },
+    "more": { "label": "Mais voltas", "text": "Mais resistente e mais vedada. Gasta mais tempo e filamento." },
+    "usual": [2, 4]
+  },
+  "sparse_infill_density": {
+    "title": "Preenchimento",
+    "text": "Quanto do interior da peça é preenchido. 100% deixa a peça maciça.",
+    "less": { "label": "Menos", "text": "Leve e rápido. Topos grandes podem ceder; pouca rigidez." },
+    "more": { "label": "Mais", "text": "Mais rígido e pesado. Acima de uns 40% o ganho de resistência fica pequeno." },
+    "usual": [10, 40]
+  },
+  "sparse_infill_pattern": {
+    "title": "Padrão do preenchimento",
+    "text": "O desenho usado por dentro da peça. Muda a resistência em cada direção e o tempo.",
+    "options": [
+      ["gyroid", "resistência parecida em todas as direções; um pouco mais lento."],
+      ["grid", "rápido e simples; as linhas se cruzam na mesma camada."],
+      ["honeycomb", "bem rígido; gasta mais tempo e filamento."]
+    ]
+  },
+  "enable_support": {
+    "title": "Suportes",
+    "text": "Estruturas removíveis que seguram partes suspensas durante a impressão.",
+    "less": { "label": "Desligado", "text": "Sem marcas e sem desperdício. Saliências muito inclinadas e pontes longas podem cair." },
+    "more": { "label": "Ligado", "text": "Segura saliências e pontes. Deixa marca onde encosta e gasta filamento e tempo." }
+  },
+  "brim_type": {
+    "title": "Brim",
+    "text": "Aba de uma camada em volta da base, para a peça não soltar da mesa.",
+    "options": [
+      ["auto_brim", "o fatiador calcula a largura pelo formato da base."],
+      ["no_brim", "base limpa; peças altas ou de base pequena podem descolar."],
+      ["outer_only", "segura cantos e reduz empenamento; precisa ser removido depois."]
+    ]
+  },
+  "layer_height": {
+    "title": "Altura de camada",
+    "text": "Espessura de cada camada. Trocar o perfil na faixa de perfis muda este valor junto com os ajustes que dependem dele.",
+    "less": { "label": "Menor", "text": "Mais detalhe e curvas mais lisas. Mais camadas, mais tempo." },
+    "more": { "label": "Maior", "text": "Mais rápido. Degraus visíveis; limite dado pelo bico." }
+  },
+  "seam_position": {
+    "title": "Posição da costura",
+    "text": "Ponto onde cada volta da parede externa começa e termina. Sempre fica uma pequena marca.",
+    "options": [
+      ["aligned", "concentra a marca em uma linha vertical."],
+      ["back", "esconde a marca na parte de trás da peça."],
+      ["random", "espalha a marca; sem linha, superfície levemente irregular."]
+    ]
+  },
+  "precise_outer_wall": {
+    "title": "Parede precisa",
+    "text": "Ajusta o espaçamento da parede externa para melhorar a precisão das medidas e a regularidade das camadas. É ignorada quando a ordem de paredes é externa-interna ou interna-externa-interna."
+  },
+  "category:Quality": {
+    "title": "Qualidade",
+    "text": "O que define a aparência externa: altura de camada, largura de linha, costura e precisão das paredes."
+  },
+  "category:Strength": {
+    "title": "Resistência",
+    "text": "Quanto material vai na peça e onde: paredes, camadas de topo e base, preenchimento."
+  },
+  "category:Speed": {
+    "title": "Velocidade",
+    "text": "Velocidade e aceleração de cada tipo de linha. Mexe no tempo de impressão e no acabamento."
+  },
+  "category:Support": {
+    "title": "Suporte",
+    "text": "Estruturas sob partes suspensas: quando gerar, o tipo, a distância até a peça e a interface de contato."
+  },
+  "category:Multimaterial": {
+    "title": "Multimaterial",
+    "text": "Troca de filamento durante a impressão: torre de purga, volume de limpeza e ordem de uso."
+  },
+  "category:Others": {
+    "title": "Outros",
+    "text": "Aderência à mesa (saia e brim), modos especiais como vaso e fuzzy skin, G-code e notas."
+  }
+}

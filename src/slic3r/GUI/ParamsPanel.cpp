@@ -17,6 +17,9 @@
 #include "Widgets/SwitchButton.hpp"
 #include "Widgets/Button.hpp"
 #include "GUI_Factories.hpp"
+#include "ProcessQuickView.hpp"
+#include "SettingsHints.hpp"
+#include "Selection.hpp"
 
 
 namespace Slic3r {
@@ -207,23 +210,32 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
     if (dynamic_cast<Notebook*>(parent)) {
         // BBS: new layout
         m_top_panel = new StaticBox(this, wxID_ANY, wxDefaultPosition);
-        m_top_panel->SetBackgroundColor(0xF8F8F8);
-        m_top_panel->SetBackgroundColor2(0xF1F1F1);
+        // ui-next: plain header ("Settings  [Project | object]"), no title-bar gradient
+        m_top_panel->SetBackgroundColor(0xFFFFFF);
+        m_top_panel->SetBackgroundColor2(0xFFFFFF);
 
         m_process_icon = new ScalableButton(m_top_panel, wxID_ANY, "process");
+        m_process_icon->Hide();
 
-        m_title_label = new Label(m_top_panel, _L("Process"));
+        m_title_label = new Label(m_top_panel, Label::Head_14, _L("Settings"));
+        m_back_btn = new wxStaticText(m_top_panel, wxID_ANY, wxString::FromUTF8("\u2039 ") + _L("Back"));
+        m_back_btn->SetFont(Label::Body_13);
+        m_back_btn->SetForegroundColour(wxColour("#009688"));
+        m_back_btn->SetCursor(wxCURSOR_HAND);
+        m_back_btn->SetToolTip(_L("Back to the short view"));
+        m_back_btn->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &e) { e.Skip(); CallAfter([this]() { show_all_settings(false); }); });
 
         //int width, height;
         // BBS: new layout
         m_mode_region = new SwitchButton(m_top_panel);
         m_mode_region->SetMaxSize({em_unit(this) * 12, -1});
-        m_mode_region->SetLabels(_L("Global"), _L("Objects"));
+        m_mode_region->SetLabels(_L("Project"), _L("Object"));
+        SettingsHints::get().bind_hover(m_mode_region, "section:scope");
         //m_mode_region->GetSize(&width, &height);
         m_tips_arrow = new ScalableButton(m_top_panel, wxID_ANY, "tips_arrow");
         m_tips_arrow->Hide();
 
-        m_title_view = new Label(m_top_panel, Label::Body_12, _L("Advance")); // ORCA match size with advanced toggle on tab.cpp m_static_title
+        m_title_view = new Label(m_top_panel, Label::Body_12, _L("Advanced settings")); // ORCA match size with advanced toggle on tab.cpp m_static_title
         m_mode_view = new SwitchButton(m_top_panel, wxID_ABOUT);
 
         // BBS: new layout
@@ -357,29 +369,37 @@ void ParamsPanel::create_layout()
     m_left_sizer->SetMinSize( wxSize(40 * em_unit(this), -1 ) );
 
     if (m_top_panel) {
+        // Row 1: "Settings" + Project/Object switch.
         m_mode_sizer = new wxBoxSizer( wxHORIZONTAL );
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::TitlebarMargin()));
-        m_mode_sizer->Add(m_process_icon, 0, wxALIGN_CENTER);
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ElementSpacing()));
+        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
         m_mode_sizer->Add( m_title_label, 0, wxALIGN_CENTER );
-        m_mode_sizer->AddStretchSpacer(2);
-        m_mode_sizer->Add(m_mode_region, 0, wxALIGN_CENTER);
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ElementSpacing()));
+        m_mode_sizer->AddStretchSpacer(1);
         m_mode_sizer->Add(m_tips_arrow, 0, wxALIGN_CENTER);
-        m_mode_sizer->AddStretchSpacer(8);
-        m_mode_sizer->Add( m_title_view, 0, wxALIGN_CENTER );
         m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ElementSpacing()));
-        m_mode_sizer->Add(m_mode_view, 0, wxALIGN_CENTER);
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ElementSpacing() * 6)); // ORCA using spacer prevents shaky mode_view when tips_arrow highlighting mode_region instead using AddStretchSpacer
-        m_mode_sizer->Add(m_setting_btn, 0, wxALIGN_CENTER);
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::IconSpacing()));
-        m_mode_sizer->Add(m_compare_btn, 0, wxALIGN_CENTER);
+        m_mode_sizer->Add(m_mode_region, 0, wxALIGN_CENTER);
+        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
+        m_mode_sizer->SetMinSize(-1, FromDIP(36));
 
-        m_mode_sizer->AddSpacer(FromDIP(SidebarProps::TitlebarMargin()));
-        //m_mode_sizer->Add( m_search_btn, 0, wxALIGN_CENTER );
-        //m_mode_sizer->AddSpacer(16);
-        m_mode_sizer->SetMinSize(-1, FromDIP(30));
-        m_top_panel->SetSizer(m_mode_sizer);
+        // Row 2 (full view only): Back + Advanced toggle + object table + compare.
+        m_full_row = new wxBoxSizer(wxHORIZONTAL);
+        m_full_row->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
+        m_full_row->Add(m_back_btn, 0, wxALIGN_CENTER);
+        m_full_row->AddStretchSpacer(1);
+        m_full_row->Add( m_title_view, 0, wxALIGN_CENTER );
+        m_full_row->AddSpacer(FromDIP(SidebarProps::ElementSpacing()));
+        m_full_row->Add(m_mode_view, 0, wxALIGN_CENTER);
+        m_full_row->AddSpacer(FromDIP(SidebarProps::IconSpacing() * 2));
+        m_full_row->Add(m_setting_btn, 0, wxALIGN_CENTER);
+        m_full_row->AddSpacer(FromDIP(SidebarProps::IconSpacing()));
+        m_full_row->Add(m_compare_btn, 0, wxALIGN_CENTER);
+        m_full_row->AddSpacer(FromDIP(SidebarProps::ContentMargin()));
+        m_full_row->SetMinSize(-1, FromDIP(28));
+
+        auto *header = new wxBoxSizer(wxVERTICAL);
+        header->Add(m_mode_sizer, 0, wxEXPAND | wxTOP, FromDIP(4));
+        header->Add(m_full_row, 0, wxEXPAND | wxBOTTOM, FromDIP(4));
+        m_top_panel->SetSizer(header);
+
         //m_left_sizer->Add( m_top_panel, 0, wxEXPAND );
     }
 
@@ -566,6 +586,7 @@ void ParamsPanel::set_active_tab(wxPanel* tab)
         }
         Show(cur_tab != nullptr);
         wxGetApp().sidebar().show_object_list(m_mode_region->GetValue());
+        apply_view_mode();
         if (m_current_tab == cur_tab)
             return;
         if (cur_tab)
@@ -661,6 +682,73 @@ void ParamsPanel::msw_rescale()
     }
     //((Button*)m_export_to_file)->Rescale();
     //((Button*)m_import_from_file)->Rescale();
+}
+
+void ParamsPanel::show_all_settings(bool all)
+{
+    m_all_settings = all;
+    if (!m_top_panel || !m_mode_region)
+        return;
+    wxWindowUpdateLocker locker(GetParent());
+    set_active_tab(nullptr);
+    apply_view_mode();
+}
+
+void ParamsPanel::apply_view_mode()
+{
+    if (!m_top_panel || !m_mode_region)
+        return;
+    const bool object_scope = m_mode_region->GetValue();
+    const bool short_view   = m_quick_view && !object_scope && !m_all_settings;
+    if (m_quick_view) {
+        m_quick_view->Show(short_view);
+        m_quick_view->show_all_settings_button(short_view);
+        if (short_view)
+            m_quick_view->schedule_update();
+    }
+    if (short_view)
+        Show(false);
+    if (m_full_row) {
+        m_full_row->ShowItems(!short_view);
+        m_back_btn->Show(!object_scope && m_all_settings && m_quick_view);
+        m_title_view->Show(!short_view);
+        m_mode_view->Show(!short_view);
+    }
+    SettingsHints::get().hide();
+    update_scope_label();
+    m_top_panel->Layout();
+    if (GetParent())
+        GetParent()->Layout();
+}
+
+void ParamsPanel::schedule_scope_label_update()
+{
+    if (m_scope_update_pending || !m_mode_region)
+        return;
+    m_scope_update_pending = true;
+    CallAfter([this]() {
+        m_scope_update_pending = false;
+        update_scope_label();
+    });
+}
+
+void ParamsPanel::update_scope_label()
+{
+    if (!m_mode_region || !wxGetApp().plater())
+        return;
+    wxString name = _L("Object");
+    const Selection &sel = wxGetApp().plater()->get_selection();
+    const int idx = sel.get_object_idx();
+    const auto &objects = wxGetApp().model().objects;
+    if (idx >= 0 && idx < int(objects.size()))
+        name = from_u8(objects[idx]->name);
+    if (name.length() > 16)
+        name = name.Left(15) + wxString::FromUTF8("\u2026");
+    if (name == m_scope_object_label)
+        return;
+    m_scope_object_label = name;
+    m_mode_region->SetLabels(_L("Project"), name);
+    m_top_panel->Layout();
 }
 
 void ParamsPanel::switch_to_global()

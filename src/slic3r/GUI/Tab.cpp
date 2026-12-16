@@ -1,6 +1,7 @@
 // #include "libslic3r/GCodeSender.hpp"
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
+#include "ProcessQuickView.hpp"
 #include "PresetHints.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -892,6 +893,11 @@ void Tab::update_changed_ui()
     });
     // BBS:
     update_undo_buttons();
+
+    // ui-next: keep the sidebar short view (most used, changed list, profile strip) in sync
+    if (m_type == Preset::TYPE_PRINT && wxGetApp().plater())
+        if (ProcessQuickView *qv = wxGetApp().sidebar().quick_view())
+            qv->schedule_update();
 }
 
 void Tab::init_options_list()

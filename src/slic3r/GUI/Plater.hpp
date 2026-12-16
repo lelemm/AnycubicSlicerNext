@@ -116,6 +116,8 @@ public:
     static int ElementSpacing();
 };
 
+class ProcessQuickView;
+
 class Sidebar : public wxPanel
 {
     ConfigOptionMode    m_mode;
@@ -163,6 +165,7 @@ public:
 
     ObjectList*             obj_list();
     ObjectSettings*         obj_settings();
+    ProcessQuickView*       quick_view();
     ObjectLayers*           obj_layers();
     wxPanel*                scrolled_panel();
     wxPanel* print_panel();

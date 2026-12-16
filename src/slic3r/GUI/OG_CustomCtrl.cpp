@@ -1,6 +1,7 @@
 #include "OG_CustomCtrl.hpp"
 #include "OptionsGroup.hpp"
 #include "MarkdownTip.hpp"
+#include "SettingsHints.hpp"
 #include "Plater.hpp"
 #include "GUI_App.hpp"
 #include "MsgDialog.hpp"
@@ -402,6 +403,21 @@ void OG_CustomCtrl::OnMotion(wxMouseEvent& event)
             break;
     }
 
+    // ui-next: rich hint card for options that have an entry in resources/hints
+    bool hint_shown = false;
+    if (focusedLine && !focusedLine->og_line.get_options().empty()) {
+        std::string key = focusedLine->og_line.get_options().front().opt_id;
+        key = key.substr(0, key.find('#'));
+        wxRect label_rect = focusedLine->rect_label;
+        label_rect.SetPosition(ClientToScreen(label_rect.GetPosition()));
+        hint_shown = SettingsHints::get().show_for_option(key, label_rect);
+    }
+    if (!hint_shown)
+        SettingsHints::get().hide();
+    if (hint_shown) {
+        tooltip.clear();
+        MarkdownTip::ShowTip("", "", {});
+    } else
     // Set tooltips with information for each icon
     // BBS: markdown tip
     if (!markdowntip.empty()) {
@@ -479,6 +495,7 @@ void OG_CustomCtrl::OnLeaveWin(wxMouseEvent& event)
 
     // BBS: markdown tip
     MarkdownTip::ShowTip("", "", {});
+    SettingsHints::get().hide();
 
     Refresh();
     Update();

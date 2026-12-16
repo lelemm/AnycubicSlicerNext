@@ -325,6 +325,10 @@ set(SLIC3R_GUI_SOURCES
     GUI/ParamsDialog.hpp
     GUI/ParamsPanel.cpp
     GUI/ParamsPanel.hpp
+    GUI/ProcessQuickView.cpp
+    GUI/ProcessQuickView.hpp
+    GUI/SettingsHints.cpp
+    GUI/SettingsHints.hpp
     GUI/PartPlate.cpp
     GUI/PartPlate.hpp
     GUI/PhysicalPrinterDialog.cpp

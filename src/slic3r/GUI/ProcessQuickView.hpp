@@ -1,0 +1,89 @@
+#pragma once
+
+// ui-next: short view of the process settings shown in the Prepare sidebar.
+// Profile strip (system process presets of the selected printer), the most
+// used options (real option editors bound to the edited print preset), the
+// list of options changed from the selected preset with Save / Discard, and
+// the validation warnings with their jump-to-setting link.
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <wx/scrolwin.h>
+#include <wx/panel.h>
+
+class wxBoxSizer;
+class wxStaticText;
+class wxGridSizer;
+class Button;
+class Label;
+
+namespace Slic3r {
+namespace GUI {
+
+class ConfigOptionsGroup;
+
+class ProcessQuickView : public wxScrolledWindow
+{
+public:
+    explicit ProcessQuickView(wxWindow *parent);
+    ~ProcessQuickView() override;
+
+    // Footer lives in the sidebar below the settings (visible in short and full view):
+    // validation warnings + "All settings" button.
+    wxPanel *footer() { return m_footer; }
+
+    // Coalesced refresh of everything that depends on the print preset.
+    void schedule_update();
+    void update_now();
+
+    // Validation warning mirrored from Plater (empty text clears it).
+    void set_validation_warning(const std::string &text, const std::string &link, std::function<bool(wxEvtHandler *)> action);
+
+    void show_all_settings_button(bool show);
+    void sys_color_changed();
+    void msw_rescale();
+
+private:
+    void build();
+    void build_footer(wxWindow *footer_parent);
+    void rebuild_profiles();
+    void rebuild_changes();
+    void create_most_used();
+    void reload_most_used();
+    void apply_colours();
+
+    wxBoxSizer   *m_main_sizer      = nullptr;
+    // profile strip
+    wxStaticText *m_profile_title   = nullptr;
+    wxPanel      *m_profile_panel   = nullptr;
+    wxStaticText *m_profile_less    = nullptr;
+    wxStaticText *m_profile_more    = nullptr;
+    wxStaticText *m_profile_note    = nullptr;
+    std::vector<std::pair<double, std::string>> m_profile_names; // layer height, preset name (sorted)
+    // most used
+    wxStaticText *m_used_title      = nullptr;
+    wxPanel      *m_used_panel      = nullptr;
+    std::shared_ptr<ConfigOptionsGroup> m_og;
+    // changes
+    wxPanel      *m_changes_header  = nullptr;
+    wxStaticText *m_changes_title   = nullptr;
+    wxStaticText *m_save_link       = nullptr;
+    wxStaticText *m_discard_link    = nullptr;
+    wxPanel      *m_changes_list    = nullptr;
+    // footer
+    wxPanel      *m_footer          = nullptr;
+    wxPanel      *m_warning_box     = nullptr;
+    wxStaticText *m_warning_text    = nullptr;
+    wxStaticText *m_warning_link    = nullptr;
+    std::function<bool(wxEvtHandler *)> m_warning_action;
+    Button       *m_all_btn         = nullptr;
+
+    wxColour      m_clr_modified;
+    bool          m_update_pending  = false;
+};
+
+} // namespace GUI
+} // namespace Slic3r

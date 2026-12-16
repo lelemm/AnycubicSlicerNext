@@ -1,6 +1,7 @@
 #include "libslic3r/libslic3r.h"
 #include "libslic3r/PresetBundle.hpp"
 #include "GUI_ObjectList.hpp"
+#include "ParamsPanel.hpp"
 #include "GUI_Factories.hpp"
 //#include "GUI_ObjectLayers.hpp"
 #include "GUI_App.hpp"
@@ -1016,6 +1017,9 @@ void ObjectList::update_name_in_list(int obj_idx, int vol_idx) const
 void ObjectList::selection_changed()
 {
     if (m_prevent_list_events) return;
+
+    // ui-next: "Project | <object name>" switch in the settings sidebar
+    if (wxGetApp().params_panel()) wxGetApp().params_panel()->schedule_scope_label_update();
 
     fix_multiselection_conflicts();
 
@@ -4392,6 +4396,8 @@ int ObjectList::get_selected_layers_range_idx() const
 
 void ObjectList::update_selections()
 {
+    // ui-next: "Project | <object name>" switch in the settings sidebar
+    if (wxGetApp().params_panel()) wxGetApp().params_panel()->schedule_scope_label_update();
     const Selection& selection = scene_selection();
     wxDataViewItemArray sels;
 

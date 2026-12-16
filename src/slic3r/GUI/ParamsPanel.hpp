@@ -33,11 +33,14 @@
 
 class SwitchButton;
 class StaticBox;
+class Label;
 
 #define TIPS_DIALOG_BUTTON_SIZE wxSize(FromDIP(60), FromDIP(24))
 
 namespace Slic3r {
 namespace GUI {
+
+class ProcessQuickView;
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -125,6 +128,14 @@ class ParamsPanel : public wxPanel
 
         bool m_has_object_config { false };
 
+        // ui-next: short view / all settings
+        ProcessQuickView* m_quick_view { nullptr };
+        bool m_all_settings { false };
+        wxStaticText* m_back_btn { nullptr };
+        wxBoxSizer* m_full_row { nullptr };
+        wxString m_scope_object_label;
+        bool m_scope_update_pending { false };
+
         struct Highlighter
         {
             void set_timer_owner(wxEvtHandler *owner, int timerid = wxID_ANY);
@@ -162,6 +173,16 @@ class ParamsPanel : public wxPanel
         void switch_to_object_if_has_object_configs();
 
         StaticBox* get_top_panel() { return m_top_panel; }
+
+        // ui-next: short view of the process settings in the sidebar
+        void set_quick_view(ProcessQuickView* view) { m_quick_view = view; }
+        ProcessQuickView* quick_view() { return m_quick_view; }
+        void show_all_settings(bool all);
+        bool is_all_settings() const { return m_all_settings; }
+        void apply_view_mode();
+        // "Project | <selected object name>"
+        void schedule_scope_label_update();
+        void update_scope_label();
 
         wxPanel* filament_panel() { return m_tab_filament; }
 

@@ -1,0 +1,101 @@
+{
+  "section:profile": {
+    "title": "Process profile",
+    "text": "A ready-made set of settings for this printer and nozzle. The number is the height of each layer, in millimetres.",
+    "less": { "label": "Smaller number · finer", "text": "Smoother curves and details. The print takes much longer." },
+    "more": { "label": "Larger number · coarser", "text": "Much faster. Visible steps on sloped surfaces." }
+  },
+  "section:most_used": {
+    "title": "Most used",
+    "text": "The settings that change most from one part to the next. Everything else is still in “All settings”, with search."
+  },
+  "section:changed": {
+    "title": "Changed in profile",
+    "text": "What you changed compared with the selected profile, with the original value before the arrow. “Save” keeps the changes in a profile of your own; “Discard” goes back to the profile's values."
+  },
+  "section:scope": {
+    "title": "Where the setting applies",
+    "text": "In “Project”, a setting applies to everything. With an object chosen, it applies only to that object and overrides the project value."
+  },
+  "wall_loops": {
+    "title": "Walls",
+    "text": "Number of perimeter loops in each layer. It is what matters most for the strength of the part.",
+    "less": { "label": "Fewer loops", "text": "Faster and lighter. Weaker part; the infill may show through the surface." },
+    "more": { "label": "More loops", "text": "Stronger and better sealed. Uses more time and filament." },
+    "usual": [2, 4]
+  },
+  "sparse_infill_density": {
+    "title": "Infill",
+    "text": "How much of the inside of the part is filled. 100% makes the part solid.",
+    "less": { "label": "Less", "text": "Light and fast. Large top surfaces may sag; little stiffness." },
+    "more": { "label": "More", "text": "Stiffer and heavier. Above about 40% the strength gain is small." },
+    "usual": [10, 40]
+  },
+  "sparse_infill_pattern": {
+    "title": "Infill pattern",
+    "text": "The shape used inside the part. It changes strength in each direction and the print time.",
+    "options": [
+      ["gyroid", "similar strength in every direction; a little slower."],
+      ["grid", "fast and simple; lines cross within the same layer."],
+      ["honeycomb", "very stiff; uses more time and filament."]
+    ]
+  },
+  "enable_support": {
+    "title": "Supports",
+    "text": "Removable structures that hold up overhanging parts during the print.",
+    "less": { "label": "Off", "text": "No marks and no waste. Steep overhangs and long bridges may droop." },
+    "more": { "label": "On", "text": "Holds overhangs and bridges. Leaves marks where it touches and uses filament and time." }
+  },
+  "brim_type": {
+    "title": "Brim",
+    "text": "A one-layer flange around the base so the part does not come loose from the bed.",
+    "options": [
+      ["auto_brim", "the slicer works out the width from the shape of the base."],
+      ["no_brim", "clean base; tall parts or parts with a small base may come loose."],
+      ["outer_only", "holds corners and reduces warping; has to be removed afterwards."]
+    ]
+  },
+  "layer_height": {
+    "title": "Layer height",
+    "text": "Thickness of each layer. Changing the profile in the profile strip changes this value together with the settings that depend on it.",
+    "less": { "label": "Smaller", "text": "More detail and smoother curves. More layers, more time." },
+    "more": { "label": "Larger", "text": "Faster. Visible steps; the limit is set by the nozzle." }
+  },
+  "seam_position": {
+    "title": "Seam position",
+    "text": "Point where each loop of the outer wall starts and ends. A small mark always remains.",
+    "options": [
+      ["aligned", "concentrates the mark on one vertical line."],
+      ["back", "hides the mark at the back of the part."],
+      ["random", "scatters the mark; no line, slightly uneven surface."]
+    ]
+  },
+  "precise_outer_wall": {
+    "title": "Precise wall",
+    "text": "Adjusts the spacing of the outer wall to improve dimensional accuracy and layer consistency. It is ignored when the wall order is outer-inner or inner-outer-inner."
+  },
+  "category:Quality": {
+    "title": "Quality",
+    "text": "What defines the outside look: layer height, line width, seam and wall precision."
+  },
+  "category:Strength": {
+    "title": "Strength",
+    "text": "How much material goes into the part and where: walls, top and bottom layers, infill."
+  },
+  "category:Speed": {
+    "title": "Speed",
+    "text": "Speed and acceleration of each kind of line. Affects print time and finish."
+  },
+  "category:Support": {
+    "title": "Support",
+    "text": "Structures under overhanging parts: when to generate them, the type, the distance to the part and the contact interface."
+  },
+  "category:Multimaterial": {
+    "title": "Multimaterial",
+    "text": "Filament changes during the print: prime tower, flushing volume and order of use."
+  },
+  "category:Others": {
+    "title": "Others",
+    "text": "Bed adhesion (skirt and brim), special modes such as vase and fuzzy skin, G-code and notes."
+  }
+}
