@@ -4,13 +4,16 @@
  *      models:"[Model++0.4][...]" or "" (= any printer), selected}}, network_plugin_install, network_plugin_compability}
  * Out: save_userguide_filaments {filament:[full preset names]}; then 4orca (Next) or user_guide_finish (Finish) —
  *      same messages and rules as the previous page.
- * Filaments are grouped by vendor + type + short name (name before "@"), as before. The list starts on
+ * Filaments are grouped by short name (name before "@"); the old page grouped by vendor + type + short name but
+ * saved by short name, which showed duplicates when the same filament had presets under two vendors. The list starts on
  * "For your printer": presets made for the selected printer(s) plus the printer's default materials. "All compatible"
  * adds the generic presets that work on any printer. Type / brand filters are collapsed by default.
  */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  function bind(id, ev, fn) { var e = $(id); if (e) e.addEventListener(ev, fn); }
+  var ONLY = document.body.dataset.mode === "only";   // 23/index.html: filaments dialog opened from the app
   var t = G.t;
   var profile = null;
   var groups = [];          // [{key, short, vendor, type, explicit, rec, universal, printers:Set, on}]
@@ -38,13 +41,14 @@
       var matched = tokens.filter(function (x) { return fm.indexOf(x.tok) >= 0; });
       if (fm !== "" && !matched.length) return;           // not for the selected printers
       var short = shortName(f.name || name);
-      var key = (f.vendor || "") + "|" + (f.type || "") + "|" + short;
+      // one row per short name: the selection is saved by short name anyway (see saveSelection)
+      var key = short;
       var g = byKey[key];
       if (!g) {
         g = byKey[key] = { key: key, short: short, vendor: f.vendor || "", type: f.type || "", explicit: false, rec: false,
                            universal: false, printers: new Set(), on: false };
         groups.push(g);
-      }
+      } else if ((g.vendor === "Generic" || !g.vendor) && f.vendor && f.vendor !== "Generic") g.vendor = f.vendor;
       if (fm === "") g.universal = true;
       if (matched.length) { g.explicit = true; matched.forEach(function (x) { g.printers.add(x.model); }); }
       if (defaults.has(f.name || name) || defaultsShort.has(short)) g.rec = true;
@@ -70,8 +74,7 @@
     makeChips($("chipsPrinter"), printerNames, fPrinter);
 
     var lowPlugin = p.network_plugin_install != "1" || (p.network_plugin_install == "1" && p.network_plugin_compability == "0");
-    $("finish").hidden = lowPlugin;
-    $("next").hidden = !lowPlugin;
+    if (!ONLY) { $("finish").hidden = lowPlugin; $("next").hidden = !lowPlugin; }
 
     $("loading").hidden = true;
     renderFilterChips();
@@ -150,7 +153,8 @@
       var nm = G.el("div", "nm", g.short); nm.title = g.short; tx.appendChild(nm);
       var sub = G.el("div", "sub");
       sub.appendChild(G.el("span", "badge", g.type));
-      if (g.vendor && g.short.toLowerCase().indexOf(g.vendor.toLowerCase()) !== 0) sub.appendChild(G.el("span", null, g.vendor));
+      // brand only when it adds something ("Generic" is also the vendor of the Anycubic presets in the profiles)
+      if (g.vendor && g.vendor !== "Generic" && g.short.toLowerCase().indexOf(g.vendor.toLowerCase()) !== 0) sub.appendChild(G.el("span", null, g.vendor));
       if (g.rec) sub.appendChild(G.el("span", "badge rec", t("fila.recommended")));
       tx.appendChild(sub);
       row.appendChild(tx);
@@ -175,10 +179,32 @@
 
   function setScope(s) {
     scope = s;
+    var custom = s === "custom";
+    ["body"].forEach(function (id) { $(id).hidden = custom; });
+    if ($("custom")) $("custom").hidden = !custom;
+    $("filtersBtn").hidden = custom; $("q").closest(".field").hidden = custom;
+    if (custom) { $("filters").hidden = true; $("filtersBtn").setAttribute("aria-expanded", "false"); }
     $("scope").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.scope === s ? "true" : "false"); });
+    if (custom) return;
     renderFilterChips();
     render();
   }
+
+  /* ---------- custom filaments (dialog mode only) ---------- */
+  function renderCustom(list) {
+    var box = $("customList"); if (!box) return;
+    box.textContent = "";
+    (list || []).forEach(function (it) {
+      var row = G.el("div", "citem");
+      var nm = G.el("div", "nm", it.name); nm.title = it.name; row.appendChild(nm);
+      var b = G.el("button", "btn sm", t("fila.edit")); b.type = "button";
+      b.addEventListener("click", function () { G.send("modify_custom_filament", undefined, { id: it.id }); });
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+    $("customEmpty").hidden = (list || []).length > 0;
+  }
+  G.on("update_custom_filaments", function (msg) { renderCustom(msg.data); });
 
   /* ---------- leaving the page ---------- */
   function saveSelection() {
@@ -194,6 +220,9 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     $("scope").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setScope(b.dataset.scope); });
+    bind("customNew", "click", function () { G.send("create_custom_filament"); });
+    bind("cancel", "click", function () { G.send("user_guide_cancel", {}); });
+    bind("confirm", "click", function () { if (saveSelection()) G.send("user_guide_finish", { action: "finish" }); });
     $("q").addEventListener("input", function () { query = this.value; render(); });
     $("qx").addEventListener("click", function () { query = ""; $("q").value = ""; render(); $("q").focus(); });
     $("filtersBtn").addEventListener("click", function () {
@@ -204,9 +233,9 @@
     $("clearFilters").addEventListener("click", function () { fType.clear(); fBrand.clear(); fPrinter.clear(); renderFilterChips(); makeChipsPrinterAgain(); render(); });
     $("selShown").addEventListener("click", function () { visible().forEach(function (g) { g.on = true; }); render(); });
     $("clearSel").addEventListener("click", function () { groups.forEach(function (g) { g.on = false; }); render(); });
-    $("back").addEventListener("click", function () { G.go("21"); });
-    $("next").addEventListener("click", function () { if (saveSelection()) G.go("4orca"); });
-    $("finish").addEventListener("click", function () {
+    bind("back", "click", function () { G.go("21"); });
+    bind("next", "click", function () { if (saveSelection()) G.go("4orca"); });
+    bind("finish", "click", function () {
       if (saveSelection()) G.send("user_guide_finish", { action: "finish" });
     });
     $("needOk").addEventListener("click", function () { useRecommended(); $("need").hidden = true; render(); });
@@ -214,6 +243,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("need").hidden = true; });
 
     G.send("request_userguide_profile");
+    if (ONLY) G.send("request_custom_filaments");
   });
 
   function makeChipsPrinterAgain() {

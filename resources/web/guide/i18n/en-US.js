@@ -1,5 +1,10 @@
 /* Setup wizard strings — English (US). Keys are shared with pt-BR.js. */
 (window.GUIDE_I18N = window.GUIDE_I18N || {})["en-US"] = {
+  "common.confirm": "Confirm",
+  "fila.custom": "Custom",
+  "fila.customNew": "New custom filament",
+  "fila.customEmpty": "No custom filaments yet.",
+  "fila.edit": "Edit",
   "common.back": "Back",
   "common.next": "Next",
   "common.finish": "Finish",

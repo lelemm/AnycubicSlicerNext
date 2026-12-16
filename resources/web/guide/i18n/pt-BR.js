@@ -1,5 +1,10 @@
 /* Textos do assistente de configuração — português do Brasil. Mesmas chaves de en-US.js. */
 (window.GUIDE_I18N = window.GUIDE_I18N || {})["pt-BR"] = {
+  "common.confirm": "Confirmar",
+  "fila.custom": "Personalizados",
+  "fila.customNew": "Novo filamento personalizado",
+  "fila.customEmpty": "Nenhum filamento personalizado ainda.",
+  "fila.edit": "Editar",
   "common.back": "Voltar",
   "common.next": "Avançar",
   "common.finish": "Concluir",

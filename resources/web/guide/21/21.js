@@ -6,6 +6,8 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  function bind(id, ev, fn) { var e = $(id); if (e) e.addEventListener(ev, fn); }
+  var ONLY = document.body.dataset.mode === "only";   // 24/index.html: printer dialog opened from the app
   var t = G.t;
   var models = [];
   var sel = {};            // model -> Set of nozzles
@@ -117,16 +119,19 @@
     }).join(", ");
   }
 
-  function next() {
+  function next() { if (save()) G.go("22"); }
+  function confirm() { if (save()) G.send("user_guide_finish", { action: "finish" }); }
+
+  function save() {
     var data = {}, total = 0;
     chosen().forEach(function (m) {
       var nz = Array.from(sel[m.model]);
       data[m.model] = { model: m.model, nozzle_diameter: nz.join(";"), vendor: m.vendor };
       total += nz.length;
     });
-    if (!total) { updateInfo(t("printer.need")); return; }
+    if (!total) { updateInfo(t("printer.need")); return false; }
     G.send("save_userguide_models", data);
-    G.go("22");
+    return true;
   }
 
   G.on("response_userguide_profile", function (msg) { if (!models.length) build(msg.response || {}); });
@@ -134,8 +139,10 @@
   document.addEventListener("DOMContentLoaded", function () {
     $("q").addEventListener("input", function () { query = this.value; render(); });
     $("qx").addEventListener("click", function () { query = ""; $("q").value = ""; render(); $("q").focus(); });
-    $("back").addEventListener("click", function () { G.go("11"); });
-    $("next").addEventListener("click", next);
+    bind("back", "click", function () { G.go("11"); });
+    bind("next", "click", next);
+    bind("cancel", "click", function () { G.send("user_guide_cancel", {}); });
+    bind("confirm", "click", confirm);
     G.send("request_userguide_profile");
     $("q").focus();
   });

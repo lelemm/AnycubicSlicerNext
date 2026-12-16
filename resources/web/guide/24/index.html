@@ -1,130 +1,43 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<title>引导_P21</title>
-<link rel="stylesheet" type="text/css" href="../css/common.css" />	
-<link rel="stylesheet" type="text/css" href="24.css" />
-<link rel="stylesheet" type="text/css" href="../css/dark.css" />	
-<!-- <script type="text/javascript" src="test.js"></script> -->
-<script type="text/javascript" src="../js/jquery-3.6.0.min.js"></script>
-<script type="text/javascript" src="../js/json2.js"></script>	
-<script type="text/javascript" src="../../data/text.js"></script>	
-<script type="text/javascript" src="../js/globalapi.js"></script>	
-<!-- <script type="text/javascript" src="../js/common.js"></script> -->
-<script type="text/javascript" src="24.js"></script>		
+<meta http-equiv="Cache-Control" content="max-age=0" />
+<title>Printer</title>
+<link rel="stylesheet" href="../css/next.css">
+<link rel="stylesheet" href="../21/21.css">
+<script src="../i18n/en-US.js"></script>
+<script src="../i18n/pt-BR.js"></script>
+<script src="../js/next.js"></script>
+<script src="../21/21.js" defer></script>
 </head>
-<body onLoad="OnInit()">
-<div id="Title">
-	<div class="trans" tid="t10">Printer Selection</div>
-</div>
-<div class="wrap">
-	<div class="search">
-		<input type="text" class="searchTerm" placeholder="Device keyword" oninput="textInput(this)">
-		<svg id="search-icon" width="16px" height="16px"> <!-- ORCA -->
-			<path d="M6.5,2A4.505,4.505,0,0,0,2,6.5a.5.5,0,0,0,1,0A3.5,3.5,0,0,1,6.5,3a.5.5,0,0,0,0-1Z"/>
-			<path d="M14.854,14.146l-3.423-3.422a6.518,6.518,0,1,0-.707.707l3.422,3.423a.5.5,0,0,0,.708-.708ZM1,6.5A5.5,5.5,0,1,1,6.5,12,5.507,5.507,0,0,1,1,6.5Z"/>
-		</svg>
-	</div>
-</div>
-<div id="Content"  class="ZScrol"s>
+<body data-mode="only">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 15.5h16M9 9h6"/></symbol>
+</svg>
 
-<!--<div class="OneVendorBlock" Vendor="BBL">	
-<div class="BlockBanner">
-	<div class="BannerBtns">
-		<div class="SmallBtn_Green" onClick="SelectPrinterAll('BBL')">所有</div>
-		<div class="SmallBtn" onClick="SelectPrinterNone('BBL')">无</div>
-	</div>
-	
-	<a>BBL-3DP</a>	
+<header class="g-head">
+  <h1 data-i18n="printer.title">Choose your printer</h1>
+  <p data-i18n="printer.body"></p>
+</header>
+<div class="g-tools">
+  <label class="field search">
+    <svg class="i s"><use href="#i-search"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="printer.search">
+    <button id="qx" class="x" type="button" data-i18n-label="common.clearSearch" hidden><svg class="i s"><use href="#i-x"/></svg></button>
+  </label>
 </div>
-	
-<div class="PrinterArea">	
-	
-<div class="PrinterBlock">
-	<div class="PImg"><img src="p2.jpg"  /></div>	
-    <div class="PName">BBL-3DP-V4NORMAL</div>
-    <div class="pNozzel"><input id="ZZ" type="checkbox" model="BBL-3DP-V4NORMAL" nozzel="0.4" vendor="BBL" />0.4mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V4NORMAL" nozzel="0.1" vendor="BBL" />0.1mm nozzle</div>
-</div>
-<div class="PrinterBlock">
-	<div class="PImg"><img src="p1.jpg"  /></div>	
-    <div class="PName">BBL-3DP-V4NORMAL</div>
-    <div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.4" vendor="BBL" />0.4mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.2" vendor="BBL" />0.2mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.1" vendor="BBL" />0.1mm nozzle</div>
-</div>
-	
-</div>		
-
-</div>
-	
-
-<div class="OneVendorBlock" Vendor="BAMBU">	
-<div class="BlockBanner">
-	<div class="BannerBtns">
-		<div class="Banner-Btn-green" onClick="SelectPrinterAll('BAMBU')">所有</div>
-		<div class="Banner-Btn" onClick="SelectPrinterNone('BAMBU')">无</div>
-	</div>
-	
-	<a>BBL-3DP</a>	
-</div>
-	
-<div class="PrinterArea">	
-	
-<div class="PrinterBlock">
-	<div class="PImg"><img src="p2.jpg"  /></div>	
-    <div class="PName">BBL-3DP-V4NORMAL</div>
-    <div class="pNozzel"><input type="checkbox" model="BBL-3DP-V4NORMAL" nozzel="0.4" vendor="BAMBU" />0.4mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V4NORMAL" nozzel="0.1" vendor="BAMBU" />0.1mm nozzle</div>
-</div>
-<div class="PrinterBlock">
-	<div class="PImg"><img src="p1.jpg"  /></div>	
-    <div class="PName">BBL-3DP-V4NORMAL</div>
-    <div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.4" vendor="BAMBU" />0.4mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.2" vendor="BAMBU" />0.2mm nozzle</div>
-	<div class="pNozzel"><input type="checkbox" model="BBL-3DP-V5NORMAL" nozzel="0.1" vendor="BAMBU" />0.1mm nozzle</div>
-</div>		
-</div>		
-
-</div>-->
-	
-</div>
-<div id="AcceptArea">
-	<div class="NormalBtn trans" tid="t39" id="AcceptBtn"  onclick="ConfirmSelect()">Confirm</div>	
-	<div class="GrayBtn trans" tid="t38" id="PreBtn"  onclick="CancelSelect()">Cancel</div>
-</div>
-	
-<div id="NoticeMask"></div>
-<div id="NoticeBody">
-	<div id="NoticeBar" class="trans" tid="t18">error</div>
-	<div id="NoticeContent">
-	<div id="NoticeText" class="trans" tid="t37">At least one printer must be selected.</div>
-	<div id="NoticeBtns">
-		<div class="SmallBtn trans" tid="t36" onClick="ShowNotice(0)">ok</div>
-	</div>
-	</div>
-</div>	
-	
-	
+<main class="g-body" id="body">
+  <div id="list"></div>
+  <div id="none" class="empty" hidden><b id="noneT"></b></div>
+  <div id="loading" class="empty" data-i18n="common.loading">Loading…</div>
+</main>
+<footer class="g-foot">
+  <div class="info" id="info"></div>
+  <button id="cancel" class="btn" type="button" data-i18n="common.cancel">Cancel</button>
+  <button id="confirm" class="btn pri" type="button" data-i18n="common.confirm">Confirm</button>
+</footer>
 </body>
-<script>
-	document.onkeydown = function (event) {
-		var e = event || window.event || arguments.callee.caller.arguments[0];
-
-		if (e.keyCode == 27)
-			ClosePage();
-
-		if (window.event) {
-			try { e.keyCode = 0; } catch (e) { }
-			e.returnValue = true;
-		}
-	};
-	let pModel = {};
-	let ModelNozzleSelected = {};
-	function textInput(obj) {
-		FilterModelList(obj.value);
-	}
-</script>
 </html>
