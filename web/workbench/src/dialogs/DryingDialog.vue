@@ -36,7 +36,7 @@ async function stop() {
 }
 </script>
 <template>
-  <Modal :title="t('dry.dialogTitle', { n: boxId + 1 })" :width="480" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('dry.dialogTitle', { n: boxId + 1 })" :width="480" @close="emit('close')">
     <div v-if="running" class="state row"><span class="grow">{{ t('dry.running', { t: box!.drying.targetTemp, d: fmtDuration(box!.drying.remain) }) }}</span></div>
     <div class="field">
       <label for="pr">{{ t('dry.preset') }}</label>

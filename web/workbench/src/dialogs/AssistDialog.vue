@@ -42,7 +42,7 @@ async function save() {
 }
 </script>
 <template>
-  <Modal :title="t('more.assist')" :width="520" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('more.assist')" :width="520" @close="emit('close')">
     <div v-if="loading && !options.length" class="empty"><div class="spin"></div></div>
     <div class="lst">
       <div v-for="o in options" :key="o" class="r">

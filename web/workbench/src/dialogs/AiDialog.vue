@@ -46,9 +46,9 @@ async function save() {
 const LV = ['ai.low', 'ai.mid', 'ai.high'];
 </script>
 <template>
-  <Modal :title="t('ai.title')" :width="500" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('ai.title')" :width="500" @close="emit('close')">
     <div v-if="state === 'loading'" class="empty"><div class="spin"></div></div>
-    <div v-else-if="state === 'error'" class="empty col"><span>{{ t('common.noAnswer') }}</span><button class="btn sm" @click="load">{{ t('common.retry') }}</button></div>
+    <div v-else-if="state === 'error'" class="empty col"><span>{{ p.status === 'offline' ? t('more.offlineWhy') : t('common.noAnswer') }}</span><button class="btn sm" @click="load">{{ t('common.retry') }}</button></div>
     <template v-else>
       <div class="blk">
         <div class="row"><b class="grow">{{ t('ai.spaghetti') }}</b><button :class="['sw', { on: v.spaghetti }]" role="switch" :aria-checked="v.spaghetti" :aria-label="t('ai.spaghetti')" @click="v.spaghetti = !v.spaghetti"></button></div>

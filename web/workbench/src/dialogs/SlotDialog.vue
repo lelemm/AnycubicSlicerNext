@@ -42,7 +42,7 @@ async function feed(kind: 1 | 2) {
 }
 </script>
 <template>
-  <Modal :title="title" :width="500" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="title" :width="500" @close="emit('close')">
     <div class="top row">
       <span class="reel" :style="{ background: rgbHex(color) }"></span>
       <div class="grow">

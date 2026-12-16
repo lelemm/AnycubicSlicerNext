@@ -3,7 +3,7 @@
 // Save sends, like the official app: while printing one print_update (order 6 / print.update) with only the
 // changed settings; while idle one order per changed heater (1216) and per changed fan (1221).
 // Lights toggle immediately (1233 / light.control), as the official tiles do.
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import Modal from '../components/Modal.vue';
 import NumField from '../components/NumField.vue';
 import { caps, isPrinting } from '../model/caps';
@@ -85,12 +85,26 @@ async function toggleLight(type: number, on: boolean) {
   else toast('err', t('cmd.failed'));
 }
 const lights = computed(() => [...props.p.lights].sort((a, b) => a.type - b.type).filter((l) => LIGHTS[l.type]));
+// Each entry point opens the same dialog at its own section: "Adjust" (temperatures), "Fans and lights", "Speed".
+const section = computed(() => props.focus || (props.mode === 'lights' ? 'fans' : 'temps'));
+const title = computed(() => section.value === 'fans' ? t('more.fansLights') : section.value === 'speed' ? t('more.speed') : t('ctl.title'));
+// The door's own sections come first, so they are what the user sees on opening (no scrolling, no cut labels).
+const ORDER: Record<string, string[]> = { temps: ['temps', 'fans', 'speed', 'lights'], fans: ['fans', 'lights', 'temps', 'speed'], speed: ['speed', 'temps', 'fans', 'lights'] };
+const ord = (k: string) => ORDER[section.value].indexOf(k);
+onMounted(async () => {
+  await nextTick();
+  if (section.value === 'temps') return;
+  const el = document.querySelector<HTMLElement>(`.dlg [data-sec="${section.value === 'fans' ? 'fans' : 'speed'}"]`) || document.querySelector<HTMLElement>('.dlg [data-sec="lights"]');
+  el?.classList.add('focus');
+});
 const range = (r: [number, number]) => t('ctl.range', { a: r[0], b: r[1] });
 </script>
 <template>
-  <Modal :title="t('ctl.title')" :width="520" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="title" :width="520" @close="emit('close')">
     <p v-if="printing" class="note mut">{{ t('ctl.printingNote') }}</p>
-    <h4 class="sec">{{ t('ctl.temps') }}</h4>
+    <div class="secs">
+    <div class="blk" :style="{ order: ord('temps') }">
+    <h4 class="sec" data-sec="temps">{{ t('ctl.temps') }}</h4>
     <div class="lst">
       <div class="r"><span class="grow">{{ t('temp.nozzle') }}<small class="mut">{{ t('temp.now', { v: Math.round(p.temps.nozzle.cur ?? 0) }) }} · {{ range(lim.nozzle) }}</small></span>
         <NumField v-model="v.nozzle" :min="lim.nozzle[0]" :max="lim.nozzle[1]" unit="°C" :label="t('temp.nozzle')" :disabled="!c.nozzleBed" /></div>
@@ -100,9 +114,10 @@ const range = (r: [number, number]) => t('ctl.range', { a: r[0], b: r[1] });
         <NumField v-model="v.chamber" :min="lim.chamber[0]" :max="lim.chamber[1]" unit="°C" :label="t('temp.chamber')" :disabled="!c.fans" /></div>
     </div>
     <p v-if="!c.nozzleBed && p.status !== 'offline'" class="mut small">{{ t('ctl.heatLocked') }}</p>
+    </div>
 
-    <template v-if="base.modelFan != null || base.auxFan != null || base.boxFan != null">
-      <h4 class="sec">{{ t('ctl.fans') }}</h4>
+    <div v-if="base.modelFan != null || base.auxFan != null || base.boxFan != null" class="blk" :style="{ order: ord('fans') }">
+      <h4 class="sec" data-sec="fans">{{ t('ctl.fans') }}</h4>
       <div class="lst">
         <div v-if="base.modelFan != null" class="r"><span class="grow">{{ t('fan.model') }}</span>
           <input type="range" min="0" max="100" step="5" v-model.number="v.modelFan" :disabled="!c.fans" :aria-label="t('fan.model')" /><b class="num pct">{{ v.modelFan }}%</b></div>
@@ -111,21 +126,24 @@ const range = (r: [number, number]) => t('ctl.range', { a: r[0], b: r[1] });
         <div v-if="base.boxFan != null" class="r"><span class="grow">{{ t('fan.box') }}</span>
           <input type="range" min="0" max="100" :step="lim.boxFanPct ? 5 : 25" v-model.number="v.boxFan" :disabled="!c.fans" :aria-label="t('fan.box')" /><b class="num pct">{{ v.boxFan }}%</b></div>
       </div>
-    </template>
+    </div>
 
-    <h4 class="sec">{{ t('more.speed') }}</h4>
+    <div class="blk" :style="{ order: ord('speed') }">
+    <h4 class="sec" data-sec="speed">{{ t('more.speed') }}</h4>
     <div v-if="c.speed" class="seg wide" role="radiogroup">
       <button v-for="o in speedOptions" :key="o.mode" :class="{ on: v.speed === o.mode }" role="radio" :aria-checked="v.speed === o.mode" @click="v.speed = o.mode">{{ speedLabel(o) }}</button>
     </div>
     <p v-else class="mut small">{{ t('more.speedWhy') }}</p>
+    </div>
 
-    <template v-if="lights.length">
-      <h4 class="sec">{{ t('ctl.lights') }}</h4>
+    <div v-if="lights.length" class="blk" :style="{ order: ord('lights') }">
+      <h4 class="sec" data-sec="lights">{{ t('ctl.lights') }}</h4>
       <div class="lst">
         <div v-for="l in lights" :key="l.type" class="r"><span class="grow">{{ t(LIGHTS[l.type]) }}</span>
           <button :class="['sw', { on: l.status === 1 }]" role="switch" :aria-checked="l.status === 1" :aria-label="t(LIGHTS[l.type])" :disabled="!c.control || lightBusy === l.type" @click="toggleLight(l.type, l.status !== 1)"></button></div>
       </div>
-    </template>
+    </div>
+    </div>
     <template #foot>
       <span class="mut grow small">{{ dirty ? t('ctl.pending', { n: Object.keys(changed).length }) : '' }}</span>
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
@@ -135,7 +153,11 @@ const range = (r: [number, number]) => t('ctl.range', { a: r[0], b: r[1] });
 </template>
 <style scoped>
 .sec{margin:16px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);font-weight:650}
-.sec:first-of-type{margin-top:4px}
+.secs{display:flex;flex-direction:column}
+.blk .sec{margin-top:16px}
+.blk[style*="order: 0"] .sec{margin-top:4px}
+.sec.focus{color:var(--brand);animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:var(--brand-soft)}100%{background:transparent}}
 .r{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 0}
 .r small{display:block;font-size:11.5px}
 .r input[type=range]{width:160px;accent-color:var(--brand)}
