@@ -15,6 +15,7 @@
 
 #include <openssl/rand.h>
 
+#include <random>
 #include <regex>
 #include <sstream>
 
@@ -76,7 +77,7 @@ static HttpResponse text_response(int status, const std::string &t)
 
 std::shared_ptr<WorkbenchHost> WorkbenchHost::create() { return std::shared_ptr<WorkbenchHost>(new WorkbenchHost()); }
 
-WorkbenchHost::WorkbenchHost() : m_account(std::make_unique<CloudAccount>()) {}
+WorkbenchHost::WorkbenchHost() : m_account(std::make_shared<CloudAccount>()) {}
 
 WorkbenchHost::~WorkbenchHost() { shutdown(); }
 
@@ -135,7 +136,8 @@ void WorkbenchHost::shutdown()
     m_account->set_listener(nullptr);
     {
         std::lock_guard<std::mutex> lk(m_mutex);
-        m_runner = nullptr;
+        m_runner    = nullptr;
+        m_ui_action = nullptr;
         for (auto &kv : m_mach)
             kv.second->shutdown();
         if (m_cloud)
@@ -176,6 +178,12 @@ void WorkbenchHost::disconnect_all()
         kv.second->disconnect();
     if (cloud)
         cloud->disconnect();
+}
+
+void WorkbenchHost::set_ui_action_handler(std::function<void(const std::string &)> fn)
+{
+    std::lock_guard<std::mutex> lk(m_mutex);
+    m_ui_action = std::move(fn);
 }
 
 void WorkbenchHost::set_script_runner(ScriptRunner fn)
@@ -457,6 +465,20 @@ json WorkbenchHost::api_account(const std::string &res, const json &args, int &c
     }
     if (res == "status_notify")
         return register_callback("status_notify", args) ? 0 : -1;
+    if (res == "login" || res == "logout") {
+        // Opens the sign-in dialog / signs out, on the UI thread. Requested by a click in the page.
+        std::function<void(const std::string &)> fn;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            fn = m_ui_action;
+        }
+        if (!fn || (res == "login" && m_account->login_url().empty())) {
+            code = -1;
+            return -1;
+        }
+        fn(res);
+        return 0;
+    }
     code = -1;
     return nullptr;
 }
@@ -467,8 +489,10 @@ json WorkbenchHost::api_ssdp(const std::string &res, const json &args, int &code
         return register_callback("ssdp_notify", args) ? 0 : -1;
     if (res == "search_device") {
         std::string st = arg_str(args, "st");
-        // The page asks for "fdm"; the search target the printers answer to is configurable for research.
-        std::string target  = st == "fdm" || st.empty() ? env_or("ACNEXT_SSDP_ST", "urn:schemas-upnp-org:device:fdm:1") : st;
+        // Same search target as the official client: "ac:3dprinter:<st>" (the page asks for st "fdm").
+        if (st.empty() || st.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") != std::string::npos)
+            st = "fdm";
+        std::string target  = "ac:3dprinter:" + st;
         int         count   = int(arg_ll(args, "count"));
         int         timeout = int(arg_ll(args, "timeout"));
         std::weak_ptr<WorkbenchHost> weak = shared_from_this();
@@ -482,8 +506,18 @@ json WorkbenchHost::api_ssdp(const std::string &res, const json &args, int &code
                 // The page reads deviceName, modelName, cn, ctrlType and ip from the URL's query.
                 if (url.empty())
                     return;
-                std::string model = !h["model"].empty() ? h["model"] : h["server"];
-                self->call_page("ssdp_notify", json::array({h["usn"], model, url, 0}));
+                // The official client strips the "ac:3dprinter:" prefix from the USN; model = modelId of the URL.
+                std::string usn = h["usn"];
+                auto        pre = usn.find("ac:3dprinter:");
+                if (pre != std::string::npos)
+                    usn.erase(pre, 13);
+                std::string model;
+                auto        qpos = url.find('?');
+                if (qpos != std::string::npos) {
+                    auto q = parse_query(url.substr(qpos + 1));
+                    model  = !q["modelId"].empty() ? q["modelId"] : q["modelName"];
+                }
+                self->call_page("ssdp_notify", json::array({usn, model, url, 0}));
             },
             [weak] {
                 if (auto self = weak.lock())
@@ -538,7 +572,10 @@ json WorkbenchHost::api_mach(const std::string &res, const json &args, int &code
             opt.client_id = "acnext-" + random_hex(8);
         opt.cert_pem    = arg_str(args, "Certificate");
         opt.key_pem     = arg_str(args, "PrivateKey");
-        opt.verify_peer = false; // printers present a self-signed certificate
+        // As the official client: TLS for mqtts/ssl URLs, the printer-issued client certificate, no server
+        // certificate verification (printers present device certificates), keep-alive 10 s, clean session.
+        opt.verify_peer = false;
+        opt.keepalive_s = 10;
         if (client)
             client->shutdown();
         std::weak_ptr<WorkbenchHost> weak = shared_from_this();
@@ -633,8 +670,14 @@ json WorkbenchHost::api_cloud_mqtt(const std::string &res, const json &args, int
 void WorkbenchHost::cloud_mqtt_connect()
 {
     MqttOptions opt;
-    if (!m_account->mqtt_options(opt)) {
-        call_page("cloud_event", json::array({500, -1, "not signed in"}));
+    std::string why;
+    if (!m_account->mqtt_options(opt, why)) {
+        BOOST_LOG_TRIVIAL(info) << "Workbench cloud MQTT: not connecting: " << why;
+        call_page("cloud_event", json::array({500, -1, why}));
+        return;
+    }
+    if (!host_allowed(opt.host)) {
+        call_page("cloud_event", json::array({500, -2, "refused by loopback-only mode"}));
         return;
     }
     std::shared_ptr<MqttClient> old;
@@ -718,12 +761,14 @@ void WorkbenchHost::handle_cloud_proxy(const std::string &rest, const HttpReques
     if (req.method != "GET" && req.method != "POST" && req.method != "DELETE")
         return respond(text_response(405, "method not allowed"));
     Http http = req.method == "GET" ? Http::get(url) : req.method == "POST" ? Http::post(url) : Http::del(url);
+    if (req.header("xx-language").empty())
+        http.header("XX-LANGUAGE", "US");
     for (const char *h : {"xx-language", "content-type"}) {
         std::string v = req.header(h);
         if (!v.empty())
             http.header(h == std::string("xx-language") ? "XX-LANGUAGE" : "Content-Type", v);
     }
-    for (auto &kv : m_account->request_headers(req.method, path_q))
+    for (auto &kv : m_account->request_headers())
         http.header(kv.first, kv.second);
     if (req.method == "POST")
         http.set_post_body(req.body);

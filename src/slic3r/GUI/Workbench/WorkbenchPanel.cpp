@@ -1,8 +1,11 @@
 #include "WorkbenchPanel.hpp"
 #include "WorkbenchHost.hpp"
+#include "CloudAccount.hpp"
+#include "CloudLogin.hpp"
 
 #include "libslic3r/PresetBundle.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
+#include "slic3r/GUI/MainFrame.hpp"
 #include "slic3r/GUI/Widgets/WebView.hpp"
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -53,6 +56,19 @@ WorkbenchPanel::WorkbenchPanel(wxWindow *parent)
     }
     std::weak_ptr<bool> alive   = m_alive;
     wxWebView          *browser = m_browser;
+    std::weak_ptr<WorkbenchHost> weak_host = m_host;
+    m_host->set_ui_action_handler([alive_ = std::weak_ptr<bool>(m_alive), weak_host](const std::string &action) {
+        wxTheApp->CallAfter([alive_, weak_host, action] {
+            auto a = alive_.lock();
+            auto h = weak_host.lock();
+            if (!a || !*a || !h)
+                return;
+            if (action == "login")
+                start_cloud_login(wxGetApp().mainframe, h->account());
+            else if (action == "logout")
+                h->account()->logout();
+        });
+    });
     m_host->set_script_runner([alive, browser](const std::string &script) {
         // Called on the network thread: run the script on the UI thread, if the panel still exists.
         wxTheApp->CallAfter([alive, browser, script] {

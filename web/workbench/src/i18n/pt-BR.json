@@ -1,4 +1,6 @@
 {
+ "account.signIn": "Entrar",
+ "account.signOut": "Sair",
  "account.signedIn": "Conectado",
  "account.signedOut": "Sem login · só impressoras LAN",
  "add.add": "Adicionar",

@@ -1,4 +1,6 @@
 {
+ "account.signIn": "Sign in",
+ "account.signOut": "Sign out",
  "account.signedIn": "Signed in",
  "account.signedOut": "Not signed in · LAN printers only",
  "add.add": "Add",

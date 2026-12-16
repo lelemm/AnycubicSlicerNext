@@ -19853,3 +19853,10 @@ msgstr "Soltar os painéis sobre a vista"
 msgid "Dock panels on the right"
 msgstr "Fixar os painéis à direita"
 
+
+# ui-next: track-e
+msgid "Sign in to Anycubic"
+msgstr "Entrar na Anycubic"
+
+msgid "Signing in to the Anycubic cloud failed."
+msgstr "Não foi possível entrar na nuvem da Anycubic."

@@ -1,7 +1,7 @@
 // Application state: login, the unified printer list (cloud + LAN), the selected printer,
 // and the single `send()` entry point for device commands.
 import { computed, reactive, ref } from 'vue';
-import { readLogin, registerStatusNotify, type LoginState } from '../host/bridge';
+import { host, readLogin, registerStatusNotify, type LoginState } from '../host/bridge';
 import { readLanList, writeLanList } from '../host/lanPair';
 import { cloud, cloudAvailable, initCloud, isOk } from '../host/cloud';
 import { CloudChannel, LanChannel, buildPayload, lanReportTopic, newMsgId, parseTopic, webTopic, type ReportEnvelope } from '../host/mqtt';
@@ -271,14 +271,11 @@ export async function boot(language: string) {
   login.value = await readLogin();
   registerStatusNotify('status_notify', async () => {
     login.value = await readLogin();
-    if (login.value.loggedIn) loadCloudList(); else for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
+    if (login.value.loggedIn) { await startCloudChannel(); loadCloudList(); } else for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
   });
   await initCloud(language, () => { login.value = { loggedIn: false, user: null, token: null }; });
   if (login.value.loggedIn && cloudAvailable()) {
-    cloudChannel = new CloudChannel((topic, env) => onReport('cloud', topic, env), (up) => {
-      cloudLinked.value = up;
-    });
-    await cloudChannel.start();
+    await startCloudChannel();
     await loadCloudList();
   }
   if (cloudAvailable()) loadReasons();
@@ -287,6 +284,19 @@ export async function boot(language: string) {
   if (first && !selectedKey.value) await select(first.key);
   booted.value = true;
 }
+
+/** Cloud MQTT: started at boot when signed in, or after signing in from the host. */
+async function startCloudChannel() {
+  if (cloudChannel || !cloudAvailable()) return;
+  cloudChannel = new CloudChannel((topic, env) => onReport('cloud', topic, env), (up) => {
+    cloudLinked.value = up;
+  });
+  await cloudChannel.start();
+}
+
+/** Ask the host to open its sign-in dialog, or to sign out (only offered when the host provides the cloud). */
+export function accountAction(action: 'login' | 'logout') { host.post('account', action, {}).catch(() => undefined); }
+export const cloudOffered = () => cloudAvailable();
 
 export async function select(key: string) {
   selectedKey.value = key;

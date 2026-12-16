@@ -56,7 +56,9 @@ public:
     // Values the page reads with app/config_read that come from the app rather than from our store.
     void set_app_value(const std::string &key, const std::string &value);
 
-    CloudAccount *account() { return m_account.get(); }
+    std::shared_ptr<CloudAccount> account() { return m_account; }
+    // UI actions the page can request ("login", "logout"); run by the panel on the UI thread.
+    void set_ui_action_handler(std::function<void(const std::string &)> fn);
 
     // Calls window.<callback registered under `slot`>(args...) in the page.
     void call_page(const std::string &slot, const nlohmann::json &args);
@@ -99,7 +101,8 @@ private:
     std::map<long long, std::shared_ptr<MqttClient>> m_mach;
     std::shared_ptr<MqttClient>              m_cloud;
     std::shared_ptr<SsdpSearch>              m_ssdp;
-    std::unique_ptr<CloudAccount>            m_account;
+    std::shared_ptr<CloudAccount>            m_account;
+    std::function<void(const std::string &)> m_ui_action;
 };
 
 }}} // namespace Slic3r::GUI::Workbench

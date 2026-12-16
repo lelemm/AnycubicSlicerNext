@@ -40,13 +40,13 @@ void SsdpSearch::start(const std::string &st, int count, int timeout_ms, FoundFn
             BOOST_LOG_TRIVIAL(warning) << "Workbench SSDP: socket: " << ec.message();
             return self->finish();
         }
-        int mx = std::clamp(timeout_ms / 1000, 1, 5);
+        // Same request as the official client (ssdplib.dll).
         std::ostringstream r;
         r << "M-SEARCH * HTTP/1.1\r\n"
-          << "HOST: 239.255.255.250:1900\r\n"
-          << "MAN: \"ssdp:discover\"\r\n"
-          << "MX: " << mx << "\r\n"
-          << "ST: " << st << "\r\n\r\n";
+          << "Host: 239.255.255.250:1900\r\n"
+          << "ST: " << st << "\r\n"
+          << "Man: \"ssdp:discover\"\r\n"
+          << "MX: 5\r\n\r\n";
         self->m_request = r.str();
         self->receive();
         self->send_one();

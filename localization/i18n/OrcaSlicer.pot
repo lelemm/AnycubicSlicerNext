@@ -16165,3 +16165,10 @@ msgstr ""
 msgid "Dock panels on the right"
 msgstr ""
 
+
+# ui-next: track-e
+msgid "Sign in to Anycubic"
+msgstr ""
+
+msgid "Signing in to the Anycubic cloud failed."
+msgstr ""
