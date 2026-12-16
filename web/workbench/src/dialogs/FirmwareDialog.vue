@@ -60,7 +60,7 @@ async function go() {
 }
 </script>
 <template>
-  <Modal :title="t('menu.firmware')" :width="560" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('menu.firmware')" :width="560" @close="emit('close')">
     <p v-if="busyPrinter" class="mut note">{{ p.status === 'offline' ? t('fw.offline') : t('fw.busy') }}</p>
     <div class="lst">
       <div v-for="r in rows" :key="r.key" class="r">

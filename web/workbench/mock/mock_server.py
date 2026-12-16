@@ -92,6 +92,11 @@ class H(SimpleHTTPRequestHandler):
                     resp = cl.get(f"{path}?{k}={v}")
             if resp is None:
                 resp = cl.get(f"{method} {path}", cl.get(path, {"code": 1, "data": None, "msg": "mock-default"}))
+            # optional reply delay, e.g. "delays": {"/work/operation/sendOrder?printer_id=70007": 1.5}
+            for k, v in pairs:
+                d = load().get("delays", {}).get(f"{path}?{k}={v}")
+                if d:
+                    import time; time.sleep(float(d)); break
             log(f"CLOUD {method} {path} q={json.dumps(q)} body={body[:600]}")
             return self.reply(resp) or True
         if parts[:2] == ["mock", "use"]:

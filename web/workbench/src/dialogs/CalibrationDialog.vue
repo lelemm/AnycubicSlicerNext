@@ -50,7 +50,7 @@ async function start() {
 const curLabel = computed(() => { const i = ITEMS.find((x) => x.id === run.value?.current); return i ? t(i.key) : ''; });
 </script>
 <template>
-  <Modal :title="t('more.calibration')" :width="500" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('more.calibration')" :width="500" @close="emit('close')">
     <div v-if="run && run.status === 'running'" class="run">
       <div class="row"><div class="spin"></div><b>{{ t('cal.running') }}</b></div>
       <p class="mut">{{ curLabel }}<span v-if="run.remain"> · {{ t('cal.remainS', { s: run.remain }) }}</span></p>

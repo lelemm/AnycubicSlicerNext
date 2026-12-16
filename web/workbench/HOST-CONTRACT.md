@@ -131,7 +131,8 @@ LAN = publish `{type, action, timestamp, msgid, data}` to `…/web/printer/<mode
 |---|---|---|---|---|
 | Pause (`pause`) | 2, `project_id:Number(taskid)` | print.pause `{taskid:"<id>"}` | – | printing |
 | Resume (`resume`) | 3, `project_id` | print.resume `{taskid}` | – | paused |
-| End (`stop`) | 4, `project_id` | print.stop `{taskid}` | **yes** | job not finished/failed, not pausing/resuming/stopping |
+| End (`stop`) | 4, `project_id` | print.stop `{taskid}` | **yes** | job not finished/failed, not pausing/resuming/stopping, no command pending |
+| Forced stop (`forceStop`) | 44, `project_id` | – (cloud only) | follows the confirmed End | Kobra 2 family, see below |
 | Change running job (`printUpdate`) | 6, `project_id`, `{settings:{changed keys}, taskid}` | print.update same data | – | printing; keys: `target_nozzle_temp`, `target_hotbed_temp`, `target_chamber_temp`, `fan_speed_pct`, `aux_fan_speed_pct`, `box_fan_level`, `print_speed_mode`, `light` (K2 camera light) |
 | Nozzle target (`setNozzleTemp`) | 1216 `{type:0, target_hotbed_temp:0, target_nozzle_temp:t}` | tempature.set same | – | idle, feature `preheating_support`, not Kobra X preheating |
 | Bed target (`setBedTemp`) | 1216 `{type:1, target_hotbed_temp:t, target_nozzle_temp:0}` | tempature.set | – | same |
@@ -155,8 +156,13 @@ LAN = publish `{type, action, timestamp, msgid, data}` to `…/web/printer/<mode
 | Skip objects (`skipQuery`/`skipObjects`) | 1236 `{taskid}` / 1238 `{objects_skip_parts:[all skipped so far + new]}` | skip.query_obj / skip.start | **yes** | printing/paused; cloud needs function id 48 and the file/firmware support flags |
 | Rename LAN (`renameLan`) | – | info.setPrinterName `{printerName}` | – | |
 
-Not implemented although the reference app has them: the Kobra 2 forced stop (order 44 after 15 s without a
-stop confirmation), factory reset (1257), screen/standby times (1253 option_settings), flush volume (1254),
+Kobra 2 forced stop (cloud only, `stopPrint()` in `src/model/store.ts`): after End is confirmed the page sends order 4; if
+the cloud refuses it, or the printer does not confirm within 15 s (polled every 400 ms), it sends order 44 **once** and
+reloads the printer. "Confirmed" copies the reference client: the job is gone or finished/stopped/failed, or the printer
+is busy without reporting "stopping" — so a printer that sends no report at all counts as confirmed (reference quirk).
+While waiting the job card shows "Stopping…" / "Forcing the stop…" and End stays disabled.
+
+Not implemented although the reference app has them: factory reset (1257), screen/standby times (1253 option_settings), flush volume (1254),
 nozzle/hotbed plate profiles, extruder channel switch (1264).
 
 ## 5. Adding a LAN printer
@@ -184,7 +190,72 @@ must be served from an origin that allows `fetch` to the bridge base, to the clo
 (`http://<ip>:18910`, the ctrlInfo URL and the HTTP-FLV camera URL); the built files use ES modules, so they must be
 served over a scheme with CORS semantics (not `file://`).
 
-## 7. The native bridge of this fork (`src/slic3r/GUI/Workbench/`)
+## 7. Minimum native bridge for LAN-only use
+
+The smallest host our fork must implement so this page can find, pair, monitor and control **LAN printers** with no
+Anycubic account. Calls are listed in the order the page makes them. Every example is a real request the page sent to
+the mock (`mock/api.log`); the identity, uuid and ids are mock values. Everything about the cloud (`account/*`,
+`cloud_mqtt/*`, the REST API) can be absent: the page treats an empty `account/logged` as "not signed in" and an
+empty `Workbench_App_Base_Api` as "no cloud", and runs LAN-only.
+
+**Transport.** Answer `GET|POST|PUT|DELETE <base><module>/<resource>` with JSON `{"code":0,"data":…}`. GET arguments
+are a query string, other methods a JSON body. Callbacks into the page are `window.<name>(…)` evaluated on the UI
+thread; MQTT payloads are passed as a JSON **string**.
+
+### 7.1 Start-up (every load)
+| # | Call | Example body / query | Reply `data` |
+|---|---|---|---|
+| 1 | `GET app/config_read` | `?key=language` | `"pt_BR"` (anything starting with `pt` → Portuguese, else English) |
+| 2 | `GET account/logged` | – | `{"status":0}` (LAN-only) |
+| 3 | `GET app/config_read` | `?key=Workbench_App_Base_Api` | `""` (no cloud) |
+| 4 | `GET app/config_read` | `?key=machine_list_of_LAN` | JSON **string** of the saved printers (see 7.4) |
+
+### 7.2 Discovery (Add printer → "Find on network")
+| # | Call | Example |
+|---|---|---|
+| 5 | `POST ssdp/device_notify` | `{"script":"window.device_notify"}` |
+| 6 | `POST ssdp/search_device` | `{"st":"fdm","count":2,"timeout":5000}` — run an SSDP M-SEARCH |
+| 7 | host → `window.device_notify(usn, model, url, last)` | once per answer: `("uuid:fdm:aa-bb-cc-00-11-99", "Anycubic Kobra 3", "http://192.168.1.60:…?deviceName=Kobra%203&modelName=Anycubic%20Kobra%203&cn=&ctrlType=lan&ip=192.168.1.60", 0)`; then `("", "", "", 1)` when the search ends |
+
+`url` is the device's description URL; the page reads only its query parameters (`deviceName, modelName, cn,
+ctrlType, ip`). Rows with `ctrlType=cloud` need an account; LAN-only users get only `ctrlType=lan` rows.
+
+### 7.3 Pairing (done by the page over plain HTTP — the bridge only stores the result)
+| # | Request (made by the page with `fetch`) | Note |
+|---|---|---|
+| 8 | `GET <url from 7>` or, by IP, `GET http://<ip>:18910/info` | reply `{"ctrlInfoUrl":…, "token":"<32 chars>", "usn":…, "deviceName":…, "modelName":…}` |
+| 9 | `GET app/config_read?key=pc_device_id` (bridge) | a stable id for this computer; sent as `did` |
+| 10 | `POST <ctrlInfoUrl>?ts=<ms>&nonce=<6 alnum>&sign=<md5…>&did=<pc_device_id>` | reply `{"code":200,"data":{"token":"<iv>","info":"<base64 AES-CBC>"}}`; the page decrypts it (§5) |
+| 11 | `POST app/config_write` (bridge) | `{"key":"machine_list_of_LAN","value":"[{\"uuid\":\"…\",\"deviceId\":\"lank3newdev\",\"modeId\":\"20024\",\"broker\":\"mqtts://192.168.1.60:9883\",\"username\":\"…\",\"password\":\"…\",\"devicecrt\":\"…\",\"devicepk\":\"…\",…}]"}` |
+
+The webview must allow these cross-origin requests from the page to private-network addresses (printer port 18910, the
+`ctrlInfoUrl` and the camera's HTTP-FLV URL), or the bridge must proxy them. Our native bridge proxies them (§8):
+the page routes requests 8 and 10 through `lanUrl()` (`src/host/lanPair.ts`) when the host passes `?lan=`.
+
+### 7.4 MQTT, per LAN printer (on start-up for each saved printer, and right after pairing)
+| # | Call | Example body | Reply `data` |
+|---|---|---|---|
+| 12 | `POST mach_mqtt/create` | `{"cn":"lan-uuid-ks1-0001","identity":192045005}` | `0` (or `-1` = already exists) |
+| 13 | `POST mach_mqtt/event_call` | `{"identity":192045005,"script":"window.mach_event_call_v2_192045005"}` | `0` |
+| 14 | `POST mach_mqtt/data_call` | `{"identity":192045005,"script":"window.mach_data_call_v2_192045005"}` | `0` |
+| 15 | `GET mach_mqtt/connected` | `?identity=192045005` | `1` connected / `0` not / `-1` (see §8) |
+| 16 | `PUT mach_mqtt/connect` (only if not connected) | `{"identity":192045005,"url":"mqtts://192.168.1.50:9883","device_type":"fdm","username":"…","password":"…","clientid":"<fresh uuid>","Certificate":"<devicecrt PEM>","PrivateKey":"<devicepk PEM>","KeyStore":""}` | `0`, `-1` refused |
+| 17 | host → `window.mach_event_call_v2_<identity>(action, code, msg)` | `(1, 0, "")` connected; `(1, ≠0)` failed; `(2, …)` disconnected; `(4, …)` connection lost | |
+| 18 | `POST mach_mqtt/subscribe` (after 17 = connected) | `{"identity":192045005,"topic":"anycubic/anycubicCloud/v1/printer/+/20025/lanks1dev0001/#"}` | `0` |
+| 19 | `POST mach_mqtt/publish` | `{"identity":192045005,"topic":"anycubic/anycubicCloud/v1/web/printer/20025/lanks1dev0001/info","payload":"{\"type\":\"info\",\"action\":\"query\",\"timestamp\":1797451254913,\"msgid\":\"2b18dfa7-…\",\"data\":null}"}` | `0` ok, `-1` failed |
+| 20 | host → `window.mach_data_call_v2_<identity>(topic, payload)` | `("anycubic/anycubicCloud/v1/printer/public/20025/lanks1dev0001/print/report", "{\"type\":\"print\",\"action\":\"query\",\"state\":\"printing\",\"code\":200,\"data\":{…}}")` | |
+| 21 | `PUT mach_mqtt/disconnect` (printer removed) | `{"identity":192045005}` | |
+
+`identity = |crc32(uuid + uuid)|` (§1). After 18 the page publishes its start-up queries (§3) and from then on only
+step 19 (commands, §4) and the callback in step 20 are used. The bridge must keep the connection up and report drops
+through step 17; the page turns every pending command off and disables controls on a drop.
+
+### 7.5 Not needed for LAN-only
+`account/*`, `cloud_mqtt/*`, all cloud REST calls (§2), `downloader/*`, `app/show_toast` and the other app helpers. Two
+features degrade without the cloud: error codes show without text or help link (the text list comes from
+`/portal/index/reason`), and drying presets use the built-in table (which this page always uses anyway).
+
+## 8. The native bridge of this fork (`src/slic3r/GUI/Workbench/`)
 
 - The page and the bridge are served by the app from `http://127.0.0.1:<random port>/<session token>/`; the page
   gets `?api=<that>/api/v1/`, `?lan=<that>/lan/` and `?language=` in its URL. Only same-origin requests with
@@ -198,3 +269,14 @@ served over a scheme with CORS semantics (not `file://`).
   official bridge as well. The page shows "Sign in / Sign out" only when the host offers the cloud.
 - Test switch: `ACNEXT_NET_LOOPBACK=1` confines discovery and every connection to 127.0.0.1; see
   `mock/native_mock.py` for the loopback printer and cloud. Details of the cloud side: `CLOUD-NOTES.md`.
+
+### 8.1 How this bridge meets §7 (LAN-only minimum)
+All of §7.1–7.4 is implemented and was exercised against the loopback mock printer (`mock/native_mock.py`):
+start-up reads, SSDP (search target `ac:3dprinter:fdm`, as the official client), pairing through the `?lan=` proxy,
+`machine_list_of_LAN` storage (`<data dir>/workbench/config.json`, owner-only permissions), and one MQTT client per
+printer (TLS with the printer's client certificate, no server-certificate check, keep-alive 10 s, automatic reconnect
+with back-off). Differences in detail, none of which the page depends on:
+- `mach_mqtt/connected` returns `-1` when the printer refused the user name / password. In the official client `-1`
+  means "no client exists for this identity" (CLOUD-NOTES.md E.2); the page treats both as "not connected".
+- A dropped connection is reported as event `(2, -1, msg)`; `(4, …)` is not sent. The page handles both the same way.
+- `mach_mqtt/create` always answers `0`.

@@ -55,7 +55,7 @@ const sp = computed(() => {
 });
 </script>
 <template>
-  <Modal :title="t('menu.details')" :width="520" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('menu.details')" :width="520" @close="emit('close')">
     <div v-if="!j" class="mut">{{ t('det.none') }}</div>
     <template v-else>
       <dl class="kv"><template v-for="r in rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd class="num">{{ r[1] }}</dd></template></dl>

@@ -51,4 +51,19 @@ em = copy.deepcopy(data)
 em["config"]["machine_list_of_LAN"] = "[]"
 em["cloud"]["/v5/printer/list"] = {"code": 1, "msg": "ok", "data": {"printers": []}}
 json.dump(em, open(os.path.join(HERE, "mock_data_empty.json"), "w"), indent=1)
+# k2: adds two printing Kobra 2 cloud printers; the cloud refuses every order for the second one.
+k2 = copy.deepcopy(data)
+kc = k2["cloud"]
+k2p = []
+for pid, key, name, mid in ((70007, "k2pro-demo-key-07", "Kobra 2 Pro - Garage", 20021), (70008, "k2max-demo-key-08", "Kobra 2 Max - Lab", 20023)):
+    pr = ns["printer"](pid, key, name, "Anycubic " + name.split(" - ")[0], mid, 1, 2)
+    k2p.append(pr)
+    h = ns["home"](pr, True)
+    h["current_project"] = dict(h["current_project"], name=f"Bracket_{pid}.gcode", id=880000 + pid - 70000, task_id=880000 + pid - 70000)
+    h["material_shelves"] = {"multi_color_box": [], "external_shelves": {"id": -1, "slots": [ns["slot"](0, "PLA", (200, 200, 200))]}}
+    kc[f"/v5/printer/home?printer_id={pid}"] = {"code": 1, "msg": "ok", "data": {"has_printer": 1, "printer": h}}
+kc["/v5/printer/list"] = {"code": 1, "msg": "ok", "data": {"printers": k2p + kc["/v5/printer/list"]["data"]["printers"]}}
+k2["delays"] = {"/work/operation/sendOrder?printer_id=70007": 1.5}  # lets the printer's "stopping" report land before the reply
+kc["/work/operation/sendOrder?printer_id=70008"] = {"code": 0, "msg": "mock: order refused", "data": None}
+json.dump(k2, open(os.path.join(HERE, "mock_data_k2.json"), "w"), indent=1)
 print("written")

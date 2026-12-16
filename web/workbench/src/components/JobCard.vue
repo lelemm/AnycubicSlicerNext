@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Icon from './Icon.vue';
 import Confirm from './Confirm.vue';
 import { caps } from '../model/caps';
-import { reasons, send, toast } from '../model/store';
+import { pauseResume as doPauseResume, reasons, stopPrint, toast } from '../model/store';
 import { openDialog } from '../model/ui';
 import { now } from '../model/now';
 import { t, fmtDuration, fmtClock, fmtNumber } from '../i18n';
@@ -13,7 +13,6 @@ const props = defineProps<{ p: Printer }>();
 const c = computed(() => caps(props.p));
 const job = computed(() => props.p.job);
 const asking = ref(false);
-const sending = ref(false);
 
 const remain = computed(() => {
   const j = job.value;
@@ -25,23 +24,38 @@ const endsAt = computed(() => (remain.value == null || job.value?.state !== 'pri
 const thumbOk = computed(() => !!job.value?.thumbnail && /^(https?:|data:)/.test(job.value.thumbnail));
 const thumbFailed = ref(false);
 
+const pending = computed(() => props.p.pending);
+// As in the official app, a pending pause/resume locks only Pause/Resume; a pending stop locks End and Skip too.
+const stopping = computed(() => pending.value?.kind === 'stop' || pending.value?.kind === 'forceStop');
+// What the line under the file name says: the job state, or the command we are waiting on.
+const stateText = computed(() => {
+  const k = pending.value?.kind;
+  if (k === 'stop') return t('job.stopping');
+  if (k === 'forceStop') return t('job.forceStopping');
+  if (k === 'pause') return t('job.pausing');
+  if (k === 'resume') return t('job.resuming');
+  return t('job.' + (job.value?.state || 'unknown'));
+});
+
 async function pauseResume() {
-  const p = props.p, j = job.value;
-  if (!j) return;
-  sending.value = true;
-  const r = await send(p, j.state === 'paused' ? 'resume' : 'pause', j.taskId || '');
-  sending.value = false;
-  if (!r.ok) toast('err', t('cmd.failed'));
+  const j = job.value;
+  if (!j || pending.value) return;
+  if (!(await doPauseResume(props.p, j.state === 'paused'))) toast('err', t('cmd.failed'));
 }
 async function stop() {
-  const j = job.value;
-  if (!j) return;
-  sending.value = true;
-  const r = await send(props.p, 'stop', j.taskId || '');
-  sending.value = false;
   asking.value = false;
-  toast(r.ok ? 'info' : 'err', r.ok ? t('job.stopSent') : t('cmd.failed'));
+  if (!job.value || stopping.value) return;
+  const r = await stopPrint(props.p);
+  if (r === 'failed') toast('err', t('cmd.failed'));
+  else if (r === 'forced') toast('info', t('job.forceStopSent'));
+  else if (r === 'offline') toast('err', t('job.offlineWhileStopping'));
 }
+// If the print ends on its own, or the printer drops, while the confirmation is open: close it and say why.
+watch(() => [job.value?.state, props.p.status, !!job.value] as const, () => {
+  if (!asking.value) return;
+  if (props.p.status === 'offline') { asking.value = false; toast('err', t('job.offlineNow')); }
+  else if (!job.value || ['finished', 'stopped', 'failed'].includes(job.value.state)) { asking.value = false; toast('info', t('job.alreadyEnded')); }
+});
 </script>
 <template>
   <section class="card job">
@@ -57,7 +71,7 @@ async function stop() {
           <div class="prog">
             <span class="big num">{{ Math.floor(job.progress) }}<small>%</small></span>
             <div class="grow" style="min-width:0">
-              <div class="row num line"><b class="one">{{ job.state === 'printing' ? t('job.left', { d: fmtDuration(remain) }) : t('job.' + job.state) }}<span v-if="job.state !== 'printing' && job.state !== 'failed' && remain != null" class="mut sub"> · {{ t('job.left', { d: fmtDuration(remain) }) }}</span></b><span class="grow"></span>
+              <div class="row num line"><b class="one"><span v-if="pending" class="spin sm"></span>{{ !pending && job.state === 'printing' ? t('job.left', { d: fmtDuration(remain) }) : stateText }}<span v-if="(pending || job.state !== 'printing') && job.state !== 'failed' && remain != null" class="mut sub"> · {{ t('job.left', { d: fmtDuration(remain) }) }}</span></b><span class="grow"></span>
                 <span v-if="endsAt" class="mut one">{{ t('job.endsAt', { t: endsAt }) }}</span></div>
               <div :class="['bar', job.state]" style="height:8px;margin-top:6px"><i :style="{ width: job.progress + '%' }"></i></div>
             </div>
@@ -71,12 +85,12 @@ async function stop() {
       <div v-if="job.state === 'failed' && p.error" class="err row"><Icon name="warn" size="s" /><span class="grow">{{ t('err.code', { c: p.error.code }) }} {{ reasons.get(p.error.code)?.text || p.error.message }}</span></div>
       <div class="row acts">
         <template v-if="job.state === 'failed'"></template>
-        <button v-else-if="job.state === 'paused' || job.state === 'resuming'" class="btn pri" :disabled="!c.resume || sending" @click="pauseResume"><Icon name="play" size="s" />{{ t('job.resume') }}</button>
-        <button v-else class="btn" :disabled="!c.pause || sending" @click="pauseResume"><Icon name="pause" size="s" />{{ t('job.pause') }}</button>
-        <button v-if="job.state !== 'failed' && c.skipVisible" class="btn ghost" :disabled="!c.skip" @click="openDialog('skip')"><Icon name="skip" size="s" />{{ t('job.skip') }}</button>
+        <button v-else-if="job.state === 'paused' || job.state === 'resuming'" class="btn pri" :disabled="!c.resume || !!pending" @click="pauseResume"><Icon name="play" size="s" />{{ t('job.resume') }}</button>
+        <button v-else class="btn" :disabled="!c.pause || !!pending" @click="pauseResume"><Icon name="pause" size="s" />{{ t('job.pause') }}</button>
+        <button v-if="job.state !== 'failed' && c.skipVisible" class="btn ghost" :disabled="!c.skip || stopping" @click="openDialog('skip')"><Icon name="skip" size="s" />{{ t('job.skip') }}</button>
         <span class="grow"></span>
         <button v-if="job.state === 'failed'" class="btn" @click="p.job = null; p.error = null">{{ t('job.dismiss') }}</button>
-        <button v-else class="btn danger" :disabled="!c.stop || sending" @click="asking = true"><Icon name="stop" size="s" />{{ t('job.end') }}</button>
+        <button v-else class="btn danger" :disabled="!c.stop || stopping" @click="asking = true"><Icon name="stop" size="s" />{{ t('job.end') }}</button>
       </div>
     </template>
     <template v-else>
@@ -89,7 +103,7 @@ async function stop() {
         </div>
       </div>
     </template>
-    <Confirm v-if="asking" :title="t('stop.title')" :text="t('stop.text', { f: job?.name || '' })" :ok-label="t('stop.ok')" danger :busy="sending" @ok="stop" @cancel="asking = false" />
+    <Confirm v-if="asking" :title="t('stop.title')" :text="t('stop.text', { f: job?.name || '' })" :ok-label="t('stop.ok')" danger :busy="stopping" @ok="stop" @cancel="asking = false" />
   </section>
 </template>
 <style scoped>
@@ -101,6 +115,7 @@ async function stop() {
 .big small{font-size:20px}
 .line{padding-bottom:0}
 .sub{font-weight:400}
+.spin.sm{width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:-1px;margin-right:6px}
 .meta{display:flex;gap:16px;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
 .acts{margin-top:14px;flex-wrap:wrap}
 .bar.paused>i{background:var(--warn)}

@@ -79,6 +79,9 @@ export interface Printer {
   properties: Record<string, any>;
   hasCamera: boolean;
   connected: boolean;     // LAN: MQTT link up; cloud: cloud MQTT up
+  /** A command was sent and the UI waits for the printer to act on it (e.g. 'stop', 'pause'). Cleared by the
+   *  printer's next state change, by going offline, or by a timeout — never left spinning. */
+  pending: { kind: 'stop' | 'pause' | 'resume' | 'forceStop'; since: number } | null;
   loaded: boolean;        // detail data received at least once
   error: PrinterError | null;
   stats?: { printCount?: number | null; totalTime?: string; totalMinutes?: number | null; materialGrams?: number | null; bindTime?: number };
@@ -92,6 +95,6 @@ export function emptyPrinter(source: Source, id: string): Printer {
     temps: { nozzle: { cur: null, target: null }, bed: { cur: null, target: null }, chamber: null },
     fans: { model: null, aux: null, box: null, boxLimit: null },
     lights: [], boxes: [], rack: null, features: {}, properties: {}, hasCamera: false,
-    connected: false, loaded: false, error: null,
+    connected: false, loaded: false, error: null, pending: null,
   };
 }
