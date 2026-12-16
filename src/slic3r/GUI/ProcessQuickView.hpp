@@ -25,6 +25,19 @@ namespace GUI {
 
 class ConfigOptionsGroup;
 
+// Painted text: unlike wxStaticText on GTK it receives enter/leave/click
+// events, which the hint cards and the text links need.
+class QuickText : public wxWindow
+{
+public:
+    QuickText(wxWindow *parent, const wxString &text);
+    void SetLabel(const wxString &label) override;
+    bool SetFont(const wxFont &font) override;
+
+protected:
+    wxSize DoGetBestSize() const override;
+};
+
 class ProcessQuickView : public wxScrolledWindow
 {
 public:
@@ -57,27 +70,27 @@ private:
 
     wxBoxSizer   *m_main_sizer      = nullptr;
     // profile strip
-    wxStaticText *m_profile_title   = nullptr;
+    wxWindow     *m_profile_title   = nullptr;
     wxPanel      *m_profile_panel   = nullptr;
     wxStaticText *m_profile_less    = nullptr;
     wxStaticText *m_profile_more    = nullptr;
     wxStaticText *m_profile_note    = nullptr;
     std::vector<std::pair<double, std::string>> m_profile_names; // layer height, preset name (sorted)
     // most used
-    wxStaticText *m_used_title      = nullptr;
+    wxWindow     *m_used_title      = nullptr;
     wxPanel      *m_used_panel      = nullptr;
     std::shared_ptr<ConfigOptionsGroup> m_og;
     // changes
     wxPanel      *m_changes_header  = nullptr;
-    wxStaticText *m_changes_title   = nullptr;
-    wxStaticText *m_save_link       = nullptr;
-    wxStaticText *m_discard_link    = nullptr;
+    wxWindow     *m_changes_title   = nullptr;
+    wxWindow     *m_save_link       = nullptr;
+    wxWindow     *m_discard_link    = nullptr;
     wxPanel      *m_changes_list    = nullptr;
     // footer
     wxPanel      *m_footer          = nullptr;
     wxPanel      *m_warning_box     = nullptr;
     wxStaticText *m_warning_text    = nullptr;
-    wxStaticText *m_warning_link    = nullptr;
+    wxWindow     *m_warning_link    = nullptr;
     std::function<bool(wxEvtHandler *)> m_warning_action;
     Button       *m_all_btn         = nullptr;
 

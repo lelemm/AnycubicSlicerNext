@@ -131,7 +131,7 @@ class ParamsPanel : public wxPanel
         // ui-next: short view / all settings
         ProcessQuickView* m_quick_view { nullptr };
         bool m_all_settings { false };
-        wxStaticText* m_back_btn { nullptr };
+        wxWindow* m_back_btn { nullptr };
         wxBoxSizer* m_full_row { nullptr };
         wxString m_scope_object_label;
         bool m_scope_update_pending { false };

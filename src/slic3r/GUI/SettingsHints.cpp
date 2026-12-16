@@ -160,6 +160,7 @@ wxString SettingsHints::format_value(const DynamicPrintConfig &config, const std
         return v + " " + _(from_u8(def->sidetext));
     };
 
+    try {
     switch (def->type) {
     case coBool: return opt->getBool() ? _L("On") : _L("Off");
     case coBools: {
@@ -177,7 +178,7 @@ wxString SettingsHints::format_value(const DynamicPrintConfig &config, const std
         return from_u8(opt->serialize());
     }
     case coPercent: return num_to_str(opt->getFloat()) + "%";
-    case coInt:
+    case coInt: return with_unit(wxString::Format("%d", opt->getInt()));
     case coFloat: return with_unit(num_to_str(opt->getFloat()));
     case coString: {
         wxString s = from_u8(config.opt_string(opt_key));
@@ -188,6 +189,9 @@ wxString SettingsHints::format_value(const DynamicPrintConfig &config, const std
         return s.Length() > 40 ? s.Left(38) + wxString::FromUTF8("…") : s;
     }
     }
+    } catch (const std::exception &) {
+    }
+    return from_u8(opt->serialize());
 }
 
 bool SettingsHints::is_shown_for(const std::string &key) const

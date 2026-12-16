@@ -218,7 +218,7 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
         m_process_icon->Hide();
 
         m_title_label = new Label(m_top_panel, Label::Head_14, _L("Settings"));
-        m_back_btn = new wxStaticText(m_top_panel, wxID_ANY, wxString::FromUTF8("\u2039 ") + _L("Back"));
+        m_back_btn = new QuickText(m_top_panel, wxString::FromUTF8("\u2039 ") + _L("Back"));
         m_back_btn->SetFont(Label::Body_13);
         m_back_btn->SetForegroundColour(wxColour("#009688"));
         m_back_btn->SetCursor(wxCURSOR_HAND);
@@ -709,6 +709,7 @@ void ParamsPanel::apply_view_mode()
     if (short_view)
         Show(false);
     if (m_full_row) {
+        m_back_btn->SetForegroundColour(wxGetApp().dark_mode() ? wxColour("#4DB6AC") : wxColour("#009688"));
         m_full_row->ShowItems(!short_view);
         m_back_btn->Show(!object_scope && m_all_settings && m_quick_view);
         m_title_view->Show(!short_view);

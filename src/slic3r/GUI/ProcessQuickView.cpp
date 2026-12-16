@@ -7,6 +7,8 @@
 #include <wx/stattext.h>
 #include <wx/statbmp.h>
 #include <wx/numformatter.h>
+#include <wx/dcclient.h>
+#include <wx/control.h>
 
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -33,9 +35,51 @@ static const int s_max_change_rows = 8;
 
 static wxColour accent_colour() { return wxGetApp().dark_mode() ? wxColour("#4DB6AC") : wxColour("#009688"); }
 
-static wxStaticText *make_link(wxWindow *parent, const wxString &text, std::function<void()> on_click)
+QuickText::QuickText(wxWindow *parent, const wxString &text) : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE)
 {
-    auto *link = new wxStaticText(parent, wxID_ANY, text);
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    wxWindow::SetLabel(text);
+    Bind(wxEVT_PAINT, [this](wxPaintEvent &) {
+        wxPaintDC dc(this);
+        dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
+        dc.Clear();
+        dc.SetFont(GetFont());
+        dc.SetTextForeground(GetForegroundColour());
+        wxString txt = GetLabel();
+        const int w = GetClientSize().x;
+        if (dc.GetTextExtent(txt).x > w)
+            txt = wxControl::Ellipsize(txt, dc, wxELLIPSIZE_END, w);
+        dc.DrawText(txt, 0, (GetClientSize().y - dc.GetTextExtent(txt).y) / 2);
+    });
+}
+
+void QuickText::SetLabel(const wxString &label)
+{
+    if (label == GetLabel()) return;
+    wxWindow::SetLabel(label);
+    InvalidateBestSize();
+    Refresh();
+}
+
+bool QuickText::SetFont(const wxFont &font)
+{
+    bool r = wxWindow::SetFont(font);
+    InvalidateBestSize();
+    return r;
+}
+
+wxSize QuickText::DoGetBestSize() const
+{
+    wxClientDC dc(const_cast<QuickText *>(this));
+    dc.SetFont(GetFont());
+    wxSize sz = dc.GetTextExtent(GetLabel().empty() ? wxString("Ag") : GetLabel());
+    sz.y += FromDIP(2);
+    return sz;
+}
+
+static wxWindow *make_link(wxWindow *parent, const wxString &text, std::function<void()> on_click)
+{
+    auto *link = new QuickText(parent, text);
     link->SetFont(Label::Head_12);
     link->SetForegroundColour(accent_colour());
     link->SetCursor(wxCURSOR_HAND);
@@ -46,9 +90,9 @@ static wxStaticText *make_link(wxWindow *parent, const wxString &text, std::func
     return link;
 }
 
-static wxStaticText *make_section_title(wxWindow *parent, const wxString &text)
+static wxWindow *make_section_title(wxWindow *parent, const wxString &text)
 {
-    auto *st = new wxStaticText(parent, wxID_ANY, text);
+    auto *st = new QuickText(parent, text);
     st->SetFont(Label::Body_12);
     st->SetForegroundColour(wxColour("#6B6B6B"));
     return st;
@@ -328,6 +372,7 @@ void ProcessQuickView::rebuild_profiles()
         grid->Add(btn, 0, wxEXPAND);
     }
     outer->Add(grid, 0, wxEXPAND);
+    wxGetApp().UpdateDarkUIWin(m_profile_panel);
     m_profile_panel->Layout();
 
     const bool show_strip = n > 0;
@@ -439,6 +484,10 @@ void ProcessQuickView::rebuild_changes()
         more->SetForegroundColour(accent_colour());
         sizer->Add(more, 0, wxTOP, FromDIP(4));
     }
+    // Rows are created after the app's dark-mode pass: map their colours now.
+    for (wxWindow *child : m_changes_list->GetChildren())
+        if (dynamic_cast<wxPanel *>(child))
+            wxGetApp().UpdateDarkUIWin(child);
     m_changes_list->Layout();
 }
 
