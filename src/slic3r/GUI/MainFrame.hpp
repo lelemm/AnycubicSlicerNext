@@ -251,6 +251,12 @@ public:
 
     // BBS
     BBLTopbar* topbar() { return m_topbar; }
+    // ui-next: the Preview column hosts the same print / export actions as the bar's buttons
+    wxString print_action_label() const;
+    bool     print_action_enabled() const;
+    bool     print_action_is_export_gcode() const { return m_print_select == eExportGcode; }
+    void     run_print_action();
+    bool     export_gcode_enabled() const { return can_export_gcode(); }
 
     // for cali to update tab when save new preset
     void update_filament_tab_ui();

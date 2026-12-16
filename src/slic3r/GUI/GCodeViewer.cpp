@@ -4859,6 +4859,46 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     };
 
     float predictable_icon_pos = 0.0f;
+    if (docked && wxGetApp().is_editor() && wxGetApp().mainframe) {
+        // ui-next: primary action next to the content - the bar's print button action (print / send / export,
+        // depending on the printer) and, unless that already is it, "Export G-code".
+        MainFrame*  mf     = wxGetApp().mainframe;
+        const float btn_h  = ImGui::GetFrameHeight() + 10.0f * m_scale;
+        const float y0     = ImGui::GetWindowPos().y + dk_pad - ImGui::GetScrollY();
+        ImDrawList* dl     = ImGui::GetWindowDrawList();
+        auto action_button = [&](const char* id, float y, const std::string& label, bool primary, bool enabled) {
+            ImGui::SetCursorScreenPos(ImVec2(dk_left, y));
+            const bool   clicked = ImGui::InvisibleButton(id, ImVec2(dk_right - dk_left, btn_h)) && enabled;
+            const bool   hovered = enabled && ImGui::IsItemHovered();
+            const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+            const ImVec4 teal(0.0f, 0.59f, 0.53f, 1.0f), teal_hover(0.0f, 0.66f, 0.60f, 1.0f);
+            if (primary)
+                dl->AddRectFilled(a, b, ImGui::GetColorU32(enabled ? (hovered ? teal_hover : teal) : pal.active), 6.0f * m_scale);
+            else {
+                if (hovered)
+                    dl->AddRectFilled(a, b, ImGui::GetColorU32(pal.hover), 6.0f * m_scale);
+                dl->AddRect(a, b, ImGui::GetColorU32(pal.border), 6.0f * m_scale, 0, 1.0f * m_scale);
+            }
+            const bool bold = primary && imgui.push_bold_font();
+            const std::string shown = dock_ellipsize(label, b.x - a.x - 16.0f * m_scale);
+            const ImVec2 ts = ImGui::CalcTextSize(shown.c_str());
+            const ImU32  tc = primary ? (enabled ? IM_COL32_WHITE : ImGui::GetColorU32(pal.muted)) : ImGui::GetColorU32(enabled ? pal.text : pal.muted);
+            dl->AddText(ImVec2(0.5f * (a.x + b.x - ts.x), 0.5f * (a.y + b.y - ts.y)), tc, shown.c_str());
+            if (bold)
+                imgui.pop_bold_font();
+            return clicked;
+        };
+        float y = y0;
+        if (action_button("##print_action", y, into_u8(mf->print_action_label()), true, mf->print_action_enabled()))
+            mf->run_print_action();
+        y += btn_h + 6.0f * m_scale;
+        if (!mf->print_action_is_export_gcode()) {
+            if (action_button("##export_gcode", y, _u8L("Export G-code"), false, mf->export_gcode_enabled()))
+                wxGetApp().plater()->export_gcode(false);
+            y += btn_h + 6.0f * m_scale;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(dk_left, y + 4.0f * m_scale));
+    }
     if (docked) {
         // ui-next: headline numbers - total time, filament weight and cost (cost only when the filaments have a price)
         const PrintStatistics& ps_head = wxGetApp().plater()->get_partplate_list().get_current_fff_print().print_statistics();
@@ -4880,7 +4920,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         const float card_h   = inner * 2.0f + label_sz + 4.0f * m_scale + value_sz;
         const float avail    = dk_right - dk_left;
         const float card_w   = (avail - gap * float(cards.size() - 1)) / float(cards.size());
-        const ImVec2 origin(dk_left, ImGui::GetWindowPos().y + dk_pad - ImGui::GetScrollY());
+        const ImVec2 origin(dk_left, ImGui::GetCursorScreenPos().y + (wxGetApp().is_editor() ? 0.0f : dk_pad));
         for (size_t i = 0; i < cards.size(); ++i) {
             const ImVec2 p0(origin.x + float(i) * (card_w + gap), origin.y);
             draw_list->AddRectFilled(p0, ImVec2(p0.x + card_w, p0.y + card_h), ImGui::GetColorU32(pal.card), 8.0f * m_scale);
