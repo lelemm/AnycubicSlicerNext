@@ -17,7 +17,8 @@
   var params = new URLSearchParams(location.search);
   var appLang = params.get("lang");
   if (appLang) { try { localStorage.setItem(LANG_KEY, appLang); } catch (e) {} }
-  else { try { appLang = localStorage.getItem(LANG_KEY) || ""; } catch (e) { appLang = ""; } }
+  // pages opened without ?lang (e.g. 6, the plug-in download dialog) use the language last passed to Home (loaded at every start), else the wizard's
+  else { try { appLang = localStorage.getItem("ui-next.home.lang") || localStorage.getItem(LANG_KEY) || ""; } catch (e) { appLang = ""; } }
   var lang = /^pt/i.test(appLang) ? "pt-BR" : "en-US";
   var all = window.GUIDE_I18N || {};
   var STR = Object.assign({}, all["en-US"], all[lang] || {});
