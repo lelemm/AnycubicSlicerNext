@@ -5,14 +5,16 @@ export default async function (p) {
   const dlgBtn = (sel, i = 0) => p.clickSel('.dlg ' + sel, i);
   // cloud printing
   await boot(p, { select: 'Workshop' }); await cloudBasics(p, 'ks1-demo-key-01', 20025, true);
+  await mark('cloud skip 1 object (confirmed)'); await p.clickSel('.job .btn.ghost', 1); await p.sleep(900);
+  await p.eval(`__mock.cloud('ks1-demo-key-01', 20025, 'skip', 'query_obj', 'done', { objects_skip_parts: ['Benchy_2'] })`); await p.sleep(1500);
+  await p.clickSel('.objs input:not(:disabled)', 1); await p.sleep(200); await dlgBtn('.btn.danger.solid'); await p.sleep(500); await p.clickSel('.dlg .dlg .btn.danger.solid'); await p.sleep(2500);
+  await boot(p, { select: 'Workshop' }); await cloudBasics(p, 'ks1-demo-key-01', 20025, true);
   await mark('cloud pause'); await p.clickText('Pause', '.job button'); await p.sleep(500);
+  await p.sleep(10500); // a pending pause locks Pause/Resume only; End stays available
   await mark('cloud end (confirmed)'); await p.clickSel('.job .btn.danger'); await p.sleep(400); await dlgBtn('.btn.danger.solid'); await p.sleep(500);
   await mark('cloud printing: nozzle +1, speed Sport (print_update)'); await p.clickText('Adjust'); await p.sleep(300);
   await dlgBtn('.nf .st', 1); await p.clickText('Sport', '.dlg button'); await dlgBtn('.btn.pri'); await p.sleep(500);
   await mark('cloud light head off'); await p.clickText('Adjust'); await p.sleep(300); await dlgBtn('.sw', 0); await p.sleep(400); await p.key('Escape');
-  await mark('cloud skip 1 object (confirmed)'); await p.clickSel('.job .btn.ghost', 1); await p.sleep(900);
-  await p.eval(`__mock.cloud('ks1-demo-key-01', 20025, 'skip', 'query_obj', 'done', { objects_skip_parts: ['Benchy_2'] })`); await p.sleep(1500);
-  await p.clickSel('.objs input:not(:disabled)', 1); await p.sleep(200); await dlgBtn('.btn.danger.solid'); await p.sleep(500); await p.clickSel('.dlg .dlg .btn.danger.solid'); await p.sleep(2500);
   // cloud idle
   await boot(p, { select: 'Kobra 3 Combo' }); await cloudBasics(p, 'k3-demo-key-02', 20024, false);
   await mark('cloud idle: bed +1, model fan (separate orders)'); await p.clickText('Adjust'); await p.sleep(300);
