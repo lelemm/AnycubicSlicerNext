@@ -676,7 +676,9 @@ public:
 
             //BBS: GUI refactor: add canvas size
             //void render(float top, float bottom, uint64_t curr_line_id) const;
-            void render(float top, float bottom, float right, uint64_t curr_line_id) const;
+            // ui-next: dock_width > 0 renders the window as a fixed block of that width ending at 'right'
+            void render(float top, float bottom, float right, uint64_t curr_line_id, float dock_width = 0.0f) const;
+            bool has_content() const { return !m_filename.empty() && !m_lines_ends.empty(); }
             void on_change_color_mode(bool is_dark) { m_is_dark = is_dark; }
 
             void stop_mapping_file();
@@ -700,7 +702,7 @@ public:
         std::vector<unsigned int> gcode_ids;
         float m_scale = 1.0;
         bool m_show_marker = false;
-        void render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type);
+        void render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type, float dock_width = 0.0f);
     };
 
     struct ETools
@@ -773,6 +775,7 @@ private:
     std::vector<EMoveType> options_items;
 
     bool m_legend_enabled{ true };
+    bool m_legend_docked{ true };
     float m_legend_height;
     PrintEstimatedStatistics m_print_statistics;
     PrintEstimatedStatistics::ETimeMode m_time_estimate_mode{ PrintEstimatedStatistics::ETimeMode::Normal };
@@ -878,6 +881,12 @@ public:
     void set_layers_z_range(const std::array<unsigned int, 2>& layers_z_range);
 
     bool is_legend_enabled() const { return m_legend_enabled; }
+    // ui-next: the legend and the G-code window can be docked in a column at the right edge of the
+    // preview canvas (default) or float over the scene. Returns the width in pixels reserved for
+    // that column, 0 when floating or when there is nothing to show.
+    int  get_dock_width(int canvas_width) const;
+    bool is_legend_docked() const { return m_legend_docked; }
+    void set_legend_docked(bool docked);
     void enable_legend(bool enable) { m_legend_enabled = enable; }
     float get_legend_height() { return m_legend_height; }
 

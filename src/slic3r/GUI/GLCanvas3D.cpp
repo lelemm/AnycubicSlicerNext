@@ -1870,7 +1870,10 @@ void GLCanvas3D::render(bool only_init)
     // and the viewport was set incorrectly, leading to tripping glAsserts further down
     // the road (in apply_projection). That's why the minimum size is forced to 10.
     Camera& camera = wxGetApp().plater()->get_camera();
-    camera.set_viewport(0, 0, std::max(10u, (unsigned int)cnv_size.get_width()), std::max(10u, (unsigned int)cnv_size.get_height()));
+    // ui-next: in the preview the legend / G-code panels can be docked in a column at the right edge;
+    // the 3D scene is laid out in the remaining area so the model is never drawn under them.
+    const int preview_dock_width = (m_canvas_type == ECanvasType::CanvasPreview) ? m_gcode_viewer.get_dock_width(cnv_size.get_width()) : 0;
+    camera.set_viewport(0, 0, std::max(10u, (unsigned int)(cnv_size.get_width() - preview_dock_width)), std::max(10u, (unsigned int)cnv_size.get_height()));
     camera.apply_viewport();
 
     if (camera.requires_zoom_to_bed) {
@@ -1998,6 +2001,10 @@ void GLCanvas3D::render(bool only_init)
     if (m_picking_enabled && m_rectangle_selection.is_dragging())
         m_rectangle_selection.render(*this);
 
+    // ui-next: overlays (toolbars, ImGui) are laid out on the whole canvas
+    if (preview_dock_width > 0)
+        glsafe(::glViewport(0, 0, std::max(10, cnv_size.get_width()), std::max(10, cnv_size.get_height())));
+
     // draw overlays
     _render_overlays();
 
@@ -2080,6 +2087,7 @@ void GLCanvas3D::render(bool only_init)
 #endif // WIN32
             right_margin = SLIDER_RIGHT_MARGIN * scale_factor * GCODE_VIEWER_SLIDER_SCALE;
             bottom_margin = SLIDER_BOTTOM_MARGIN * scale_factor * GCODE_VIEWER_SLIDER_SCALE;
+            right_margin += float(preview_dock_width);
         }
         wxGetApp().plater()->get_notification_manager()->render_notifications(*this, get_overlay_window_width(), bottom_margin, right_margin);
         wxGetApp().plater()->get_dailytips()->render();
