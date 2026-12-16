@@ -28,7 +28,9 @@ reportListeners.add(listener);
 
 function destroy() {
   clearTimeout(timer);
-  if (player) { try { player.pause(); player.unload(); player.detachMediaElement(); player.destroy(); } catch { /* ignore */ } player = null; }
+  const pl = player;
+  player = null;
+  if (pl) for (const step of ['pause', 'unload', 'detachMediaElement', 'destroy']) { try { const r = pl[step](); if (r && r.catch) r.catch(() => undefined); } catch { /* ignore */ } }
 }
 function fail() { destroy(); state.value = 'error'; }
 
@@ -38,13 +40,15 @@ async function play() {
   const mod: any = await import('mpegts.js');
   const mpegts = mod.default || mod;
   if (!mpegts.isSupported()) { fail(); return; }
+  try { mpegts.LoggingControl.applyConfig({ enableAll: false, enableError: true, enableWarn: true }); } catch { /* older API */ }
   timer = window.setTimeout(async () => {
     try {
       player = mpegts.createPlayer({ type: 'flv', isLive: true, cors: true, hasAudio: false, url: url.value }, { enableWorker: false, enableStashBuffer: false });
-      player.on(mpegts.Events.ERROR, fail);
+      player.on(mpegts.Events.ERROR, (type: string, detail: string) => { console.warn('camera stream error', type, detail); fail(); });
       player.attachMediaElement(video.value);
       player.load();
-      await player.play();
+      const pr = player.play();
+      if (pr && pr.catch) pr.catch(() => undefined);
     } catch { fail(); }
   }, 1000);
   const r = await send(props.p, 'startCamera');

@@ -26,7 +26,7 @@ const base = {
   chamber: props.p.temps.chamber ? Math.round(props.p.temps.chamber.target ?? 0) : null,
   modelFan: props.p.fans.model,
   auxFan: props.p.fans.aux,
-  boxFan: boxFanToPct(props.p.fans.box, lim.value.boxFanPct),
+  boxFan: lim.value.boxFan ? boxFanToPct(props.p.fans.box, lim.value.boxFanPct) : null,
   speed: props.p.job?.speedMode ?? null,
 };
 const v = reactive({ ...base, modelFan: base.modelFan ?? 0, auxFan: base.auxFan ?? 0, boxFan: base.boxFan ?? 0, chamber: base.chamber ?? 0, speed: base.speed ?? 2 });

@@ -45,7 +45,7 @@ async function toggleDry() {
         <button v-for="x in tabs" :key="x.id" role="tab" :class="{ on: x.id === tab }" @click="tab = x.id">{{ x.label }}</button>
       </div>
     </div>
-    <div v-if="!slots.length" class="mut" style="padding:8px 0">{{ p.loaded ? t('mat.none') : t('common.loading') }}</div>
+    <div v-if="!slots.length" class="mut" style="padding:8px 0">{{ p.loaded ? t('mat.none') : p.status === 'offline' ? t('mat.offline') : t('common.loading') }}</div>
     <div v-else class="spools" :style="{ gridTemplateColumns: `repeat(${Math.max(4, slots.length)}, minmax(0,1fr))` }">
       <button v-for="s in slots" :key="s.index" :class="['spool', { act: box && box.loadedSlot === s.index, dim: !c.editSlot }]" :title="c.editSlot ? t('mat.edit') : t('mat.busyEdit')" @click="openSlot(s)">
         <span :class="['reel', { none: empty(s) }]" :style="{ background: empty(s) ? undefined : rgb(s) }"></span>

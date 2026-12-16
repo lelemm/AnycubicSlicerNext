@@ -45,10 +45,6 @@ const pillText = computed(() => props.p.status === 'offline' ? t('status.offline
       </div>
       <Menu :items="items" :title="t('menu.more')" />
     </header>
-    <div v-if="p.status === 'offline'" class="offline card">
-      <b>{{ t('offline.title') }}</b>
-      <span class="mut">{{ p.source === 'lan' ? t('offline.lan', { ip: p.ip || '—' }) : t('offline.cloud') }}</span>
-    </div>
     <div class="cols">
       <div class="wcol c1">
         <JobCard :p="p" />
@@ -67,7 +63,6 @@ const pillText = computed(() => props.p.status === 'offline' ? t('status.offline
 .pv{display:flex;flex-direction:column;gap:14px;padding:20px 24px;min-height:0;min-width:0;overflow:hidden}
 .ph{display:flex;align-items:center;gap:12px;flex:none}
 .fwb{cursor:pointer}
-.offline{display:flex;flex-direction:column;gap:2px;padding:12px 16px;background:var(--surface-2);flex:none}
 .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
 .wcol{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0;overflow-y:auto;scrollbar-width:thin}
 .wcol>*{flex:none}

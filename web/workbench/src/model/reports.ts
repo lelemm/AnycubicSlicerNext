@@ -106,7 +106,8 @@ function applyFans(p: Printer, d: any) {
   if (d.fan_speed_pct !== undefined) p.fans.model = v(d.fan_speed_pct);
   if (d.aux_fan_speed_pct !== undefined) p.fans.aux = v(d.aux_fan_speed_pct);
   if (d.box_fan_level !== undefined) p.fans.box = v(d.box_fan_level);
-  if (d.box_fan_level_limit !== undefined) p.fans.boxLimit = num(d.box_fan_level_limit);
+  // Limit is reported as [min, max]; we keep the max. A missing/empty limit means no controllable box fan.
+  if (d.box_fan_level_limit !== undefined) p.fans.boxLimit = Array.isArray(d.box_fan_level_limit) ? num(d.box_fan_level_limit[1]) : num(d.box_fan_level_limit);
 }
 
 /** Merge a project object (cloud current_project / LAN print data) into the job. */
@@ -124,7 +125,14 @@ export function applyProject(p: Printer, d: any, stateStr?: string) {
   if (d.progress !== undefined) job.progress = Math.max(0, Math.min(100, num(d.progress) ?? 0));
   if (d.curr_layer !== undefined) job.layer = num(d.curr_layer);
   if (d.total_layers !== undefined) job.totalLayers = num(d.total_layers);
-  if (d.remain_time !== undefined) { job.remainMin = num(d.remain_time); job.updatedAt = Date.now(); }
+  if (d.remain_time !== undefined) {
+    let r = num(d.remain_time);
+    // Cloud sends remain_time in minutes, but the official client guards against seconds: if it is more than
+    // three times the sliced estimate (seconds) in minutes, it is taken as seconds.
+    const est = num(d.estimate);
+    if (r != null && est && r > Math.ceil(est / 60) * 3) r = r / 60;
+    job.remainMin = r; job.updatedAt = Date.now();
+  }
   if (d.print_time !== undefined) job.elapsedMin = num(d.print_time);
   const img = d.model_image ?? d.img ?? d.image_id ?? d.thumbnail;
   if (img) job.thumbnail = String(img);
@@ -203,6 +211,5 @@ export function applyReport(p: Printer, env: ReportEnvelope): void {
   const code = Number(env.code);
   if (Number.isFinite(code) && code >= 10000 && code < 20000 && !ERROR_BLACKLIST.has(code) && !(env.type === 'set' && env.action === 'factoryReset')) {
     p.error = { code, message: String(env.msg || d?.msg || ''), file: p.job?.name || d?.filename, at: Date.now() };
-    if (p.job && ['failed', 'stopped'].includes(String(env.state))) p.job.state = 'failed';
   }
 }

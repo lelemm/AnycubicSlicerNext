@@ -51,7 +51,7 @@ let failed = false;
 try { const mod = await import(pathToFileURL(scene).href); await mod.default(page); }
 catch (e) { failed = true; console.error('SCENE ERROR', e.message); }
 finally {
-  fs.writeFileSync(path.join(OUT, 'console-' + path.basename(scene, '.mjs') + `-${W}x${H}.log`), logs.join('\n'));
+  fs.writeFileSync(path.join(OUT, 'console-' + path.basename(scene, '.mjs') + `-${W}x${H}-${process.env.LANG_UI || 'en'}-${process.env.DARK === '1' ? 'dark' : 'light'}.log`), logs.join('\n'));
   try { await send('Browser.close'); } catch {}
   chrome.kill(); await sleep(300); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5 }); } catch {}
   process.exit(failed ? 1 : 0);

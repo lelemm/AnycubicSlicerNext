@@ -6,7 +6,7 @@ const STACK: symbol[] = [];
 import { onBeforeUnmount, onMounted } from 'vue';
 import Icon from './Icon.vue';
 import { t } from '../i18n';
-const props = defineProps<{ title: string; width?: number; closable?: boolean }>();
+const props = withDefaults(defineProps<{ title: string; width?: number; closable?: boolean }>(), { closable: true });
 const emit = defineEmits<{ close: [] }>();
 // Only the top-most dialog reacts to Esc.
 const me = Symbol();

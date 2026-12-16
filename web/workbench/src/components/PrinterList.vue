@@ -5,7 +5,9 @@ import { openDialog } from '../model/ui';
 import { t } from '../i18n';
 import type { Printer } from '../model/types';
 
+const connecting = (p: Printer) => p.source === 'lan' && !!p.properties.connecting;
 function sub(p: Printer) {
+  if (connecting(p)) return t('status.connecting');
   if (p.status === 'offline') return t('status.offline');
   if (p.job) return t('job.' + p.job.state);
   return t('status.' + p.status);
@@ -19,8 +21,8 @@ function sub(p: Printer) {
     </div>
     <div class="items scroll">
       <button v-for="p in printerList" :key="p.key" :class="['dev', { on: p.key === selectedKey }]" @click="select(p.key)">
-        <span v-if="p.job && p.status === 'busy'" class="ring num" :style="{ '--p': p.job.progress }"><span>{{ Math.round(p.job.progress) }}</span></span>
-        <span v-else :class="['dot', p.status]"><Icon :name="p.status === 'offline' ? 'x' : 'check'" size="s" /></span>
+        <span v-if="p.job && p.status === 'busy'" class="ring num" :class="{ warn: p.job.state === 'paused', bad: p.job.state === 'failed' }" :style="{ '--p': p.job.progress }"><span>{{ Math.round(p.job.progress) }}</span></span>
+        <span v-else :class="['dot', p.status]"><Icon :name="p.status === 'offline' ? (connecting(p) ? 'wifi' : 'x') : p.status === 'busy' ? 'printer' : 'check'" size="s" /></span>
         <span class="grow txt">
           <b :class="['one', { mut: p.status === 'offline' }]">{{ p.name || p.model }}</b>
           <span class="mut one sub">
@@ -47,6 +49,8 @@ function sub(p: Printer) {
 .txt{display:flex;flex-direction:column;min-width:0}
 .sub{display:flex;align-items:center;gap:5px;font-size:12px}
 .ring{--p:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--surface-3) 0);display:grid;place-items:center;flex:none;position:relative}
+.ring.warn{background:conic-gradient(var(--warn) calc(var(--p)*1%),var(--surface-3) 0)}
+.ring.bad{background:conic-gradient(var(--bad) calc(var(--p)*1%),var(--surface-3) 0)}
 .ring::after{content:"";width:26px;height:26px;border-radius:50%;background:var(--surface);position:absolute}
 .ring span{position:relative;z-index:1;font-size:10px;font-weight:700}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--surface-3);color:var(--ink-3)}

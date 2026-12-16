@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import Icon from './Icon.vue';
 import Confirm from './Confirm.vue';
 import { caps } from '../model/caps';
-import { send, toast } from '../model/store';
+import { reasons, send, toast } from '../model/store';
 import { openDialog } from '../model/ui';
 import { now } from '../model/now';
 import { t, fmtDuration, fmtClock, fmtNumber } from '../i18n';
@@ -57,7 +57,7 @@ async function stop() {
           <div class="prog">
             <span class="big num">{{ Math.floor(job.progress) }}<small>%</small></span>
             <div class="grow" style="min-width:0">
-              <div class="row num line"><b class="one">{{ job.state === 'printing' ? t('job.left', { d: fmtDuration(remain) }) : t('job.' + job.state) }}</b><span class="grow"></span>
+              <div class="row num line"><b class="one">{{ job.state === 'printing' ? t('job.left', { d: fmtDuration(remain) }) : t('job.' + job.state) }}<span v-if="job.state !== 'printing' && job.state !== 'failed' && remain != null" class="mut sub"> · {{ t('job.left', { d: fmtDuration(remain) }) }}</span></b><span class="grow"></span>
                 <span v-if="endsAt" class="mut one">{{ t('job.endsAt', { t: endsAt }) }}</span></div>
               <div :class="['bar', job.state]" style="height:8px;margin-top:6px"><i :style="{ width: job.progress + '%' }"></i></div>
             </div>
@@ -68,12 +68,12 @@ async function stop() {
           </div>
         </div>
       </div>
-      <div v-if="job.state === 'failed' && p.error" class="err row"><Icon name="warn" size="s" /><span class="grow">{{ t('err.code', { c: p.error.code }) }} {{ p.error.message }}</span></div>
+      <div v-if="job.state === 'failed' && p.error" class="err row"><Icon name="warn" size="s" /><span class="grow">{{ t('err.code', { c: p.error.code }) }} {{ reasons.get(p.error.code)?.text || p.error.message }}</span></div>
       <div class="row acts">
-        <button v-if="job.state === 'failed'" class="btn" disabled><Icon name="pause" size="s" />{{ t('job.pause') }}</button>
+        <template v-if="job.state === 'failed'"></template>
         <button v-else-if="job.state === 'paused' || job.state === 'resuming'" class="btn pri" :disabled="!c.resume || sending" @click="pauseResume"><Icon name="play" size="s" />{{ t('job.resume') }}</button>
         <button v-else class="btn" :disabled="!c.pause || sending" @click="pauseResume"><Icon name="pause" size="s" />{{ t('job.pause') }}</button>
-        <button v-if="job.state !== 'failed'" class="btn ghost" :disabled="!c.skip" @click="openDialog('skip')"><Icon name="skip" size="s" />{{ t('job.skip') }}</button>
+        <button v-if="job.state !== 'failed' && c.skipVisible" class="btn ghost" :disabled="!c.skip" @click="openDialog('skip')"><Icon name="skip" size="s" />{{ t('job.skip') }}</button>
         <span class="grow"></span>
         <button v-if="job.state === 'failed'" class="btn" @click="p.job = null; p.error = null">{{ t('job.dismiss') }}</button>
         <button v-else class="btn danger" :disabled="!c.stop || sending" @click="asking = true"><Icon name="stop" size="s" />{{ t('job.end') }}</button>
@@ -84,8 +84,8 @@ async function stop() {
         <div class="thumb"><Icon name="printer" size="xl" /></div>
         <div class="grow">
           <div class="t2">{{ p.status === 'offline' ? t('idle.offlineTitle') : t('idle.title') }}</div>
-          <div class="mut" style="margin-top:4px">{{ p.status === 'offline' ? t('idle.offlineText') : t('idle.text') }}</div>
-          <div v-if="p.stats?.printCount != null" class="mut num" style="margin-top:10px;font-size:12px">{{ t('idle.stats', { n: fmtNumber(p.stats.printCount), h: p.stats.totalTime || '—' }) }}</div>
+          <div class="mut" style="margin-top:4px">{{ p.status === 'offline' ? (p.source === 'lan' ? t('offline.lan', { ip: p.ip || '—' }) : t('offline.cloud')) : t('idle.text') }}</div>
+          <div v-if="p.status !== 'offline' && p.stats?.printCount != null" class="mut num" style="margin-top:10px;font-size:12px">{{ t('idle.stats', { n: fmtNumber(p.stats.printCount), h: p.stats.totalMinutes != null ? fmtDuration(p.stats.totalMinutes) : p.stats.totalTime || '—' }) }}</div>
         </div>
       </div>
     </template>
@@ -100,6 +100,7 @@ async function stop() {
 .big{font-size:40px;font-weight:700;letter-spacing:-.04em;line-height:1}
 .big small{font-size:20px}
 .line{padding-bottom:0}
+.sub{font-weight:400}
 .meta{display:flex;gap:16px;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
 .acts{margin-top:14px;flex-wrap:wrap}
 .bar.paused>i{background:var(--warn)}

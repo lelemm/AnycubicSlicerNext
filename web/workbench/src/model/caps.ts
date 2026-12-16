@@ -32,6 +32,8 @@ export function caps(p: Printer) {
     resume: online && !!job && st === 'paused',
     stop: online && !!job && !transient && st !== 'finished' && st !== 'stopped' && st !== 'failed',
     skip: online && !!job && (st === 'printing' || st === 'paused'),
+    // Cloud: the model must list function id 48 (part skip); LAN: always offered (decided by the file's object list).
+    skipVisible: p.source === 'lan' || (Array.isArray(p.properties.type_function_ids) && p.properties.type_function_ids.map(Number).includes(48)),
     control: online,
     nozzleBed: online && feat(p, 'preheating_support') && !kxLock,
     fans: online && !kxLock,

@@ -19,7 +19,7 @@ export default async function (p) {
   if (want('04-cloud-offline')) { await B({ select: 'Kobra 3 Max' }); await shot('04-cloud-offline'); }
   if (want('05-lan-printing')) { await B({ select: 'Kobra S1 (LAN)' }); await shot('05-lan-printing'); }
   if (want('06-lan-camera')) {
-    await B({ select: 'Kobra S1 (LAN)' }); await p.clickSel('.cam .play'); await p.sleep(300); await shot('06a-lan-camera-connecting');
+    await B({ select: 'Kobra S1 (LAN)' }); await p.clickSel('.cam .play'); await p.sleep(1500); await shot('06a-lan-camera-connecting');
     await p.eval('__mock.camera()'); await p.sleep(800); await shot('06b-lan-camera-mock-stream');
   }
   if (want('07-lan-idle')) { await B({ select: 'Kobra 3 (LAN)' }); await shot('07-lan-idle-drying'); }
@@ -52,8 +52,8 @@ export default async function (p) {
   if (want('28-add')) {
     await B({ select: 'Workshop' }); await p.clickSel('.pl .hd .iconbtn'); await p.sleep(400); await p.eval(`__mock.ssdp(${PORT})`); await p.sleep(400); await shot('28-add-find');
     await p.clickSel('.found .btn.pri', 0); await p.sleep(2500); await shot('28b-add-lan-paired');
-    await B({ select: 'Workshop' }); await p.clickSel('.pl .hd .iconbtn'); await p.sleep(300); await p.clickSel('[role=tab]', 1); await p.sleep(300); await shot('28c-add-ip');
-    await p.clickSel('[role=tab]', 2); await p.sleep(300); await shot('28d-add-cn');
+    await B({ select: 'Workshop' }); await p.clickSel('.pl .hd .iconbtn'); await p.sleep(300); await p.sleep(600); await p.clickSel('.dlg [role=tab]', 1); await p.sleep(400); await shot('28c-add-ip');
+    await p.clickSel('.dlg [role=tab]', 2); await p.sleep(400); await shot('28d-add-cn');
   }
   if (want('29-info')) { await B({ select: 'Workshop' }); await p.clickSel('.ph .iconbtn'); await p.sleep(300); await shot('29a-menu');
     await p.clickSel('.menu .mi', 3); await p.sleep(500); await shot('29-more-info');

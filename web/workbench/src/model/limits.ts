@@ -28,6 +28,8 @@ export function limitsFor(p: Printer) {
     bed: m ? (free ? m.freeBed : m.bed) : ([0, 120] as [number, number]),
     chamber: m?.chamber ?? ([0, 65] as [number, number]),
     boxFanPct: !!m?.boxFanPct || (p.fans.boxLimit != null && p.fans.boxLimit > 3),
+    /** Box (circulation) fan is controllable only with a valid limit: built-in for the S1 family, or reported by the device. */
+    boxFan: !!m?.boxFanPct || (p.fans.boxLimit != null && p.fans.boxLimit > 0),
   };
 }
 

@@ -10,7 +10,7 @@ ACE = {"id": 0, "model_id": 40001, "status": 1, "temp": 38, "humidity": 31, "aut
 def printer(pid, key, name, model, model_id, online=1, printing=1, img="", **kw):
     d = {"id": pid, "key": key, "name": name, "model_name": model, "model": model, "machine_type": "FDM", "type": "FDM", "model_id": model_id,
          "device_status": online, "is_printing": printing, "img": img, "image": img, "create_time": NOW - 86400 * 60, "last_update_time": NOW,
-         "material_type": "PLA", "available": 1, "reason": "", "device_message": None}
+         "material_type": "PLA", "available": 1, "type_function_ids": [22, 48, 67], "reason": "", "device_message": None}
     d.update(kw); return d
 PRINTERS = [
     printer(70001, "ks1-demo-key-01", "Kobra S1 - Workshop", "Anycubic Kobra S1", 20025, 1, 2),

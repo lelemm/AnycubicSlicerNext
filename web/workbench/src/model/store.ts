@@ -108,10 +108,12 @@ async function loadCloudList() {
     if (cloudChannel && p.deviceId) cloudChannel.subscribePrinter(p.modelId, p.deviceId);
   }
   for (const k of [...printers.keys()]) if (k.startsWith('cloud:') && !seen.has(k)) printers.delete(k);
+  // Busy printers: load their job once so the list can show progress.
+  for (const p of [...printers.values()].filter((x) => x.source === 'cloud' && x.status === 'busy' && !x.loaded).slice(0, 10)) loadCloudHome(p, false);
 }
 
 /** /v5/printer/home for one cloud printer: job, temperatures, material, firmware, features. */
-export async function loadCloudHome(p: Printer) {
+export async function loadCloudHome(p: Printer, full = true) {
   const r = await cloud('GET', '/v5/printer/home', { printer_id: p.id });
   if (!isOk(r) || !r.data?.printer) return;
   const h = r.data.printer;
@@ -148,6 +150,7 @@ export async function loadCloudHome(p: Printer) {
   if (h.current_project) applyProject(p, h.current_project);
   else p.job = null;
   p.loaded = true;
+  if (!full) return;
   const pr = await cloud('POST', '/v5/printer/properties/query', { printer_id: Number(p.id), properties: [] });
   if (isOk(pr) && pr.data && typeof pr.data === 'object') {
     for (const [k, v] of Object.entries(pr.data as Record<string, any>)) p.properties[k] = v && typeof v === 'object' && 'value' in v ? v.value : v;
@@ -167,7 +170,8 @@ function lanFromRecord(m: any): Printer | null {
   p.name = String(m.name || m.deviceName || '');
   p.model = String(m.modelName || '');
   p.ip = String(m.ip || '');
-  if (!lanChannels.get(uuid)?.connected) p.status = statusFromLan(m);
+  // A LAN printer counts as offline until its MQTT link is up (the stored status is only a hint).
+  if (!lanChannels.get(uuid)?.connected) p.status = 'offline';
   p.lan = { broker: String(m.broker || ''), username: m.username, password: m.password, raw: m };
   if (m.machine_mac) p.mac = String(m.machine_mac);
   if (m.version?.firmware_version) p.firmware = { version: String(m.version.firmware_version), needUpdate: false };
@@ -239,6 +243,7 @@ function connectLan(p: Printer) {
     const live = printers.get(p.key);
     if (!live) return;
     live.connected = up;
+    live.properties.connecting = false;
     if (!up) live.status = 'offline';
     else {
       ch.subscribe(lanReportTopic(live.modelId, live.deviceId));
@@ -247,6 +252,8 @@ function connectLan(p: Printer) {
     }
   });
   lanChannels.set(p.id, ch);
+  p.properties.connecting = true;
+  setTimeout(() => { const live = printers.get(p.key); if (live) live.properties.connecting = false; }, 30000);
   const raw = p.lan.raw as Record<string, string>;
   // As the official app: a fresh client id per connection; TLS client cert/key from the stored printer record.
   ch.connect({ uuid: p.id, broker: p.lan.broker, username: p.lan.username, password: p.lan.password, clientId: newMsgId(),

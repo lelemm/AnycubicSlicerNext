@@ -12,7 +12,7 @@ const pic = computed(() => printerPicture(props.p.model));
 <template>
   <section class="card pc">
     <div class="pic"><img v-if="pic" :src="pic" alt="" :class="{ off: p.status === 'offline' }" /><Icon v-else name="printer" size="xl" /></div>
-    <div class="mut row note"><Icon name="camoff" size="s" />{{ p.source === 'cloud' ? t('cam.cloudOnly') : t('cam.none') }}</div>
+    <div class="mut row note"><Icon name="camoff" size="s" />{{ p.source === 'cloud' ? t('cam.cloudOnly') : p.status === 'offline' && !p.loaded ? t('cam.offline') : t('cam.none') }}</div>
   </section>
 </template>
 <style scoped>
