@@ -294,6 +294,16 @@ static void add_msg_content(wxWindow* parent, wxBoxSizer* content_sizer, wxStrin
         // Code formatting will be preserved. This is useful for reporting errors from the placeholder parser.
         msg_escaped = std::string("<pre><code>") + msg_escaped + "</code></pre>";
     html->SetPage("<html><body bgcolor=\"" + bgr_clr_str + "\"><font color=\"" + text_clr_str + "\">" + wxString::FromUTF8(msg_escaped.data()) + "</font></body></html>");
+    // ui-next: the estimate above measures with a different font than the HTML renderer uses, which cut
+    // the last lines off (e.g. the SSL certificate prompt). Size the page to the laid-out HTML instead.
+    if (wxHtmlContainerCell* cell = html->GetInternalRepresentation()) {
+        cell->Layout(page_size.GetWidth());
+        const int content_h = cell->GetHeight() + 2 * 2 /*borders*/ + 4;
+        if (content_h > page_size.GetHeight()) {
+            page_size.SetHeight(std::min(content_h, 68 * em));
+            html->SetMinSize(page_size);
+        }
+    }
     content_sizer->Add(html, 1, wxEXPAND|wxRIGHT, 8);
     wxGetApp().UpdateDarkUIWin(html);
 }
