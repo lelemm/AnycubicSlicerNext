@@ -1,6 +1,7 @@
 #include "OG_CustomCtrl.hpp"
 #include "OptionsGroup.hpp"
 #include "MarkdownTip.hpp"
+#include <wx/control.h>
 #include "SettingsHints.hpp"
 #include "Plater.hpp"
 #include "GUI_App.hpp"
@@ -106,9 +107,9 @@ void OG_CustomCtrl::init_ctrl_lines()
                 if (option_set.size() > 1) // BBS
                     height = (label_sz.y + m_v_gap2) * option_set.size() + m_v_gap - m_v_gap2;
                 else
-                    height = label_sz.y * (label_sz.GetWidth() > int(opt_group->label_width * m_em_unit) ? 2 : 1) + m_v_gap;
+                    height = label_sz.y * ((!opt_group->label_single_line && label_sz.GetWidth() > int(opt_group->label_width * m_em_unit)) ? 2 : 1) + m_v_gap;
             } else {
-                height = label_sz.y * (label_sz.GetWidth() > int(opt_group->label_width * m_em_unit) ? 2 : 1) + m_v_gap;
+                height = label_sz.y * ((!opt_group->label_single_line && label_sz.GetWidth() > int(opt_group->label_width * m_em_unit)) ? 2 : 1) + m_v_gap;
             }
             ctrl_lines.emplace_back(CtrlLine(height, this, line, false, opt_group->staticbox));
         }
@@ -153,6 +154,7 @@ wxPoint OG_CustomCtrl::get_pos(const Line& line, Field* field_in/* = nullptr*/)
         dc.SetFont(m_font);
         wxString multiline_text;
         auto size = Label::split_lines(dc, label_width, label, multiline_text);
+        if (opt_group->label_single_line) size.y = dc.GetTextExtent(label).y;
         if (label_width > 0) size.x = label_width;
         h_pos += size.x + m_h_gap;
         if (ctrl_line.height < size.y)
@@ -720,9 +722,9 @@ void OG_CustomCtrl::CtrlLine::msw_rescale()
             if (option_set.size() > 1)
                 height = (label_sz.y + ctrl->m_v_gap2) * option_set.size() + ctrl->m_v_gap - ctrl->m_v_gap2;
             else
-                height = label_sz.y * (label_sz.GetWidth() > int(ctrl->opt_group->label_width * ctrl->m_em_unit) ? 2 : 1) + ctrl->m_v_gap;
+                height = label_sz.y * ((!ctrl->opt_group->label_single_line && label_sz.GetWidth() > int(ctrl->opt_group->label_width * ctrl->m_em_unit)) ? 2 : 1) + ctrl->m_v_gap;
         } else {
-            height = label_sz.y * (label_sz.GetWidth() > int(ctrl->opt_group->label_width * ctrl->m_em_unit) ? 2 : 1) + ctrl->m_v_gap;
+            height = label_sz.y * ((!ctrl->opt_group->label_single_line && label_sz.GetWidth() > int(ctrl->opt_group->label_width * ctrl->m_em_unit)) ? 2 : 1) + ctrl->m_v_gap;
         }
     }
 
@@ -819,8 +821,21 @@ void OG_CustomCtrl::CtrlLine::render(wxDC& dc, wxCoord h_pos, wxCoord v_pos)
             }
         }
         is_url_string = !suppress_hyperlinks && !og_line.label_path.empty();
+        int label_w = ctrl->opt_group->label_width * ctrl->m_em_unit;
+        // ui-next: modified marker as a small dot before the label
+        if (ctrl->opt_group->show_modified_dot) {
+            const int dot_w = ctrl->m_em_unit + ctrl->m_em_unit / 2;
+            if (field && field->m_is_modified_value) {
+                const int r = std::max(2, ctrl->m_em_unit / 3);
+                dc.SetPen(*wxTRANSPARENT_PEN);
+                dc.SetBrush(wxBrush(wxGetApp().get_label_clr_modified()));
+                dc.DrawCircle(h_pos + r, v_pos + height / 2, r);
+            }
+            h_pos += dot_w;
+            label_w -= dot_w;
+        }
         // BBS
-        h_pos = draw_text(dc, wxPoint(h_pos, v_pos), label /* + ":" */, text_clr, ctrl->opt_group->label_width * ctrl->m_em_unit, is_url_string, true);
+        h_pos = draw_text(dc, wxPoint(h_pos, v_pos), label /* + ":" */, text_clr, label_w, is_url_string, true);
     }
 
     // If there's a widget, build it and set result to the correct position.
@@ -937,7 +952,13 @@ void OG_CustomCtrl::CtrlLine::render(wxDC& dc, wxCoord h_pos, wxCoord v_pos)
 wxCoord OG_CustomCtrl::CtrlLine::draw_text(wxDC &dc, wxPoint pos, const wxString &text, const wxColour *color, int width, bool is_url/* = false*/, bool is_main/* = false*/)
 {
     wxString multiline_text;
-    auto size = Label::split_lines(dc, width, text, multiline_text);
+    wxSize size;
+    if (is_main && ctrl->opt_group->label_single_line && width > 0) {
+        // ui-next: one line, elided; the full name is in the hint card / tooltip
+        multiline_text = wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, width);
+        size = dc.GetTextExtent(multiline_text);
+    } else
+        size = Label::split_lines(dc, width, text, multiline_text);
 
     if (!text.IsEmpty()) {
         const wxString& out_text = multiline_text.IsEmpty() ? text : multiline_text;

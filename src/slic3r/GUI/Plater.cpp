@@ -1127,6 +1127,20 @@ Sidebar::Sidebar(Plater *parent)
         scrolled_sizer->Add(p->quick_view, 3, wxEXPAND);
         scrolled_sizer->Add(p->quick_view->footer(), 0, wxEXPAND);
         params_panel->set_quick_view(p->quick_view);
+
+        // ui-next: "/" opens All settings with its search focused (not while typing in a text field)
+        parent->Bind(wxEVT_CHAR_HOOK, [](wxKeyEvent &e) {
+            const bool slash = e.GetUnicodeKey() == '/' || e.GetKeyCode() == WXK_NUMPAD_DIVIDE;
+            wxWindow  *focus = wxWindow::FindFocus();
+            const bool typing = focus && (dynamic_cast<wxTextEntry *>(focus) || dynamic_cast<wxComboBox *>(focus));
+            if (!slash || e.HasAnyModifiers() || typing || !wxGetApp().mainframe ||
+                wxGetApp().mainframe->m_tabpanel->GetSelection() != MainFrame::tp3DEditor) {
+                e.Skip();
+                return;
+            }
+            if (Tab *tab = wxGetApp().get_tab(Preset::TYPE_PRINT))
+                tab->start_search();
+        });
     }
 #endif
     }
@@ -2525,6 +2539,7 @@ struct Plater::priv
     }
 
     void process_validation_warning(StringObjectException const &warning) const;
+    void sync_validation_warning_notification() const;
 
     bool background_processing_enabled() const {
 #ifdef SUPPORT_BACKGROUND_PROCESSING
@@ -3526,7 +3541,26 @@ void Plater::priv::update_sidebar(bool force_update) {
     if (needs_update) {
         notification_manager->set_sidebar_collapsed(sidebar.IsShown());
         m_aui_mgr.Update();
+        sync_validation_warning_notification();
     }
+}
+
+// ui-next: validation warnings live in the settings sidebar; while the sidebar is
+// hidden (collapsed, or on the Preview tab) they fall back to the on-scene notification.
+void Plater::priv::sync_validation_warning_notification() const
+{
+    ProcessQuickView *qv = sidebar ? sidebar->quick_view() : nullptr;
+    if (!qv || !notification_manager)
+        return;
+    notification_manager->close_notification_of_type(NotificationType::ValidateWarning);
+    auto &pane = const_cast<priv *>(this)->m_aui_mgr.GetPane(this->sidebar);
+    const bool sidebar_visible = pane.IsOk() && pane.IsShown();
+    if (sidebar_visible || qv->validation_warning_text().empty())
+        return;
+    notification_manager->push_notification(
+        NotificationType::ValidateWarning,
+        NotificationManager::NotificationLevel::WarningNotificationLevel,
+        _u8L("WARNING:") + "\n" + qv->validation_warning_text(), qv->validation_warning_link(), qv->validation_warning_action());
 }
 
 void Plater::priv::reset_window_layout()
@@ -5297,9 +5331,10 @@ void Plater::priv::process_validation_warning(StringObjectException const &warni
         //}
 
         // ui-next: validation warnings are shown in the settings sidebar instead of over the 3D scene.
-        if (ProcessQuickView *qv = sidebar->quick_view())
+        if (ProcessQuickView *qv = sidebar->quick_view()) {
             qv->set_validation_warning(text, hypertext, action_fn);
-        else
+            sync_validation_warning_notification();
+        } else
             notification_manager->push_notification(
                 NotificationType::ValidateWarning,
                 NotificationManager::NotificationLevel::WarningNotificationLevel,

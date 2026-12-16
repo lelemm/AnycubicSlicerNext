@@ -101,6 +101,10 @@ class OptionsGroup {
 public:
     const bool staticbox{true};
     bool split_multi_line{false};
+    // ui-next: one-line labels, elided when too long (sidebar short view)
+    bool label_single_line{false};
+    // ui-next: a small dot before the label of modified values instead of colouring the label
+    bool show_modified_dot{false};
     bool option_label_at_right{false};
     // BBS: new layout
     wxWindow *     stb;

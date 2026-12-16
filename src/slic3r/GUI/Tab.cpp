@@ -2,6 +2,7 @@
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
 #include "ProcessQuickView.hpp"
+#include "ParamsPanel.hpp"
 #include "SettingsHints.hpp"
 #include "PresetHints.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -899,6 +900,23 @@ void Tab::update_changed_ui()
     if (m_type == Preset::TYPE_PRINT && wxGetApp().plater())
         if (ProcessQuickView *qv = wxGetApp().sidebar().quick_view())
             qv->schedule_update();
+}
+
+void Tab::start_search()
+{
+    auto press_search = [this]() {
+        if (m_btn_search && m_btn_search->IsShown()) {
+            wxCommandEvent evt(wxEVT_BUTTON, m_btn_search->GetId());
+            evt.SetEventObject(m_btn_search);
+            m_btn_search->GetEventHandler()->ProcessEvent(evt);
+        }
+    };
+    ParamsPanel *pp = wxGetApp().params_panel();
+    if (m_type == Preset::TYPE_PRINT && pp && pp->quick_view() && !pp->is_all_settings()) {
+        pp->show_all_settings(true);
+        CallAfter(press_search); // after the sidebar has been laid out again
+    } else
+        press_search();
 }
 
 void Tab::init_options_list()

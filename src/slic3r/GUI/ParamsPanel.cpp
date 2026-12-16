@@ -227,7 +227,7 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
 
         //int width, height;
         // BBS: new layout
-        m_mode_region = new SwitchButton(m_top_panel);
+        m_mode_region = new ScopeSwitch(m_top_panel);
         m_mode_region->SetMaxSize({em_unit(this) * 18, -1});
         m_mode_region->SetLabels(_L("Project"), _L("Object"));
         SettingsHints::get().bind_hover(m_mode_region, "section:scope");
@@ -674,7 +674,7 @@ void ParamsPanel::msw_rescale()
     if (m_mode_sizer)
         m_mode_sizer->SetMinSize(-1, 3 * em_unit(this));
     if (m_mode_region)
-        ((SwitchButton* )m_mode_region)->Rescale();
+        m_mode_region->Rescale();
     if (m_mode_view)
         ((SwitchButton* )m_mode_view)->Rescale();
     for (auto tab : {m_tab_print, m_tab_print_plate, m_tab_print_object, m_tab_print_part, m_tab_print_layer, m_tab_filament, m_tab_printer}) {
@@ -794,9 +794,9 @@ void ParamsPanel::notify_object_config_changed()
     if (has_config == m_has_object_config) return;
     m_has_object_config = has_config;
     if (has_config)
-        m_mode_region->SetTextColor2(StateColor(std::pair{0xfffffe, (int) StateColor::Checked}, std::pair{wxGetApp().get_label_clr_modified(), 0}));
+        m_mode_region->SetHighlightRight(true);
     else
-        m_mode_region->SetTextColor2(StateColor());
+        m_mode_region->SetHighlightRight(false);
     m_mode_region->Rescale();
 }
 

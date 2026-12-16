@@ -38,6 +38,30 @@ protected:
     wxSize DoGetBestSize() const override;
 };
 
+// Two-segment "Project | <object>" switch for the settings header.
+// Same interface as the SwitchButton it replaces (value false = left segment);
+// sends wxEVT_TOGGLEBUTTON with its own id when the user changes it.
+class ScopeSwitch : public wxWindow
+{
+public:
+    explicit ScopeSwitch(wxWindow *parent);
+    void SetLabels(const wxString &left, const wxString &right);
+    void SetValue(bool value);
+    bool GetValue() const { return m_value; }
+    // highlight the right label (objects have their own settings)
+    void SetHighlightRight(bool highlight) { m_highlight_right = highlight; Refresh(); }
+    void Rescale();
+
+protected:
+    wxSize DoGetBestSize() const override;
+
+private:
+    void render(wxDC &dc);
+    wxString m_labels[2];
+    bool     m_value           = false;
+    bool     m_highlight_right = false;
+};
+
 class ProcessQuickView : public wxScrolledWindow
 {
 public:
@@ -54,6 +78,10 @@ public:
 
     // Validation warning mirrored from Plater (empty text clears it).
     void set_validation_warning(const std::string &text, const std::string &link, std::function<bool(wxEvtHandler *)> action);
+
+    const std::string &validation_warning_text() const { return m_warning_raw; }
+    const std::string &validation_warning_link() const { return m_warning_raw_link; }
+    std::function<bool(wxEvtHandler *)> validation_warning_action() const { return m_warning_action; }
 
     void show_all_settings_button(bool show);
     void sys_color_changed();
@@ -92,6 +120,7 @@ private:
     wxStaticText *m_warning_text    = nullptr;
     wxWindow     *m_warning_link    = nullptr;
     std::function<bool(wxEvtHandler *)> m_warning_action;
+    std::string   m_warning_raw, m_warning_raw_link;
     Button       *m_all_btn         = nullptr;
 
     wxColour      m_clr_modified;

@@ -235,7 +235,10 @@ bool SettingsHints::show_for_option(const std::string &opt_key, const wxRect &an
         add(wxString::Format(_L("Now: %s"), format_value(*edited, opt_key)));
     if (!line.empty()) footer.push_back(line);
 
-    show_card(opt_key, *entry, anchor, footer);
+    // The card title is the option's full name: short-view labels may be elided.
+    Entry card = *entry;
+    if (def) card.title = option_label(opt_key);
+    show_card(opt_key, card, anchor, footer);
     return true;
 }
 

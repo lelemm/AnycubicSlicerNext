@@ -284,14 +284,8 @@ protected:
 
 public:
 	// ui-next (track B): open this tab's settings search, as if its magnifier button was pressed (used by the top bar)
-	void start_search()
-	{
-		if (m_btn_search && m_btn_search->IsShown()) {
-			wxCommandEvent evt(wxEVT_BUTTON, m_btn_search->GetId());
-			evt.SetEventObject(m_btn_search);
-			m_btn_search->GetEventHandler()->ProcessEvent(evt);
-		}
-	}
+	// ui-next (track A): for the Process tab, the sidebar first switches from its short view to "All settings".
+	void start_search();
 	PresetBundle*		m_preset_bundle;
 	bool				m_show_btn_incompatible_presets = false;
 	PresetCollection*	m_presets = nullptr;

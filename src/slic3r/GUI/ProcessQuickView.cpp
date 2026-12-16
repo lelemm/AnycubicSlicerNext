@@ -9,6 +9,7 @@
 #include <wx/numformatter.h>
 #include <wx/dcclient.h>
 #include <wx/control.h>
+#include <wx/dcgraph.h>
 
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -77,6 +78,102 @@ wxSize QuickText::DoGetBestSize() const
     return sz;
 }
 
+ScopeSwitch::ScopeSwitch(wxWindow *parent) : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE)
+{
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetFont(Label::Body_12);
+    SetCursor(wxCURSOR_HAND);
+    Bind(wxEVT_PAINT, [this](wxPaintEvent &) {
+        wxPaintDC dc(this);
+        wxGCDC    gdc(dc);
+        render(gdc);
+    });
+    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &e) {
+        const bool right = e.GetPosition().x >= GetClientSize().x / 2;
+        if (right == m_value) return;
+        m_value = right;
+        Refresh();
+        wxCommandEvent evt(wxEVT_TOGGLEBUTTON, GetId());
+        evt.SetEventObject(this);
+        evt.SetInt(m_value ? 1 : 0);
+        GetEventHandler()->ProcessEvent(evt);
+    });
+}
+
+void ScopeSwitch::SetLabels(const wxString &left, const wxString &right)
+{
+    m_labels[0] = left;
+    m_labels[1] = right;
+    Rescale();
+}
+
+void ScopeSwitch::SetValue(bool value)
+{
+    if (m_value == value) return;
+    m_value = value;
+    Refresh();
+}
+
+void ScopeSwitch::Rescale()
+{
+    InvalidateBestSize();
+    SetMinSize(GetBestSize());
+    SetSize(GetBestSize());
+    if (GetParent()) GetParent()->Layout();
+    Refresh();
+}
+
+wxSize ScopeSwitch::DoGetBestSize() const
+{
+    wxClientDC dc(const_cast<ScopeSwitch *>(this));
+    dc.SetFont(GetFont().Bold());
+    const int pad = FromDIP(12);
+    int seg = std::max(dc.GetTextExtent(m_labels[0]).x, dc.GetTextExtent(m_labels[1]).x) + 2 * pad;
+    int max_w = GetMaxWidth();
+    int w = 2 * seg + FromDIP(4);
+    if (max_w > 0 && w > max_w) w = max_w;
+    return wxSize(w, dc.GetTextExtent("Ag").y + FromDIP(12));
+}
+
+void ScopeSwitch::render(wxDC &dc)
+{
+    const bool dark  = wxGetApp().dark_mode();
+    const wxSize sz  = GetClientSize();
+    const wxColour bg     = GetParent()->GetBackgroundColour();
+    const wxColour track  = dark ? wxColour("#3E3E45") : wxColour("#EEEEEE");
+    const wxColour thumb  = dark ? wxColour("#5A5A63") : wxColour("#FFFFFF");
+    const wxColour border = dark ? wxColour("#5A5A63") : wxColour("#DBDBDB");
+    const wxColour text   = dark ? wxColour("#EFEFF0") : wxColour("#262E30");
+    const wxColour muted  = dark ? wxColour("#A0A0A6") : wxColour("#6B6B6B");
+    const int r = FromDIP(6), inset = FromDIP(2);
+
+    dc.SetBackground(wxBrush(bg));
+    dc.Clear();
+    dc.SetPen(wxPen(track));
+    dc.SetBrush(wxBrush(track));
+    dc.DrawRoundedRectangle(0, 0, sz.x, sz.y, r);
+
+    const int half = sz.x / 2;
+    wxRect sel(m_value ? half : inset, inset, half - inset, sz.y - 2 * inset);
+    dc.SetPen(wxPen(border));
+    dc.SetBrush(wxBrush(thumb));
+    dc.DrawRoundedRectangle(sel, r - inset);
+
+    for (int i = 0; i < 2; ++i) {
+        const bool active = (i == 1) == m_value;
+        wxFont f = GetFont();
+        if (active) f = f.Bold();
+        dc.SetFont(f);
+        wxColour c = active ? text : muted;
+        if (i == 1 && m_highlight_right && !active) c = wxGetApp().get_label_clr_modified();
+        dc.SetTextForeground(c);
+        wxRect seg(i == 0 ? 0 : half, 0, half, sz.y);
+        wxString lbl = wxControl::Ellipsize(m_labels[i], dc, wxELLIPSIZE_END, seg.width - FromDIP(8));
+        wxSize ts = dc.GetTextExtent(lbl);
+        dc.DrawText(lbl, seg.x + (seg.width - ts.x) / 2, (sz.y - ts.y) / 2);
+    }
+}
+
 static wxWindow *make_link(wxWindow *parent, const wxString &text, std::function<void()> on_click)
 {
     auto *link = new QuickText(parent, text);
@@ -93,8 +190,8 @@ static wxWindow *make_link(wxWindow *parent, const wxString &text, std::function
 static wxWindow *make_section_title(wxWindow *parent, const wxString &text)
 {
     auto *st = new QuickText(parent, text);
-    st->SetFont(Label::Body_12);
-    st->SetForegroundColour(wxColour("#6B6B6B"));
+    st->SetFont(Label::Head_13);
+    st->SetForegroundColour(wxColour("#363636"));
     return st;
 }
 
@@ -114,6 +211,8 @@ ProcessQuickView::~ProcessQuickView() = default;
 void ProcessQuickView::build()
 {
     const int margin = FromDIP(SidebarProps::ContentMargin());
+    const int section_gap = FromDIP(18); // between sections
+    const int title_gap   = FromDIP(6);  // between a section title and its content
     m_main_sizer = new wxBoxSizer(wxVERTICAL);
 
     // ---- Profile strip
@@ -127,14 +226,14 @@ void ProcessQuickView::build()
             return name + ": " + fmt(m_profile_names.front().first) + " mm";
         return wxString::Format(_L("%s: %s to %s mm"), name, fmt(m_profile_names.front().first), fmt(m_profile_names.back().first));
     });
-    m_main_sizer->Add(m_profile_title, 0, wxLEFT | wxRIGHT | wxTOP, margin);
+    m_main_sizer->AddSpacer(FromDIP(8));
+    m_main_sizer->Add(m_profile_title, 0, wxLEFT | wxRIGHT, margin);
 
     m_profile_panel = new wxPanel(this);
     m_profile_panel->SetBackgroundColour(*wxWHITE);
     m_profile_panel->SetSizer(new wxBoxSizer(wxVERTICAL));
-    m_main_sizer->Add(m_profile_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    m_main_sizer->GetItem(m_profile_panel)->SetBorder(margin);
-    m_main_sizer->GetItem(m_profile_panel)->SetFlag(wxEXPAND | wxLEFT | wxRIGHT | wxTOP);
+    m_main_sizer->AddSpacer(title_gap);
+    m_main_sizer->Add(m_profile_panel, 0, wxEXPAND | wxLEFT | wxRIGHT, margin);
 
     auto *captions = new wxBoxSizer(wxHORIZONTAL);
     m_profile_less = new wxStaticText(this, wxID_ANY, _L("More detail"));
@@ -147,25 +246,30 @@ void ProcessQuickView::build()
     captions->AddStretchSpacer(1);
     captions->Add(m_profile_more, 0);
     m_main_sizer->Add(captions, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    m_main_sizer->GetItem(captions)->SetBorder(margin);
+    m_main_sizer->GetItem(captions)->SetBorder(FromDIP(3));
+    m_main_sizer->GetItem(captions)->SetFlag(wxEXPAND | wxTOP);
+    captions->Insert(0, margin, 0);
+    captions->Add(margin, 0);
 
     m_profile_note = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
     m_profile_note->SetFont(Label::Body_12);
     m_profile_note->SetForegroundColour(wxColour("#6B6B6B"));
     m_main_sizer->Add(m_profile_note, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    m_main_sizer->GetItem(m_profile_note)->SetBorder(margin);
 
     // ---- Most used
     m_used_title = make_section_title(this, _L("Most used"));
     SettingsHints::get().bind_hover(m_used_title, "section:most_used");
-    m_main_sizer->Add(m_used_title, 0, wxLEFT | wxRIGHT | wxTOP, margin);
-    m_main_sizer->GetItem(m_used_title)->SetBorder(margin);
+    m_main_sizer->AddSpacer(section_gap);
+    m_main_sizer->Add(m_used_title, 0, wxLEFT | wxRIGHT, margin);
+    m_main_sizer->AddSpacer(title_gap - FromDIP(4));
 
     m_used_panel = new wxPanel(this);
     m_used_panel->SetBackgroundColour(*wxWHITE);
     auto *used_sizer = new wxBoxSizer(wxVERTICAL);
     m_used_panel->SetSizer(used_sizer);
 
-    m_main_sizer->Add(m_used_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(4));
+    m_main_sizer->Add(m_used_panel, 0, wxEXPAND | wxRIGHT, margin);
 
     // ---- Changed in profile
     m_changes_header = new wxPanel(this);
@@ -184,12 +288,17 @@ void ProcessQuickView::build()
     hdr->Add(m_discard_link, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(12));
     m_changes_header->SetSizer(hdr);
     m_main_sizer->Add(m_changes_header, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    m_main_sizer->GetItem(m_changes_header)->SetBorder(margin);
+    m_main_sizer->GetItem(m_changes_header)->SetFlag(wxEXPAND | wxLEFT | wxRIGHT);
+    m_main_sizer->Insert(m_main_sizer->GetItemCount() - 1, 0, section_gap);
 
     m_changes_list = new wxPanel(this);
     m_changes_list->SetBackgroundColour(*wxWHITE);
     m_changes_list->SetSizer(new wxBoxSizer(wxVERTICAL));
     m_main_sizer->Add(m_changes_list, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
     m_main_sizer->GetItem(m_changes_list)->SetBorder(margin);
+    m_main_sizer->Insert(m_main_sizer->GetItemCount() - 1, 0, title_gap);
+    m_main_sizer->GetItem(m_changes_list)->SetFlag(wxEXPAND | wxLEFT | wxRIGHT);
     m_main_sizer->AddSpacer(margin);
 
     SetSizer(m_main_sizer);
@@ -243,7 +352,9 @@ void ProcessQuickView::create_most_used()
     // Created on first update: ConfigOptionsGroup::get_option() needs the Sidebar to exist.
     DynamicPrintConfig *cfg = &wxGetApp().preset_bundle->prints.get_edited_preset().config;
     m_og = std::make_shared<ConfigOptionsGroup>(m_used_panel, wxEmptyString, cfg, true);
-    m_og->label_width = 14;
+    m_og->label_width       = 25; // label column takes the free width; fields form one column on the right
+    m_og->label_single_line = true;
+    m_og->show_modified_dot = true;
     m_og->set_config_category_and_type(wxEmptyString, Preset::TYPE_PRINT);
     for (const std::string &key : s_most_used_keys)
         m_og->append_single_option_line(key);
@@ -327,7 +438,8 @@ void ProcessQuickView::rebuild_profiles()
     outer->Clear(false);
 
     const size_t n    = m_profile_names.size();
-    const int    cols = 6; // fixed button width; more than six presets wrap to a second row
+    // Up to 8 buttons on one row (never wider than a sixth of the panel); more wrap to a second row.
+    const int    cols = int(std::max<size_t>(6, std::min<size_t>(n, 8)));
     const int    gap  = FromDIP(4);
     auto        *grid = new wxGridSizer(cols, gap, gap);
 
@@ -339,10 +451,22 @@ void ProcessQuickView::rebuild_profiles()
     for (const auto &entry : m_profile_names) {
         wxString label = wxNumberFormatter::ToString(entry.first, 2);
         if (count_same(entry.first) > 1) {
+            // Same layer height: add the initials of the preset's variant ("0.20mm High Quality @..." -> "0.20 HQ").
             std::string nm = entry.second;
             size_t at = nm.find(" @");
             if (at != std::string::npos) nm = nm.substr(0, at);
-            label = from_u8(nm);
+            size_t sp = nm.find(' ');
+            std::string variant = sp == std::string::npos ? std::string() : nm.substr(sp + 1);
+            if (!variant.empty() && variant != "Standard") {
+                std::string initials;
+                bool start = true;
+                for (char c : variant) {
+                    if (c == ' ') { start = true; continue; }
+                    if (start) initials += char(std::toupper((unsigned char) c));
+                    start = false;
+                }
+                label += " " + from_u8(initials);
+            }
         }
         const bool active = entry.second == active_sys;
         auto *btn = new Button(m_profile_panel, label);
@@ -405,7 +529,9 @@ void ProcessQuickView::reload_most_used()
         Field *field = m_og->get_field(key);
         if (!field) continue;
         const bool is_dirty = std::find(dirty.begin(), dirty.end(), key) != dirty.end();
-        field->set_label_colour(is_dirty ? &m_clr_modified : &default_clr);
+        // calm label; the modified state is the dot drawn by OG_CustomCtrl
+        field->m_is_modified_value = is_dirty;
+        field->set_label_colour(&default_clr);
     }
     m_og->refresh();
 }
@@ -494,7 +620,9 @@ void ProcessQuickView::rebuild_changes()
 void ProcessQuickView::set_validation_warning(const std::string &text, const std::string &link, std::function<bool(wxEvtHandler *)> action)
 {
     if (!m_warning_box) return;
-    m_warning_action = action;
+    m_warning_action   = action;
+    m_warning_raw      = text;
+    m_warning_raw_link = link;
     if (text.empty()) {
         if (!m_warning_box->IsShown()) return;
         m_warning_box->Hide();
