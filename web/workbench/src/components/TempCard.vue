@@ -31,6 +31,7 @@ const deg = (n: number | null) => (n == null ? '—' : Math.round(n) + '°');
 </template>
 <style scoped>
 .trow{display:flex;align-items:center;gap:12px;height:40px}
+@media (max-height:820px){.trow{height:34px}}
 .trow b{font-size:17px;min-width:44px;text-align:right}
 .tgt{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--line);font-size:12px;color:var(--ink-2);min-width:76px;justify-content:center;white-space:nowrap}
 </style>

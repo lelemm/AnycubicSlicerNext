@@ -48,4 +48,8 @@ const rows = computed(() => {
 .nav:hover:not(:disabled){color:var(--brand)}
 .nav:disabled{color:var(--ink-4)}
 .val{font-weight:400;font-size:12px;max-width:50%}
+/* scroll shadows: a visible cue when entries continue below/above */
+.lst{background:linear-gradient(var(--surface) 30%,transparent) top/100% 24px no-repeat local,linear-gradient(transparent,var(--surface) 70%) bottom/100% 24px no-repeat local,
+  radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.14),transparent) top/100% 10px no-repeat scroll,radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.14),transparent) bottom/100% 10px no-repeat scroll}
+@media (max-height:820px){.nav{min-height:36px}.more{padding:2px 16px}}
 </style>

@@ -78,4 +78,5 @@ async function toggleDry() {
 .reel.none{background:repeating-linear-gradient(45deg,var(--surface-3) 0 4px,var(--surface) 4px 8px)!important}
 .idx{font-size:11px}
 .dry{margin-top:12px}
+@media (max-height:820px){.hd{margin-bottom:8px}.spool{padding:6px 4px}.reel{width:34px;height:34px}.reel::after{inset:11px}.dry{margin-top:8px}}
 </style>

@@ -61,6 +61,7 @@ const pillText = computed(() => props.p.status === 'offline' ? t('status.offline
 </template>
 <style scoped>
 .pv{display:flex;flex-direction:column;gap:14px;padding:20px 24px;min-height:0;min-width:0;overflow:hidden}
+@media (max-height:820px){.pv{padding:14px 20px;gap:10px}.cols,.wcol{gap:10px}}
 .ph{display:flex;align-items:center;gap:12px;flex:none}
 .fwb{cursor:pointer}
 .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
