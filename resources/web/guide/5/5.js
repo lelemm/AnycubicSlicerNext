@@ -1,39 +1,11 @@
-
-function OnInit()
-{
-	TranslatePage();
-	
-	SendInstallPluginCheck();
-}
-
-
-
-function SendInstallPluginCheck()
-{
-	let nVal="no";
-	if( $('#InstallCheck').is(':checked') ) 
-		nVal="yes";
-	
-	var tSend={};
-	tSend['sequence_id']=Math.round(new Date() / 1000);
-	tSend['command']="network_plugin_install";
-	tSend['data']={};
-	tSend['data']['action']=nVal;
-	
-	SendWXMessage( JSON.stringify(tSend) );		
-}
-
-
-
-function FinishGuide()
-{
-	var tSend={};
-	tSend['sequence_id']=Math.round(new Date() / 1000);
-	tSend['command']="user_guide_finish";
-	tSend['data']={};
-	tSend['data']['action']="finish";
-	
-	SendWXMessage( JSON.stringify(tSend) );	
-	
-	//window.location.href="../6/index.html";
-}
+/* Wizard step: Bambu Lab network plug-in. Messages as before: network_plugin_install {action:"yes"|"no"}
+   on load and on change; Finish sends user_guide_finish {action:"finish"}. */
+(function () {
+  "use strict";
+  var box = document.getElementById("install");
+  function save() { G.send("network_plugin_install", { action: box.checked ? "yes" : "no" }); }
+  box.addEventListener("change", save);
+  document.getElementById("back").addEventListener("click", function () { G.go("4orca"); });
+  document.getElementById("finish").addEventListener("click", function () { save(); G.send("user_guide_finish", { action: "finish" }); });
+  save();
+})();

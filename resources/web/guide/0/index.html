@@ -1,23 +1,27 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<title>loading</title>
-<link rel="stylesheet" type="text/css" href="../css/common.css" />	
-<link rel="stylesheet" type="text/css" href="load.css" />
-<link rel="stylesheet" type="text/css" href="../css/dark.css" />	
-<script type="text/javascript" src="../js/jquery-3.6.0.min.js"></script>
-<script type="text/javascript" src="../js/json2.js"></script>	
-<script type="text/javascript" src="../../data/text.js"></script>	
-<script type="text/javascript" src="../js/globalapi.js"></script>	
-<script type="text/javascript" src="../js/common.js"></script>
-<script type="text/javascript" src="load.js"></script>		
+<title>Loading</title>
+<link rel="stylesheet" href="../css/next.css">
+<script src="../i18n/en-US.js"></script>
+<script src="../i18n/pt-BR.js"></script>
+<script src="../js/next.js"></script>
+<style>
+  .spin { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--line-strong); border-top-color: var(--brand); animation: r 0.9s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .load { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+</style>
 </head>
-<body onLoad="OnInit()">
-	<div id="LoadBlock">
-		<img id="LoadingSvg" src="loading.svg" />
-		<div id="LoadTip" class="trans" tid="t126">Loading……</div>
-	</div>
+<body>
+<main class="g-center"><div class="load"><div class="spin"></div><span data-i18n="common.loading">Loading…</span></div></main>
+<script>
+  /* The app opens 0/index.html?target=<page>&lang=<code> and answers userguide_profile_load_finish when
+     the profiles are ready; then we open the target page (language carried in the URL). */
+  (function () {
+    var target = new URLSearchParams(location.search).get("target") || "1";
+    G.on("userguide_profile_load_finish", function () { G.go(target); });
+  })();
+</script>
 </body>
 </html>
