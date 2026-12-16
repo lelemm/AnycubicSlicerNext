@@ -283,6 +283,15 @@ protected:
     bool				m_is_timelapse_wipe_tower_already_prompted = false;
 
 public:
+	// ui-next (track B): open this tab's settings search, as if its magnifier button was pressed (used by the top bar)
+	void start_search()
+	{
+		if (m_btn_search && m_btn_search->IsShown()) {
+			wxCommandEvent evt(wxEVT_BUTTON, m_btn_search->GetId());
+			evt.SetEventObject(m_btn_search);
+			m_btn_search->GetEventHandler()->ProcessEvent(evt);
+		}
+	}
 	PresetBundle*		m_preset_bundle;
 	bool				m_show_btn_incompatible_presets = false;
 	PresetCollection*	m_presets = nullptr;

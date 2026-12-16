@@ -11,6 +11,7 @@
 #include "WebViewDialog.hpp"
 #include "PartPlate.hpp"
 #include "Notebook.hpp"
+#include "Tab.hpp"
 #include "Widgets/Label.hpp"
 
 #include <boost/log/trivial.hpp>
@@ -409,7 +410,8 @@ void BBLTopbar::OnSearchItem(wxAuiToolBarEvent& evt)
         main_frame->select_tab(size_t(MainFrame::tp3DEditor));
     main_frame->CallAfter([main_frame]() {
         if (main_frame->plater() && main_frame->m_tabpanel->GetSelection() == MainFrame::tp3DEditor)
-            main_frame->plater()->search(true, Preset::TYPE_PRINT, nullptr, nullptr, nullptr);
+            if (Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT))
+                tab->start_search();
     });
 }
 
