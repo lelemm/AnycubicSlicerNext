@@ -140,10 +140,11 @@ void WorkbenchHost::shutdown()
         std::lock_guard<std::mutex> lk(m_mutex);
         m_runner    = nullptr;
         m_ui_action = nullptr;
+        // Polite MQTT DISCONNECT; whatever is still open after the grace period below is closed hard.
         for (auto &kv : m_mach)
-            kv.second->shutdown();
+            kv.second->disconnect();
         if (m_cloud)
-            m_cloud->shutdown();
+            m_cloud->disconnect();
     }
     asio::post(*m_io, [this] {
         m_server->stop();
@@ -155,6 +156,14 @@ void WorkbenchHost::shutdown()
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
     while (!m_io->stopped() && std::chrono::steady_clock::now() < deadline)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        for (auto &kv : m_mach)
+            kv.second->shutdown();
+        if (m_cloud)
+            m_cloud->shutdown();
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
     m_io->stop();
     if (m_thread.joinable())
         m_thread.join();

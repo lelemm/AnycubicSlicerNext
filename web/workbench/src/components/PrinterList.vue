@@ -35,7 +35,7 @@ function sub(p: Printer) {
     </div>
     <div class="ft mut row">
       <Icon name="user" size="s" />
-      <span class="one grow">{{ login.loggedIn ? (login.user?.nickname || login.user?.name || t('account.signedIn')) : t('account.signedOut') }}</span>
+      <span class="one grow">{{ login.loggedIn ? (login.user?.nickname || login.user?.name || t('account.signedIn')) : (cloudOffered ? t('account.notSignedIn') : t('account.signedOut')) }}</span>
       <button v-if="cloudOffered" class="lnk" @click="accountAction(login.loggedIn ? 'logout' : 'login')">{{ login.loggedIn ? t('account.signOut') : t('account.signIn') }}</button>
     </div>
   </aside>

@@ -14,6 +14,7 @@ Raw evidence (masked) is kept outside the repository (`.ux-review/build/evidence
 | Login (B) | `account/login` opens a web dialog on `cloud.json` `login_url`; catches `acnext://login?code=`; exchanges the code at `/v3/public/getoauthToken` then `/v3/public/loginWithAccessToken` — **field names are our guess** (`{code, redirect_uri}` → `data.access_token`; `{access_token}` → `data.token`, `data.user`) | mock only; real fields unknown |
 | Token storage | wxSecretStore (libsecret / Windows credential store / Keychain), service `AnycubicSlicerNext/WorkbenchCloud`; if no secret store, sign-in lasts until exit | not verified on a desktop with a keyring |
 | Cloud MQTT (D) | `cloud_mqtt/connect`: TLS with the client cert from the vendor folder, no server verification, keep-alive 60, clean session; `clientid = pcf_ + md5(token)`, `password = base64(RSA-PKCS1v1.5(token, CA public key))`, `username = user|pcf|<U>|md5(clientid+password+clientid)` with **U = account e-mail (guess)** | mock broker checks all three |
+| Send a sliced job (F) | **not implemented**: the LAN upload URL comes from the printer at run time (`urls.fileUploadurl`) and its body format/authentication are unknown; the cloud upload goes through Tencent COS with an unknown call order and order id. Nothing to test against honestly. | – |
 | Events | 500/0 connected, 500/≠0 failed, 501 lost, 502 SUBACK | mock |
 
 What the user must decide/provide for the real cloud: whether to use Anycubic's app credentials at all (items 1–4 in

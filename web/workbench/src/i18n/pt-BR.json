@@ -1,4 +1,5 @@
 {
+ "account.notSignedIn": "Sem login",
  "account.signIn": "Entrar",
  "account.signOut": "Sair",
  "account.signedIn": "Conectado",

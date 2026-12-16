@@ -183,3 +183,18 @@ on the UI thread), the `account/headers` signing for the Anycubic cloud, SSDP di
 must be served from an origin that allows `fetch` to the bridge base, to the cloud base and to printers on the LAN
 (`http://<ip>:18910`, the ctrlInfo URL and the HTTP-FLV camera URL); the built files use ES modules, so they must be
 served over a scheme with CORS semantics (not `file://`).
+
+## 7. The native bridge of this fork (`src/slic3r/GUI/Workbench/`)
+
+- The page and the bridge are served by the app from `http://127.0.0.1:<random port>/<session token>/`; the page
+  gets `?api=<that>/api/v1/`, `?lan=<that>/lan/` and `?language=` in its URL. Only same-origin requests with
+  the token, our `Host` and (when present) our `Origin` are answered; no CORS headers are sent.
+- `?lan=`: LAN pairing requests (`/info`, the ctrlInfo URL) go through the host (`lanUrl()` in `bridge.ts`), which
+  only forwards to private IPv4 addresses. The official client has no such proxy; it relies on the printer's own
+  CORS headers, which we could not check.
+- Cloud REST goes through `Workbench_App_Base_Api` = `<that>/cloud`; the host adds the signature and token, so
+  `account/headers` returns an empty header set and the page never holds credentials.
+- Extra routes used by this page: `account/login` (opens the sign-in dialog) and `account/logout` — both exist in the
+  official bridge as well. The page shows "Sign in / Sign out" only when the host offers the cloud.
+- Test switch: `ACNEXT_NET_LOOPBACK=1` confines discovery and every connection to 127.0.0.1; see
+  `mock/native_mock.py` for the loopback printer and cloud. Details of the cloud side: `CLOUD-NOTES.md`.
