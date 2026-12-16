@@ -297,10 +297,10 @@ void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, 
         e.Skip();
         if (!m_side_tools_holder || !m_side_tools_holder->GetSizer())
             return;
-        wxSize wanted = m_side_tools_holder->GetSizer()->CalcMin();
-        if (wanted.y <= 0) // all buttons hidden (e.g. on the Home tab): collapse the block
-            wanted = wxSize(0, FromDIP(TOPBAR_BTN_SIZE));
-        if (wanted.x >= 0 && wanted != m_side_tools_applied) {
+        // When the buttons are hidden (Home / Project pages) the sizer reports 0: keep the last size then,
+        // a zero-width control breaks wxAuiToolBar's layout.
+        const wxSize wanted = m_side_tools_holder->GetSizer()->CalcMin();
+        if (wanted.x > 0 && wanted.y > 0 && wanted != m_side_tools_applied) {
             m_side_tools_applied = wanted;
             m_side_tools_holder->SetMinSize(wanted);
             m_side_tools_holder->SetSize(wanted);
