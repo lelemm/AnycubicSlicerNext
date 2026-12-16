@@ -18,6 +18,7 @@
 #endif /* WIN32 */
 
 #include <cstdio>
+#include <locale>
 #include <string>
 #include <cstring>
 #include <iostream>
@@ -6353,6 +6354,29 @@ extern "C" {
     }
 }
 #else /* _MSC_VER */
+// ui-next: if LANG / LC_ALL name a locale that is not installed (not generated), std::locale("") throws
+// "locale::facet::_S_create_c_locale name not valid" and the application aborts before showing anything.
+// Fall back to the C locale (UTF-8 when available) so it starts; the UI language is chosen separately.
+// This must run before the static initializers (boost::filesystem builds paths there), hence the
+// prioritised constructor; lower priorities run before the default-priority C++ static initialization.
+__attribute__((constructor(101))) static void fall_back_from_unusable_locale()
+{
+    try {
+        std::locale probe("");
+        return;
+    } catch (const std::exception&) {}
+    const char* bad = ::getenv("LC_ALL");
+    if (bad == nullptr || *bad == 0) bad = ::getenv("LANG");
+    fprintf(stderr, "The system locale \"%s\" is not available, falling back to the C locale.\n", bad ? bad : "");
+    for (const char* fallback : { "C.UTF-8", "C" }) {
+        ::setenv("LC_ALL", fallback, 1);
+        try {
+            std::locale probe("");
+            return;
+        } catch (const std::exception&) {}
+    }
+}
+
 int main(int argc, char **argv)
 {
     return CLI().run(argc, argv);

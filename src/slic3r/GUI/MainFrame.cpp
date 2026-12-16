@@ -970,6 +970,18 @@ void MainFrame::update_title()
     return;
 }
 
+wxString MainFrame::print_action_label() const { return m_print_btn ? m_print_btn->GetLabel() : wxString(); }
+bool     MainFrame::print_action_enabled() const { return m_print_btn && m_print_btn->IsEnabled(); }
+void     MainFrame::run_print_action()
+{
+    if (!m_print_btn || !m_print_btn->IsEnabled())
+        return;
+    // same handler as a click on the bar's print button
+    wxCommandEvent evt(wxEVT_BUTTON, m_print_btn->GetId());
+    evt.SetEventObject(m_print_btn);
+    wxPostEvent(m_print_btn, evt);
+}
+
 #ifndef __APPLE__
 void MainFrame::SetTitle(const wxString& title)
 {
