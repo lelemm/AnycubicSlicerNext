@@ -9,6 +9,8 @@
 
 using namespace Slic3r::GUI;
 
+// ui-next: single-row application header.
+// [app menu (logo)] [project name + unsaved dot]  [Home | Prepare | Preview | Device]  [search] [slice/print] [window buttons]
 class BBLTopbar : public wxAuiToolBar
 {
 public:
@@ -21,68 +23,69 @@ public:
     void OnIconize(wxAuiToolBarEvent& event);
     void OnFullScreen(wxAuiToolBarEvent& event);
     void OnCloseFrame(wxAuiToolBarEvent& event);
-    void OnFileToolItem(wxAuiToolBarEvent& evt);
-    void OnDropdownToolItem(wxAuiToolBarEvent& evt);
-    void OnCalibToolItem(wxAuiToolBarEvent &evt);
+    void OnAppMenuItem(wxAuiToolBarEvent& evt);
+    void OnTabItem(wxAuiToolBarEvent& evt);
+    void OnSearchItem(wxAuiToolBarEvent& evt);
     void OnMouseLeftDClock(wxMouseEvent& mouse);
     void OnMouseLeftDown(wxMouseEvent& event);
     void OnMouseLeftUp(wxMouseEvent& event);
     void OnMouseMotion(wxMouseEvent& event);
     void OnMouseCaptureLost(wxMouseCaptureLostEvent& event);
     void OnMenuClose(wxMenuEvent& event);
-    void OnOpenProject(wxAuiToolBarEvent& event);
-    void show_publish_button(bool show);
-    void OnSaveProject(wxAuiToolBarEvent& event);
-    void OnUndo(wxAuiToolBarEvent& event);
-    void OnRedo(wxAuiToolBarEvent& event);
-    void OnModelStoreClicked(wxAuiToolBarEvent& event);
-    void OnPublishClicked(wxAuiToolBarEvent &event);
 
     wxAuiToolBarItem* FindToolByCurrentPosition();
-	
-    void SetFileMenu(wxMenu* file_menu);
-    void AddDropDownSubMenu(wxMenu* sub_menu, const wxString& title);
-    void AddDropDownMenuItem(wxMenuItem* menu_item);
+
+    // Builds the tab buttons, the search button, the given side tools (slice / print buttons)
+    // and the window buttons. Called once by MainFrame after the notebook pages exist.
+    // tabs: (notebook page index, label)
+    void FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, wxBoxSizer* side_tools);
+    void SetActiveTab(int page);
+    int  GetActiveTab() const { return m_active_tab; }
+    bool IsTabItem(int tool_id) const;
+    bool IsTitleItem(int tool_id) const;
+    bool IsTitleDirty() const { return m_title_dirty; }
+    wxColour BgColour() const;
+    wxColour FgColour() const;
+
+    // The single application menu (File, Edit, View, Calibration, Preferences, Help, Quit).
     wxMenu *GetTopMenu();
     wxMenu *GetCalibMenu();
+    // A leading '*' marks unsaved changes; it is drawn as a dot after the name.
     void SetTitle(wxString title);
     void SetMaximizedSize();
     void SetWindowSize();
 
-    void EnableUndoRedoItems();
-    void DisableUndoRedoItems();
+    // Kept for compatibility; undo/redo/calibration are no longer loose icons.
+    void EnableUndoRedoItems() {}
+    void DisableUndoRedoItems() {}
 
     void SaveNormalRect();
 
-    void ShowCalibrationButton(bool show = true);
+    void UpdateTheme();
 
 private:
+    void load_bitmaps();
+    void balance_title_width();
+
     wxFrame* m_frame;
-    wxAuiToolBarItem* m_file_menu_item;
-    wxAuiToolBarItem* m_dropdown_menu_item;
+    wxAuiToolBarItem* m_app_menu_item { nullptr };
+    wxAuiToolBarItem* m_title_item { nullptr };
+    wxAuiToolBarItem* m_search_item { nullptr };
+    wxAuiToolBarItem* maximize_btn { nullptr };
+    wxControl*        m_side_tools_holder { nullptr };
     wxRect m_normalRect;
     wxPoint m_delta;
     wxMenu m_top_menu;
-    wxMenu* m_file_menu;
-    wxMenu m_calib_menu;
-    wxAuiToolBarItem* m_title_item;
-    wxAuiToolBarItem* m_account_item;
-    wxAuiToolBarItem* m_model_store_item;
-    
-    wxAuiToolBarItem *m_publish_item;
-    wxAuiToolBarItem* m_undo_item;
-    wxAuiToolBarItem* m_redo_item;
-    wxAuiToolBarItem* m_calib_item;
-    wxAuiToolBarItem* maximize_btn;
+    wxMenu* m_calib_menu { nullptr }; // owned by m_top_menu once attached
 
-    wxBitmap m_publish_bitmap;
-    wxBitmap m_publish_disable_bitmap;
+    wxString m_title_full;
+    bool     m_title_dirty { false };
+    int      m_active_tab { -1 };
+    std::vector<int> m_tab_ids;
 
     wxBitmap maximize_bitmap;
     wxBitmap window_bitmap;
 
     int m_toolbar_h;
-    bool m_skip_popup_file_menu;
-    bool m_skip_popup_dropdown_menu;
-    bool m_skip_popup_calib_menu;
+    bool m_skip_popup_app_menu;
 };

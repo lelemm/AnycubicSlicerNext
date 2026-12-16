@@ -10,11 +10,13 @@
 #include "MainFrame.hpp"
 #include "WebViewDialog.hpp"
 #include "PartPlate.hpp"
+#include "Notebook.hpp"
+#include "Widgets/Label.hpp"
 
 #include <boost/log/trivial.hpp>
 
 #define TOPBAR_ICON_SIZE  18
-#define TOPBAR_TITLE_WIDTH  300
+#define TOPBAR_TITLE_WIDTH  240
 
 using namespace Slic3r;
 
@@ -28,155 +30,130 @@ enum CUSTOM_ID
     ID_MODEL_STORE,
     ID_PUBLISH,
     ID_CALIB,
+    ID_SEARCH,
     ID_TOOL_BAR = 3200,
     ID_AMS_NOTEBOOK,
+    ID_TAB_BASE = 3300, // + notebook page index
+    ID_TAB_LAST = 3330,
 };
+
+#define TOPBAR_HEIGHT       40
+#define TOPBAR_TAB_PADDING  14
+#define TOPBAR_TAB_HEIGHT   30
+#define TOPBAR_BTN_SIZE     32
+
+static bool topbar_dark() { return wxGetApp().dark_mode(); }
+
+wxColour BBLTopbar::BgColour() const { return topbar_dark() ? wxColour("#2D2D31") : wxColour("#FFFFFF"); }
+wxColour BBLTopbar::FgColour() const { return topbar_dark() ? wxColour("#EFEFF0") : wxColour("#262E30"); }
+static wxColour topbar_muted()   { return topbar_dark() ? wxColour("#A0A0A6") : wxColour("#6B6B6B"); }
+static wxColour topbar_border()  { return topbar_dark() ? wxColour("#4C4C55") : wxColour("#E4E6E8"); }
+static wxColour topbar_active()  { return topbar_dark() ? wxColour("#45454D") : wxColour("#ECEEF1"); }
+static wxColour topbar_hover()   { return topbar_dark() ? wxColour("#38383E") : wxColour("#F4F5F7"); }
+static wxColour topbar_dirty()   { return wxColour("#F08A24"); }
 
 class BBLTopbarArt : public wxAuiDefaultToolBarArt
 {
 public:
     virtual void DrawLabel(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect) wxOVERRIDE;
     virtual void DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE;
+    virtual void DrawPlainBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE { DrawBackground(dc, wnd, rect); }
     virtual void DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect) wxOVERRIDE;
+    virtual wxSize GetToolSize(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item) wxOVERRIDE;
+    virtual void DrawSeparator(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE {}
 };
 
 void BBLTopbarArt::DrawLabel(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect)
 {
-    dc.SetFont(m_font);
-#ifdef __WINDOWS__
-    dc.SetTextForeground(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT));
-#else
-    dc.SetTextForeground(*wxWHITE);
-#endif
+    BBLTopbar* bar = dynamic_cast<BBLTopbar*>(wnd);
+    dc.SetFont(Label::Body_14);
+    dc.SetTextForeground(bar ? bar->FgColour() : *wxWHITE);
+
+    const bool dirty = bar && bar->IsTitleDirty();
+    const int  dot   = wnd->FromDIP(7);
+    const int  gap   = wnd->FromDIP(8);
+    int avail = rect.width - (dirty ? dot + gap : 0);
+    wxString label = wxControl::Ellipsize(item.GetLabel(), dc, wxELLIPSIZE_END, std::max(avail, 10));
 
     int textWidth = 0, textHeight = 0;
-    dc.GetTextExtent(item.GetLabel(), &textWidth, &textHeight);
+    dc.GetTextExtent(label, &textWidth, &textHeight);
 
     wxRect clipRect = rect;
     clipRect.width -= 1;
     dc.SetClippingRegion(clipRect);
-
-    int textX, textY;
-    if (textWidth < rect.GetWidth()) {
-        textX = rect.x + 1 + (rect.width - textWidth) / 2;
+    int textX = rect.x + 1;
+    int textY = rect.y + (rect.height - textHeight) / 2;
+    dc.DrawText(label, textX, textY);
+    if (dirty) {
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(topbar_dirty()));
+        dc.DrawEllipse(textX + textWidth + gap, rect.y + (rect.height - dot) / 2, dot, dot);
     }
-    else {
-        textX = rect.x + 1;
-    }
-    textY = rect.y + (rect.height - textHeight) / 2;
-    dc.DrawText(item.GetLabel(), textX, textY);
     dc.DestroyClippingRegion();
 }
 
 void BBLTopbarArt::DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect)
 {
-    dc.SetBrush(wxBrush(wxColour(38, 46, 48)));
+    BBLTopbar* bar = dynamic_cast<BBLTopbar*>(wnd);
+    wxColour bg = bar ? bar->BgColour() : wxColour(38, 46, 48);
+    dc.SetPen(wxPen(bg));
+    dc.SetBrush(wxBrush(bg));
     wxRect clipRect = rect;
     clipRect.y -= 8;
     clipRect.height += 8;
     dc.SetClippingRegion(clipRect);
-    dc.DrawRectangle(rect);
+    dc.DrawRectangle(rect.x, rect.y - 8, rect.width, rect.height + 8);
+    // bottom hairline separating the header from the page
+    dc.SetPen(wxPen(topbar_border()));
+    dc.DrawLine(rect.x, rect.GetBottom(), rect.GetRight() + 1, rect.GetBottom());
     dc.DestroyClippingRegion();
+}
+
+wxSize BBLTopbarArt::GetToolSize(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item)
+{
+    BBLTopbar* bar = dynamic_cast<BBLTopbar*>(wnd);
+    if (bar && bar->IsTabItem(item.GetId())) {
+        dc.SetFont(Label::Head_14); // measure with the bold font so the selection does not shift the layout
+        int w = 0, h = 0;
+        dc.GetTextExtent(item.GetLabel(), &w, &h);
+        return wxSize(w + 2 * wnd->FromDIP(TOPBAR_TAB_PADDING), wnd->FromDIP(TOPBAR_TAB_HEIGHT));
+    }
+    if (item.GetKind() == wxITEM_NORMAL && item.GetLabel().empty())
+        return wxSize(wnd->FromDIP(TOPBAR_BTN_SIZE), wnd->FromDIP(TOPBAR_BTN_SIZE));
+    return wxAuiDefaultToolBarArt::GetToolSize(dc, wnd, item);
 }
 
 void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect)
 {
-    int textWidth = 0, textHeight = 0;
+    BBLTopbar* bar      = dynamic_cast<BBLTopbar*>(wnd);
+    const bool disabled = item.GetState() & wxAUI_BUTTON_STATE_DISABLED;
+    const bool hover    = !disabled && ((item.GetState() & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED)) || item.IsSticky());
+    const int  radius   = wnd->FromDIP(6);
 
-    if (m_flags & wxAUI_TB_TEXT)
-    {
-        dc.SetFont(m_font);
-        int tx, ty;
-
-        dc.GetTextExtent(wxT("ABCDHgj"), &tx, &textHeight);
-        textWidth = 0;
-        dc.GetTextExtent(item.GetLabel(), &textWidth, &ty);
-    }
-
-    int bmpX = 0, bmpY = 0;
-    int textX = 0, textY = 0;
-
-    const wxBitmap& bmp = item.GetState() & wxAUI_BUTTON_STATE_DISABLED
-        ? item.GetDisabledBitmap()
-        : item.GetBitmap();
-
-    const wxSize bmpSize = bmp.IsOk() ? bmp.GetScaledSize() : wxSize(0, 0);
-
-    if (m_textOrientation == wxAUI_TBTOOL_TEXT_BOTTOM)
-    {
-        bmpX = rect.x +
-            (rect.width / 2) -
-            (bmpSize.x / 2);
-
-        bmpY = rect.y +
-            ((rect.height - textHeight) / 2) -
-            (bmpSize.y / 2);
-
-        textX = rect.x + (rect.width / 2) - (textWidth / 2) + 1;
-        textY = rect.y + rect.height - textHeight - 1;
-    }
-    else if (m_textOrientation == wxAUI_TBTOOL_TEXT_RIGHT)
-    {
-        bmpX = rect.x + wnd->FromDIP(3);
-
-        bmpY = rect.y +
-            (rect.height / 2) -
-            (bmpSize.y / 2);
-
-        textX = bmpX + wnd->FromDIP(3) + bmpSize.x;
-        textY = rect.y +
-            (rect.height / 2) -
-            (textHeight / 2);
-    }
-
-
-    if (!(item.GetState() & wxAUI_BUTTON_STATE_DISABLED))
-    {
-        if (item.GetState() & wxAUI_BUTTON_STATE_PRESSED)
-        {
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#009688"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#009688"))); // ORCA
-            dc.DrawRectangle(rect);
+    if (bar && bar->IsTabItem(item.GetId())) {
+        const bool active = bar->GetActiveTab() == item.GetId() - ID_TAB_BASE;
+        if (active || hover) {
+            dc.SetPen(*wxTRANSPARENT_PEN);
+            dc.SetBrush(wxBrush(active ? topbar_active() : topbar_hover()));
+            dc.DrawRoundedRectangle(rect, radius);
         }
-        else if ((item.GetState() & wxAUI_BUTTON_STATE_HOVER) || item.IsSticky())
-        {
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#009688"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#009688"))); // ORCA
-
-            // draw an even lighter background for checked item hovers (since
-            // the hover background is the same color as the check background)
-            if (item.GetState() & wxAUI_BUTTON_STATE_CHECKED)
-                dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#009688"))); // ORCA
-
-            dc.DrawRectangle(rect);
-        }
-        else if (item.GetState() & wxAUI_BUTTON_STATE_CHECKED)
-        {
-            // it's important to put this code in an else statement after the
-            // hover, otherwise hovers won't draw properly for checked items
-            dc.SetPen(wxPen(StateColor::darkModeColorFor("#009688"))); // ORCA
-            dc.SetBrush(wxBrush(StateColor::darkModeColorFor("#009688"))); // ORCA
-            dc.DrawRectangle(rect);
-        }
+        dc.SetFont(active ? Label::Head_14 : Label::Body_14);
+        dc.SetTextForeground(active ? bar->FgColour() : topbar_muted());
+        int w = 0, h = 0;
+        dc.GetTextExtent(item.GetLabel(), &w, &h);
+        dc.DrawText(item.GetLabel(), rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2);
+        return;
     }
 
-    if (bmp.IsOk())
-        dc.DrawBitmap(bmp, bmpX, bmpY, true);
-
-    // set the item's text color based on if it is disabled
-#ifdef __WINDOWS__
-    dc.SetTextForeground(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT));
-#else
-    dc.SetTextForeground(*wxWHITE);
-#endif
-    if (item.GetState() & wxAUI_BUTTON_STATE_DISABLED)
-    {
-        dc.SetTextForeground(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+    const wxBitmap& bmp = disabled ? item.GetDisabledBitmap() : item.GetBitmap();
+    if (hover) {
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(item.GetId() == wxID_CLOSE_FRAME ? wxColour("#E81123") : topbar_hover()));
+        dc.DrawRoundedRectangle(rect, radius);
     }
-
-    if ((m_flags & wxAUI_TB_TEXT) && !item.GetLabel().empty())
-    {
-        dc.DrawText(item.GetLabel(), textX, textY);
+    if (bmp.IsOk()) {
+        const wxSize bmpSize = bmp.GetScaledSize();
+        dc.DrawBitmap(bmp, rect.x + (rect.width - bmpSize.x) / 2, rect.y + (rect.height - bmpSize.y) / 2, true);
     }
 }
 
@@ -192,242 +169,214 @@ BBLTopbar::BBLTopbar(wxWindow* pwin, wxFrame* parent)
     Init(parent);
 }
 
+static wxBitmap topbar_logo_bitmap(wxWindow* win)
+{
+    wxImage img;
+    if (img.LoadFile(Slic3r::var("AnycubicSlicer.png"), wxBITMAP_TYPE_PNG)) {
+        int sz = win->FromDIP(24);
+        img.Rescale(sz, sz, wxIMAGE_QUALITY_HIGH);
+        return wxBitmap(img);
+    }
+    return create_scaled_bitmap("topbar_dropdown", win, TOPBAR_ICON_SIZE);
+}
+
+void BBLTopbar::load_bitmaps()
+{
+    if (m_app_menu_item)
+        m_app_menu_item->SetBitmap(topbar_logo_bitmap(this));
+    if (m_search_item)
+        m_search_item->SetBitmap(create_scaled_bitmap("topbar_ui_search", this, TOPBAR_ICON_SIZE));
+    maximize_bitmap = create_scaled_bitmap("topbar_ui_max", this, TOPBAR_ICON_SIZE);
+    window_bitmap   = create_scaled_bitmap("topbar_ui_win", this, TOPBAR_ICON_SIZE);
+    if (wxAuiToolBarItem* item = FindTool(wxID_ICONIZE_FRAME))
+        item->SetBitmap(create_scaled_bitmap("topbar_ui_min", this, TOPBAR_ICON_SIZE));
+    if (maximize_btn)
+        maximize_btn->SetBitmap(m_frame->IsMaximized() ? window_bitmap : maximize_bitmap);
+    if (wxAuiToolBarItem* item = FindTool(wxID_CLOSE_FRAME))
+        item->SetBitmap(create_scaled_bitmap("topbar_ui_close", this, TOPBAR_ICON_SIZE));
+}
+
 void BBLTopbar::Init(wxFrame* parent) 
 {
     SetArtProvider(new BBLTopbarArt());
+    GetArtProvider()->SetFont(Label::Body_14);
     m_frame = parent;
-    m_skip_popup_file_menu = false;
-    m_skip_popup_dropdown_menu = false;
-    m_skip_popup_calib_menu    = false;
+    m_skip_popup_app_menu = false;
+    m_calib_menu = new wxMenu();
 
     wxInitAllImageHandlers();
+    SetBackgroundColour(BgColour());
 
-    this->AddSpacer(5);
+    this->AddSpacer(FromDIP(8));
 
-    /*wxBitmap logo_bitmap = create_scaled_bitmap("topbar_logo", nullptr, TOPBAR_ICON_SIZE);
-    wxAuiToolBarItem* logo_item = this->AddTool(ID_LOGO, "", logo_bitmap);
-    logo_item->SetHoverBitmap(logo_bitmap);
-    logo_item->SetActive(false);*/
+    // Application menu: one menu with everything that used to be split between "File",
+    // the hamburger menu and the calibration menu.
+    m_app_menu_item = this->AddTool(ID_LOGO, "", topbar_logo_bitmap(this));
+    m_app_menu_item->SetShortHelp(_L("Menu"));
 
-    wxBitmap file_bitmap = create_scaled_bitmap("topbar_file", nullptr, TOPBAR_ICON_SIZE);
-    m_file_menu_item = this->AddTool(ID_TOP_FILE_MENU, _L("File"), file_bitmap, wxEmptyString, wxITEM_NORMAL);
-
-    this->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT));
-
-    this->AddSpacer(FromDIP(5));
-
-    wxBitmap dropdown_bitmap = create_scaled_bitmap("topbar_dropdown", nullptr, TOPBAR_ICON_SIZE);
-    m_dropdown_menu_item = this->AddTool(ID_TOP_DROPDOWN_MENU, "",
-        dropdown_bitmap, wxEmptyString);
-
-    this->AddSpacer(FromDIP(5));
-    this->AddSeparator();
-    this->AddSpacer(FromDIP(5));
-
-    //wxBitmap open_bitmap = create_scaled_bitmap("topbar_open", nullptr, TOPBAR_ICON_SIZE);
-    //wxAuiToolBarItem* tool_item = this->AddTool(wxID_OPEN, "", open_bitmap);
-
-    this->AddSpacer(FromDIP(10));
-
-    wxBitmap save_bitmap = create_scaled_bitmap("topbar_save", nullptr, TOPBAR_ICON_SIZE);
-    wxAuiToolBarItem* save_btn = this->AddTool(wxID_SAVE, "", save_bitmap);
-
-    this->AddSpacer(FromDIP(10));
-
-    wxBitmap undo_bitmap = create_scaled_bitmap("topbar_undo", nullptr, TOPBAR_ICON_SIZE);
-    m_undo_item = this->AddTool(wxID_UNDO, "", undo_bitmap);
-    wxBitmap undo_inactive_bitmap = create_scaled_bitmap("topbar_undo_inactive", nullptr, TOPBAR_ICON_SIZE);
-    m_undo_item->SetDisabledBitmap(undo_inactive_bitmap);
-
-    this->AddSpacer(FromDIP(10));
-
-    wxBitmap redo_bitmap = create_scaled_bitmap("topbar_redo", nullptr, TOPBAR_ICON_SIZE);
-    m_redo_item = this->AddTool(wxID_REDO, "", redo_bitmap);
-    wxBitmap redo_inactive_bitmap = create_scaled_bitmap("topbar_redo_inactive", nullptr, TOPBAR_ICON_SIZE);
-    m_redo_item->SetDisabledBitmap(redo_inactive_bitmap);
-
-    this->AddSpacer(FromDIP(10));
-
-    wxBitmap calib_bitmap          = create_scaled_bitmap("calib_sf", nullptr, TOPBAR_ICON_SIZE);
-    wxBitmap calib_bitmap_inactive = create_scaled_bitmap("calib_sf_inactive", nullptr, TOPBAR_ICON_SIZE);
-    m_calib_item                   = this->AddTool(ID_CALIB, _L("Calibration"), calib_bitmap);
-    m_calib_item->SetDisabledBitmap(calib_bitmap_inactive);
-
-    this->AddSpacer(FromDIP(10));
-    this->AddStretchSpacer(1);
-
+    this->AddSpacer(FromDIP(8));
     m_title_item = this->AddLabel(ID_TITLE, "", FromDIP(TOPBAR_TITLE_WIDTH));
-    m_title_item->SetAlignment(wxALIGN_CENTRE);
 
-    this->AddSpacer(FromDIP(10));
-    this->AddStretchSpacer(1);
-
-    m_publish_bitmap = create_scaled_bitmap("topbar_publish", nullptr, TOPBAR_ICON_SIZE);
-    m_publish_item = this->AddTool(ID_PUBLISH, "", m_publish_bitmap);
-    m_publish_disable_bitmap = create_scaled_bitmap("topbar_publish_disable", nullptr, TOPBAR_ICON_SIZE);
-    m_publish_item->SetDisabledBitmap(m_publish_disable_bitmap);
-    this->EnableTool(m_publish_item->GetId(), false);
-    this->AddSpacer(FromDIP(4));
-
-    /*wxBitmap model_store_bitmap = create_scaled_bitmap("topbar_store", nullptr, TOPBAR_ICON_SIZE);
-    m_model_store_item = this->AddTool(ID_MODEL_STORE, "", model_store_bitmap);
-    this->AddSpacer(12);
-    */
-
-    //this->AddSeparator();
-    this->AddSpacer(FromDIP(4));
-
-    wxBitmap iconize_bitmap = create_scaled_bitmap("topbar_min", nullptr, TOPBAR_ICON_SIZE);
-    wxAuiToolBarItem* iconize_btn = this->AddTool(wxID_ICONIZE_FRAME, "", iconize_bitmap);
-
-    this->AddSpacer(FromDIP(4));
-
-    maximize_bitmap = create_scaled_bitmap("topbar_max", nullptr, TOPBAR_ICON_SIZE);
-    window_bitmap = create_scaled_bitmap("topbar_win", nullptr, TOPBAR_ICON_SIZE);
-    if (m_frame->IsMaximized()) {
-        maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", window_bitmap);
-    }
-    else {
-        maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", maximize_bitmap);
-    }
-
-    this->AddSpacer(FromDIP(4));
-
-    wxBitmap close_bitmap = create_scaled_bitmap("topbar_close", nullptr, TOPBAR_ICON_SIZE);
-    wxAuiToolBarItem* close_btn = this->AddTool(wxID_CLOSE_FRAME, "", close_bitmap);
-
-    Realize();
-    // m_toolbar_h = this->GetSize().GetHeight();
-    m_toolbar_h = FromDIP(30);
+    // FinishLayout() adds the tabs, the search button, the side tools and the window buttons.
+    m_toolbar_h = FromDIP(TOPBAR_HEIGHT);
 
     int client_w = parent->GetClientSize().GetWidth();
     this->SetSize(client_w, m_toolbar_h);
+    this->SetMinSize(wxSize(-1, m_toolbar_h));
 
     this->Bind(wxEVT_MOTION, &BBLTopbar::OnMouseMotion, this);
     this->Bind(wxEVT_MOUSE_CAPTURE_LOST, &BBLTopbar::OnMouseCaptureLost, this);
     this->Bind(wxEVT_MENU_CLOSE, &BBLTopbar::OnMenuClose, this);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnFileToolItem, this, ID_TOP_FILE_MENU);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnDropdownToolItem, this, ID_TOP_DROPDOWN_MENU);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnCalibToolItem, this, ID_CALIB);
+    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnAppMenuItem, this, ID_LOGO);
+    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnTabItem, this, ID_TAB_BASE, ID_TAB_LAST);
+    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnSearchItem, this, ID_SEARCH);
     this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnIconize, this, wxID_ICONIZE_FRAME);
     this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnFullScreen, this, wxID_MAXIMIZE_FRAME);
     this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnCloseFrame, this, wxID_CLOSE_FRAME);
     this->Bind(wxEVT_LEFT_DCLICK, &BBLTopbar::OnMouseLeftDClock, this);
     this->Bind(wxEVT_LEFT_DOWN, &BBLTopbar::OnMouseLeftDown, this);
     this->Bind(wxEVT_LEFT_UP, &BBLTopbar::OnMouseLeftUp, this);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnOpenProject, this, wxID_OPEN);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnSaveProject, this, wxID_SAVE);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnRedo, this, wxID_REDO);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnUndo, this, wxID_UNDO);
-    //this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnModelStoreClicked, this, ID_MODEL_STORE);
-    this->Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, &BBLTopbar::OnPublishClicked, this, ID_PUBLISH);
+}
+
+void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, wxBoxSizer* side_tools)
+{
+    this->AddStretchSpacer(1);
+
+    for (const auto& tab : tabs) {
+        int id = ID_TAB_BASE + tab.first;
+        if (id > ID_TAB_LAST)
+            continue;
+        this->AddTool(id, tab.second, wxNullBitmap, wxEmptyString, wxITEM_NORMAL);
+        m_tab_ids.push_back(id);
+        this->AddSpacer(FromDIP(2));
+    }
+
+    this->AddStretchSpacer(1);
+
+    m_search_item = this->AddTool(ID_SEARCH, "", create_scaled_bitmap("topbar_ui_search", this, TOPBAR_ICON_SIZE));
+    m_search_item->SetShortHelp(_L("Search in settings") + " (" + _L("Ctrl+") + "F)");
+    this->AddSpacer(FromDIP(8));
+
+    if (side_tools) {
+        // wxAuiToolBar only hosts wxControls; the slice / print buttons are plain windows, so they
+        // go into one container control that keeps their original sizer.
+        m_side_tools_holder = new wxControl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+        m_side_tools_holder->SetBackgroundColour(BgColour());
+        for (size_t idx = 0; idx < side_tools->GetItemCount(); idx++) {
+            if (wxWindow* item_win = side_tools->GetItem(idx)->GetWindow())
+                item_win->Reparent(m_side_tools_holder);
+        }
+        m_side_tools_holder->SetSizer(side_tools);
+        side_tools->Layout();
+        m_side_tools_holder->SetMinSize(side_tools->GetMinSize());
+        m_side_tools_holder->Fit();
+        this->AddControl(m_side_tools_holder);
+    }
+
+    this->AddSpacer(FromDIP(4));
+    this->AddTool(wxID_ICONIZE_FRAME, "", create_scaled_bitmap("topbar_ui_min", this, TOPBAR_ICON_SIZE));
+    this->AddSpacer(FromDIP(2));
+    maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", wxNullBitmap);
+    this->AddSpacer(FromDIP(2));
+    this->AddTool(wxID_CLOSE_FRAME, "", create_scaled_bitmap("topbar_ui_close", this, TOPBAR_ICON_SIZE));
+    this->AddSpacer(FromDIP(6));
+
+    load_bitmaps();
+    Realize();
+    balance_title_width();
+    this->SetSize(m_frame->GetClientSize().GetWidth(), m_toolbar_h);
+
+    // The slice / print buttons change their labels (and widths) with the slicing state; keep the toolbar in sync.
+    Bind(wxEVT_IDLE, [this](wxIdleEvent& e) {
+        e.Skip();
+        if (!m_side_tools_holder || !m_side_tools_holder->GetSizer())
+            return;
+        wxSize wanted = m_side_tools_holder->GetSizer()->GetMinSize();
+        if (wanted != m_side_tools_holder->GetMinSize()) {
+            m_side_tools_holder->SetMinSize(wanted);
+            m_side_tools_holder->SetSize(wanted);
+            m_side_tools_holder->Layout();
+            Realize();
+            balance_title_width();
+            Refresh();
+        }
+    });
+}
+
+// Make the block left of the tabs as wide as the block right of them, so the tabs sit in the middle of the bar.
+void BBLTopbar::balance_title_width()
+{
+    if (!m_title_item || !m_search_item)
+        return;
+    const wxRect title_rect  = GetToolRect(ID_TITLE);
+    const wxRect search_rect = GetToolRect(ID_SEARCH);
+    if (title_rect.IsEmpty() || search_rect.IsEmpty())
+        return;
+    const int right_block = GetClientSize().GetWidth() - search_rect.GetLeft();
+    const int wanted      = std::max(FromDIP(TOPBAR_TITLE_WIDTH), right_block - title_rect.GetLeft());
+    if (wanted != m_title_item->GetMinSize().GetWidth()) {
+        m_title_item->SetMinSize(wxSize(wanted, -1));
+        Realize();
+    }
+}
+
+bool BBLTopbar::IsTabItem(int tool_id) const
+{
+    return std::find(m_tab_ids.begin(), m_tab_ids.end(), tool_id) != m_tab_ids.end();
+}
+
+bool BBLTopbar::IsTitleItem(int tool_id) const { return tool_id == ID_TITLE; }
+
+void BBLTopbar::SetActiveTab(int page)
+{
+    if (m_active_tab == page)
+        return;
+    m_active_tab = page;
+    Refresh();
+}
+
+void BBLTopbar::OnTabItem(wxAuiToolBarEvent& evt)
+{
+    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
+    if (!main_frame || !main_frame->m_tabpanel)
+        return;
+    // Same path as the old tab buttons, so the "preview only" checks still apply.
+    wxCommandEvent sel_evt(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED);
+    sel_evt.SetId(evt.GetId() - ID_TAB_BASE);
+    wxPostEvent(main_frame->m_tabpanel, sel_evt);
+}
+
+void BBLTopbar::OnSearchItem(wxAuiToolBarEvent& evt)
+{
+    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
+    if (!main_frame || !main_frame->plater())
+        return;
+    // The settings search lives in the Prepare view; switch there first if needed.
+    if (main_frame->m_tabpanel->GetSelection() != MainFrame::tp3DEditor)
+        main_frame->select_tab(size_t(MainFrame::tp3DEditor));
+    main_frame->CallAfter([main_frame]() {
+        if (main_frame->plater() && main_frame->m_tabpanel->GetSelection() == MainFrame::tp3DEditor)
+            main_frame->plater()->search(true, Preset::TYPE_PRINT, nullptr, nullptr, nullptr);
+    });
 }
 
 BBLTopbar::~BBLTopbar()
 {
-    m_file_menu_item = nullptr;
-    m_dropdown_menu_item = nullptr;
-    m_file_menu = nullptr;
+    m_app_menu_item = nullptr;
 }
 
-void BBLTopbar::OnOpenProject(wxAuiToolBarEvent& event)
+void BBLTopbar::UpdateTheme()
 {
-    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
-    Plater* plater = main_frame->plater();
-    plater->load_project();
-}
-
-void BBLTopbar::show_publish_button(bool show)
-{
-    this->EnableTool(m_publish_item->GetId(), show);
-    Refresh();
-}
-
-void BBLTopbar::OnSaveProject(wxAuiToolBarEvent& event)
-{
-    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
-    Plater* plater = main_frame->plater();
-    plater->save_project();
-}
-
-void BBLTopbar::OnUndo(wxAuiToolBarEvent& event)
-{
-    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
-    Plater* plater = main_frame->plater();
-    plater->undo();
-}
-
-void BBLTopbar::OnRedo(wxAuiToolBarEvent& event)
-{
-    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
-    Plater* plater = main_frame->plater();
-    plater->redo();
-}
-
-void BBLTopbar::EnableUndoRedoItems()
-{
-    this->EnableTool(m_undo_item->GetId(), true);
-    this->EnableTool(m_redo_item->GetId(), true);
-    this->EnableTool(m_calib_item->GetId(), true);
-    Refresh();
-}
-
-void BBLTopbar::DisableUndoRedoItems()
-{
-    this->EnableTool(m_undo_item->GetId(), false);
-    this->EnableTool(m_redo_item->GetId(), false);
-    this->EnableTool(m_calib_item->GetId(), false);
+    SetBackgroundColour(BgColour());
+    if (m_side_tools_holder)
+        m_side_tools_holder->SetBackgroundColour(BgColour());
+    load_bitmaps();
     Refresh();
 }
 
 void BBLTopbar::SaveNormalRect()
 {
     m_normalRect = m_frame->GetRect();
-}
-
-void BBLTopbar::ShowCalibrationButton(bool show)
-{
-    m_calib_item->GetSizerItem()->Show(show);
-    m_sizer->Layout();
-    if (!show)
-        m_calib_item->GetSizerItem()->SetDimension({-1000, 0}, {0, 0});
-    Refresh();
-}
-
-void BBLTopbar::OnModelStoreClicked(wxAuiToolBarEvent& event)
-{
-    //GUI::wxGetApp().load_url(wxString(wxGetApp().app_config->get_web_host_url() + MODEL_STORE_URL));
-}
-
-void BBLTopbar::OnPublishClicked(wxAuiToolBarEvent& event)
-{
-    if (!wxGetApp().getAgent()) {
-        BOOST_LOG_TRIVIAL(info) << "publish: no agent";
-        return;
-    }
-
-    //no more check
-    //if (GUI::wxGetApp().plater()->model().objects.empty()) return;
-
-#ifdef ENABLE_PUBLISHING
-    wxGetApp().plater()->show_publish_dialog();
-#endif
-    wxGetApp().open_publish_page_dialog();
-}
-
-void BBLTopbar::SetFileMenu(wxMenu* file_menu)
-{
-    m_file_menu = file_menu;
-}
-
-void BBLTopbar::AddDropDownSubMenu(wxMenu* sub_menu, const wxString& title)
-{
-    m_top_menu.AppendSubMenu(sub_menu, title);
-}
-
-void BBLTopbar::AddDropDownMenuItem(wxMenuItem* menu_item)
-{
-    m_top_menu.Append(menu_item);
 }
 
 wxMenu* BBLTopbar::GetTopMenu()
@@ -437,27 +386,30 @@ wxMenu* BBLTopbar::GetTopMenu()
 
 wxMenu* BBLTopbar::GetCalibMenu()
 {
-    return &m_calib_menu;
+    return m_calib_menu;
 }
 
 void BBLTopbar::SetTitle(wxString title)
 {
-    wxGCDC dc(this);
-    title = wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, FromDIP(TOPBAR_TITLE_WIDTH));
-
+    m_title_dirty = title.StartsWith("*");
+    if (m_title_dirty)
+        title.Remove(0, 1);
+    m_title_full = title;
     m_title_item->SetLabel(title);
-    m_title_item->SetAlignment(wxALIGN_CENTRE);
+    m_title_item->SetShortHelp(title);
     this->Refresh();
 }
 
 void BBLTopbar::SetMaximizedSize()
 {
-    maximize_btn->SetBitmap(maximize_bitmap);
+    if (maximize_btn)
+        maximize_btn->SetBitmap(maximize_bitmap);
 }
 
 void BBLTopbar::SetWindowSize()
 {
-    maximize_btn->SetBitmap(window_bitmap);
+    if (maximize_btn)
+        maximize_btn->SetBitmap(window_bitmap);
 }
 
 void BBLTopbar::UpdateToolbarWidth(int width)
@@ -466,62 +418,14 @@ void BBLTopbar::UpdateToolbarWidth(int width)
 }
 
 void BBLTopbar::Rescale() {
-    int em = em_unit(this);
-    wxAuiToolBarItem* item;
-
-    /*item = this->FindTool(ID_LOGO);
-    item->SetBitmap(create_scaled_bitmap("topbar_logo", nullptr, TOPBAR_ICON_SIZE));*/
-
-    item = this->FindTool(ID_TOP_FILE_MENU);
-    item->SetBitmap(create_scaled_bitmap("topbar_file", this, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(ID_TOP_DROPDOWN_MENU);
-    item->SetBitmap(create_scaled_bitmap("topbar_dropdown", this, TOPBAR_ICON_SIZE));
-
-    //item = this->FindTool(wxID_OPEN);
-    //item->SetBitmap(create_scaled_bitmap("topbar_open", nullptr, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(wxID_SAVE);
-    item->SetBitmap(create_scaled_bitmap("topbar_save", this, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(wxID_UNDO);
-    item->SetBitmap(create_scaled_bitmap("topbar_undo", this, TOPBAR_ICON_SIZE));
-    item->SetDisabledBitmap(create_scaled_bitmap("topbar_undo_inactive", nullptr, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(wxID_REDO);
-    item->SetBitmap(create_scaled_bitmap("topbar_redo", this, TOPBAR_ICON_SIZE));
-    item->SetDisabledBitmap(create_scaled_bitmap("topbar_redo_inactive", nullptr, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(ID_CALIB);
-    item->SetBitmap(create_scaled_bitmap("calib_sf", nullptr, TOPBAR_ICON_SIZE));
-    item->SetDisabledBitmap(create_scaled_bitmap("calib_sf_inactive", nullptr, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(ID_TITLE);
-
-    /*item = this->FindTool(ID_PUBLISH);
-    item->SetBitmap(create_scaled_bitmap("topbar_publish", this, TOPBAR_ICON_SIZE));
-    item->SetDisabledBitmap(create_scaled_bitmap("topbar_publish_disable", nullptr, TOPBAR_ICON_SIZE));*/
-
-    /*item = this->FindTool(ID_MODEL_STORE);
-    item->SetBitmap(create_scaled_bitmap("topbar_store", this, TOPBAR_ICON_SIZE));
-    */
-
-    item = this->FindTool(wxID_ICONIZE_FRAME);
-    item->SetBitmap(create_scaled_bitmap("topbar_min", this, TOPBAR_ICON_SIZE));
-
-    item = this->FindTool(wxID_MAXIMIZE_FRAME);
-    maximize_bitmap = create_scaled_bitmap("topbar_max", this, TOPBAR_ICON_SIZE);
-    window_bitmap   = create_scaled_bitmap("topbar_win", this, TOPBAR_ICON_SIZE);
-    if (m_frame->IsMaximized()) {
-        item->SetBitmap(window_bitmap);
+    GetArtProvider()->SetFont(Label::Body_14);
+    m_toolbar_h = FromDIP(TOPBAR_HEIGHT);
+    SetMinSize(wxSize(-1, m_toolbar_h));
+    load_bitmaps();
+    if (m_side_tools_holder && m_side_tools_holder->GetSizer()) {
+        m_side_tools_holder->SetMinSize(m_side_tools_holder->GetSizer()->GetMinSize());
+        m_side_tools_holder->Layout();
     }
-    else {
-        item->SetBitmap(maximize_bitmap);
-    }
-
-    item = this->FindTool(wxID_CLOSE_FRAME);
-    item->SetBitmap(create_scaled_bitmap("topbar_close", this, TOPBAR_ICON_SIZE));
-
     Realize();
 }
 
@@ -564,51 +468,18 @@ void BBLTopbar::OnMouseLeftDClock(wxMouseEvent& mouse)
     OnFullScreen(evt);
 }
 
-void BBLTopbar::OnFileToolItem(wxAuiToolBarEvent& evt)
+void BBLTopbar::OnAppMenuItem(wxAuiToolBarEvent& evt)
 {
     wxAuiToolBar* tb = static_cast<wxAuiToolBar*>(evt.GetEventObject());
 
     tb->SetToolSticky(evt.GetId(), true);
 
-    if (!m_skip_popup_file_menu) {
-        GetParent()->PopupMenu(m_file_menu, wxPoint(FromDIP(1), this->GetSize().GetHeight() - 2));
+    if (!m_skip_popup_app_menu) {
+        auto rec = this->GetToolRect(ID_LOGO);
+        GetParent()->PopupMenu(&m_top_menu, wxPoint(rec.GetLeft(), this->GetSize().GetHeight() - 2));
     }
     else {
-        m_skip_popup_file_menu = false;
-    }
-
-    // make sure the button is "un-stuck"
-    tb->SetToolSticky(evt.GetId(), false);
-}
-
-void BBLTopbar::OnDropdownToolItem(wxAuiToolBarEvent& evt)
-{
-    wxAuiToolBar* tb = static_cast<wxAuiToolBar*>(evt.GetEventObject());
-
-    tb->SetToolSticky(evt.GetId(), true);
-
-    if (!m_skip_popup_dropdown_menu) {
-        GetParent()->PopupMenu(&m_top_menu, wxPoint(FromDIP(1), this->GetSize().GetHeight() - 2));
-    }
-    else {
-        m_skip_popup_dropdown_menu = false;
-    }
-
-    // make sure the button is "un-stuck"
-    tb->SetToolSticky(evt.GetId(), false);
-}
-
-void BBLTopbar::OnCalibToolItem(wxAuiToolBarEvent &evt)
-{
-    wxAuiToolBar *tb = static_cast<wxAuiToolBar *>(evt.GetEventObject());
-
-    tb->SetToolSticky(evt.GetId(), true);
-
-    if (!m_skip_popup_calib_menu) {
-        auto rec = this->GetToolRect(ID_CALIB);
-        GetParent()->PopupMenu(&m_calib_menu, wxPoint(rec.GetLeft(), this->GetSize().GetHeight() - 2));
-    } else {
-        m_skip_popup_calib_menu = false;
+        m_skip_popup_app_menu = false;
     }
 
     // make sure the button is "un-stuck"
@@ -682,12 +553,8 @@ void BBLTopbar::OnMouseCaptureLost(wxMouseCaptureLostEvent& event)
 void BBLTopbar::OnMenuClose(wxMenuEvent& event)
 {
     wxAuiToolBarItem* item = this->FindToolByCurrentPosition();
-    if (item == m_file_menu_item) {
-        m_skip_popup_file_menu = true;
-    }
-    else if (item == m_dropdown_menu_item) {
-        m_skip_popup_dropdown_menu = true;
-    }
+    if (item == m_app_menu_item)
+        m_skip_popup_app_menu = true;
 }
 
 wxAuiToolBarItem* BBLTopbar::FindToolByCurrentPosition()
