@@ -342,6 +342,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             } else {
                 m_topbar->SetMaximizedSize();
             }
+            m_topbar->OnFrameResized();
 #endif
         Refresh();
         Layout();
@@ -969,6 +970,15 @@ void MainFrame::update_title()
     return;
 }
 
+#ifndef __APPLE__
+void MainFrame::SetTitle(const wxString& title)
+{
+    DPIFrame::SetTitle(title);
+    if (m_topbar)
+        m_topbar->SetTitle(title);
+}
+#endif
+
 void MainFrame::show_publish_button(bool show)
 {
     // m_publish_btn->Show(show);
@@ -1008,8 +1018,15 @@ void MainFrame::init_tabpanel() {
     // Windows 10 with multiple high resolution displays connected.
     // BBS
     wxBoxSizer *side_tools = create_side_tools();
+#ifndef __APPLE__
+    // ui-next: the tabs and the slice / print buttons live in the single top bar row.
+    m_tabpanel = new Notebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, nullptr,
+                              wxNB_TOP | wxTAB_TRAVERSAL | wxNB_NOPAGETHEME);
+    m_tabpanel->GetBtnsListCtrl()->Hide();
+#else
     m_tabpanel = new Notebook(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, side_tools,
                               wxNB_TOP | wxTAB_TRAVERSAL | wxNB_NOPAGETHEME);
+#endif
     m_tabpanel->SetBackgroundColour(*wxWHITE);
 
 #ifndef __WXOSX__ // Don't call SetFont under OSX to avoid name cutting in ObjectList
@@ -1044,12 +1061,7 @@ void MainFrame::init_tabpanel() {
             //monitor
         }
 #ifndef __APPLE__
-        if (sel == tp3DEditor) {
-            m_topbar->EnableUndoRedoItems();
-        }
-        else {
-            m_topbar->DisableUndoRedoItems();
-        }
+        m_topbar->SetActiveTab(sel);
 #endif
 
         if (panel)
@@ -1121,6 +1133,22 @@ void MainFrame::init_tabpanel() {
     m_calibration = new CalibrationPanel(m_tabpanel, wxID_ANY, wxDefaultPosition, wxDefaultSize);
     m_calibration->SetBackgroundColour(*wxWHITE);
     m_tabpanel->AddPage(m_calibration, _L("Calibration"), std::string("tab_calibration_active"), std::string("tab_calibration_active"), false);
+
+#ifndef __APPLE__
+    {
+        // ui-next: Home, Prepare, Preview and Device are tabs; Project and Calibration pages are reached from the app menu.
+        std::vector<std::pair<int, wxString>> tabs;
+        if (wxGetApp().is_editor()) {
+            tabs.emplace_back(tpHome, _L("Home"));
+            tabs.emplace_back(tp3DEditor, _L("Prepare"));
+            tabs.emplace_back(tpPreview, _L("Preview"));
+            tabs.emplace_back(tpMonitor, _L("Device"));
+            if (m_multi_machine)
+                tabs.emplace_back(tpMultiDevice, _L("Multi-device"));
+        }
+        m_topbar->FinishLayout(tabs, side_tools);
+    }
+#endif
 
     if (m_plater) {
         // load initial config
@@ -2165,6 +2193,9 @@ void MainFrame::on_sys_color_changed()
     // BBS
     m_tabpanel->Rescale();
     m_param_panel->msw_rescale();
+#ifndef __APPLE__
+    m_topbar->UpdateTheme();
+#endif
 
     // update Plater
     wxGetApp().plater()->sys_color_changed();
@@ -2879,26 +2910,44 @@ void MainFrame::init_menubar_as_editor()
     auto helpMenu = generate_help_menu();
 
 #ifndef __APPLE__
-    m_topbar->SetFileMenu(fileMenu);
+    // ui-next: one application menu (opened from the logo) holds File, Edit, View, Calibration,
+    // Preferences and Help; the calibration items below are collected into a submenu of it.
+    wxMenu* app_menu = m_topbar->GetTopMenu();
+    {
+        // Quit belongs at the bottom of the application menu, not inside File
+        if (wxMenuItem* quit_item = fileMenu->FindItem(wxID_EXIT))
+            fileMenu->Destroy(quit_item);
+        size_t n = fileMenu->GetMenuItemCount();
+        if (n == 0 || !fileMenu->FindItemByPosition(n - 1)->IsSeparator())
+            fileMenu->AppendSeparator();
+    }
+    // The project page is no longer a tab of its own
+    append_menu_item(fileMenu, wxID_ANY, _L("Project details"), _L("Show the project page"),
+        [this](wxCommandEvent&) { select_tab(m_project); }, "", nullptr,
+        [this]() { return m_project != nullptr && m_tabpanel->FindPage(m_project) != wxNOT_FOUND; }, this);
+    append_submenu(app_menu, fileMenu, wxID_ANY, _L("File"), "");
     if (editMenu)
-        m_topbar->AddDropDownSubMenu(editMenu, _L("Edit"));
+        append_submenu(app_menu, editMenu, wxID_ANY, _L("Edit"), "");
     if (viewMenu)
-        m_topbar->AddDropDownSubMenu(viewMenu, _L("View"));
-    //BBS add Preference
+        append_submenu(app_menu, viewMenu, wxID_ANY, _L("View"), "");
+    append_submenu(app_menu, m_topbar->GetCalibMenu(), wxID_ANY, _L("Calibration"), "");
+    append_menu_item(m_topbar->GetCalibMenu(), wxID_ANY, _L("Printer calibration"), _L("Open the printer calibration page"),
+        [this](wxCommandEvent&) { select_tab(m_calibration); }, "", nullptr,
+        [this]() { return m_calibration != nullptr && m_tabpanel->FindPage(m_calibration) != wxNOT_FOUND; }, this);
+    m_topbar->GetCalibMenu()->AppendSeparator();
 
     append_menu_item(
-        m_topbar->GetTopMenu(), wxID_ANY, _L("Preferences") + "\t" + ctrl + "P", "",
+        app_menu, wxID_ANY, _L("Preferences") + "\t" + ctrl + "P", "",
         [this](wxCommandEvent &) {
             // Orca: Use GUI_App::open_preferences instead of direct call so windows associations are updated on exit
             wxGetApp().open_preferences();
             plater()->get_current_canvas3D()->force_set_focus();
         },
         "", nullptr, []() { return true; }, this);
-    //m_topbar->AddDropDownMenuItem(preference_item);
-    //m_topbar->AddDropDownMenuItem(printer_item);
-    //m_topbar->AddDropDownMenuItem(language_item);
-    //m_topbar->AddDropDownMenuItem(config_item);
-    m_topbar->AddDropDownSubMenu(helpMenu, _L("Help"));
+    append_submenu(app_menu, helpMenu, wxID_ANY, _L("Help"), "");
+    app_menu->AppendSeparator();
+    append_menu_item(app_menu, wxID_EXIT, _L("Quit"), _L("Quit"),
+        [this](wxCommandEvent&) { Close(false); }, "menu_exit", nullptr);
 
     // SoftFever calibrations
 

@@ -5609,8 +5609,13 @@ bool GUI_App::load_language(wxString language, bool initial)
 #endif
 
     if (! wxLocale::IsAvailable(language_info->Language)&&initial) {
-        language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_UK);
-        app_config->set("language", language_info->CanonicalName.ToUTF8().data());
+        // ui-next: the system locale for this language is not installed/generated. Fall back to English and keep
+        // running (the user's language choice in the config is left untouched).
+        BOOST_LOG_TRIVIAL(warning) << boost::format("Locale for %1% is not available, falling back to English") % language_info->CanonicalName.ToUTF8().data();
+        language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_US);
+        if (! wxLocale::IsAvailable(language_info->Language) && wxLocale::IsAvailable(wxLANGUAGE_ENGLISH_UK))
+            language_info = wxLocale::GetLanguageInfo(wxLANGUAGE_ENGLISH_UK);
+        language_dict = wxLanguage(language_info->Language);
     }
     else if (initial) {
         // bbs supported languages
@@ -5646,7 +5651,7 @@ bool GUI_App::load_language(wxString language, bool initial)
         //}
     }
 
-    if (! wxLocale::IsAvailable(language_info->Language)) {
+    if (! wxLocale::IsAvailable(language_info->Language) && !initial) {
     	// Loading the language dictionary failed.
     	wxString message = "Switching Orca Slicer to language " + language_info->CanonicalName + " failed.";
 #if !defined(_WIN32) && !defined(__APPLE__)
@@ -5666,7 +5671,16 @@ bool GUI_App::load_language(wxString language, bool initial)
     //FIXME wxWidgets cause havoc if the current locale is deleted. We just forget it causing memory leaks for now.
     m_wxLocale.release();
     m_wxLocale = Slic3r::make_unique<wxLocale>();
-    m_wxLocale->Init(language_info->Language);
+    {
+        // ui-next: at startup even English may lack a generated system locale; the dictionaries do not depend on it,
+        // so initialise quietly instead of showing an error and quitting.
+        std::unique_ptr<wxLogNull> no_log;
+        if (initial && ! wxLocale::IsAvailable(language_info->Language)) {
+            BOOST_LOG_TRIVIAL(warning) << "No usable system locale found, continuing with the C locale";
+            no_log = std::make_unique<wxLogNull>();
+        }
+        m_wxLocale->Init(language_info->Language);
+    }
     // Override language at the active wxTranslations class (which is stored in the active m_wxLocale)
     // to load possibly different dictionary, for example, load Czech dictionary for Slovak language.
     wxTranslations::Get()->SetLanguage(language_dict);

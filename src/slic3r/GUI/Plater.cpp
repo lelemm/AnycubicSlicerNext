@@ -2275,6 +2275,7 @@ struct Plater::priv
         bool                  is_enabled{false};
         bool                  is_collapsed{false};
         bool                  show{false};
+        bool                  in_preview{false}; // ui-next: the Preview tab shows its own panels, not the settings sidebar
     } sidebar_layout;
     Bed3D bed;
     Camera camera;
@@ -3514,7 +3515,7 @@ void Plater::priv::update_sidebar(bool force_update) {
         }
     } else {
         // Only hide if collapsed or is floating and is not 3d view
-        const bool should_hide = sidebar_layout.is_collapsed || (sidebar.IsFloating() && !sidebar_layout.show);
+        const bool should_hide = sidebar_layout.is_collapsed || sidebar_layout.in_preview || (sidebar.IsFloating() && !sidebar_layout.show);
         const bool should_show = !should_hide;
         if (should_show != sidebar.IsShown()) {
             sidebar.Show(should_show);
@@ -7329,6 +7330,7 @@ void Plater::priv::on_tab_selection_changing(wxBookCtrlEvent& e)
 
     const int new_sel = e.GetSelection();
     sidebar_layout.show = new_sel == MainFrame::tp3DEditor || new_sel == MainFrame::tpPreview;
+    sidebar_layout.in_preview = new_sel == MainFrame::tpPreview;
     update_sidebar();
     int old_sel = e.GetOldSelection();
     if (wxGetApp().preset_bundle && wxGetApp().preset_bundle->use_bbl_device_tab() && new_sel == MainFrame::tpMonitor) {

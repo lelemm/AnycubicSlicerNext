@@ -16,6 +16,8 @@
 #include "Jobs/PlaterWorker.hpp"
 
 #include <wx/regex.h>
+#include <regex>
+#include <boost/algorithm/string.hpp>
 #include <wx/progdlg.h>
 #include <wx/clipbrd.h>
 #include <wx/dcgraph.h>
@@ -249,6 +251,84 @@ void UpdatePluginDialog::update_info(std::string json_path)
     Layout();
     Fit();
 }
+
+// ui-next: the release notes arrive as GitHub Markdown. Render the basics (headings, lists, paragraphs, bold-only
+// paragraphs) as separate labels and strip the remaining markup (inline markers, links, images, HTML and comments).
+namespace {
+struct MdBlock
+{
+    enum Kind { Paragraph, Heading1, Heading2, Bullet, BoldParagraph } kind;
+    std::string text;
+};
+
+static std::string md_inline_cleanup(std::string t)
+{
+    static const std::regex re_image(R"(!\[[^\]]*\]\([^)]*\))");
+    static const std::regex re_link(R"(\[([^\]]*)\]\([^)]*\))");
+    static const std::regex re_tag(R"(<[^>]+>)");
+    static const std::regex re_emph(R"((\*\*|__|`))");
+    t = std::regex_replace(t, re_image, "");
+    t = std::regex_replace(t, re_link, "$1");
+    t = std::regex_replace(t, re_tag, "");
+    t = std::regex_replace(t, re_emph, "");
+    boost::algorithm::trim(t);
+    return t;
+}
+
+static std::vector<MdBlock> parse_release_markdown(const std::string& md_in)
+{
+    static const std::regex re_comment(R"(<!--[\s\S]*?-->)");
+    std::string md = std::regex_replace(md_in, re_comment, "");
+    boost::replace_all(md, "\r", "");
+
+    std::vector<MdBlock> blocks;
+    std::string paragraph;
+    auto flush = [&]() {
+        std::string raw = paragraph;
+        boost::algorithm::trim(raw);
+        paragraph.clear();
+        if (raw.empty())
+            return;
+        const bool bold_only = raw.size() > 4 && boost::starts_with(raw, "**") && boost::ends_with(raw, "**") &&
+                               raw.find("**", 2) == raw.size() - 2;
+        std::string text = md_inline_cleanup(raw);
+        if (!text.empty())
+            blocks.push_back({ bold_only ? MdBlock::BoldParagraph : MdBlock::Paragraph, text });
+    };
+
+    std::vector<std::string> lines;
+    boost::split(lines, md, boost::is_any_of("\n"));
+    for (std::string line : lines) {
+        std::string t = boost::algorithm::trim_copy(line);
+        if (t.empty()) { flush(); continue; }
+        if (t.find_first_not_of("-*_= ") == std::string::npos && t.size() >= 3) { flush(); continue; } // rules / setext underline
+        if (t[0] == '#') {
+            flush();
+            size_t level = t.find_first_not_of('#');
+            std::string text = md_inline_cleanup(level == std::string::npos ? "" : t.substr(level));
+            if (!text.empty())
+                blocks.push_back({ level <= 1 ? MdBlock::Heading1 : MdBlock::Heading2, text });
+            continue;
+        }
+        if (t.size() > 2 && (t[0] == '-' || t[0] == '*' || t[0] == '+') && t[1] == ' ') {
+            flush();
+            std::string text = md_inline_cleanup(t.substr(2));
+            if (!text.empty())
+                blocks.push_back({ MdBlock::Bullet, text });
+            continue;
+        }
+        if (t[0] == '>')
+            t = boost::algorithm::trim_copy(t.substr(1));
+        if (!blocks.empty() && blocks.back().kind == MdBlock::Bullet && paragraph.empty() && line.size() > 0 && (line[0] == ' ' || line[0] == '\t')) {
+            blocks.back().text += " " + md_inline_cleanup(t); // continuation of a list item
+            continue;
+        }
+        paragraph += (paragraph.empty() ? "" : " ") + t;
+    }
+    flush();
+    return blocks;
+}
+} // namespace
 
 UpdateVersionDialog::UpdateVersionDialog(wxWindow *parent)
     : DPIDialog(parent, wxID_ANY, _L("New version of Orca Slicer"), wxDefaultPosition, wxDefaultSize, wxCAPTION | wxCLOSE_BOX | wxRESIZE_BORDER)
@@ -521,10 +601,25 @@ void UpdateVersionDialog::update_version_info(wxString release_note, wxString ve
         m_simplebook_release_note->SetSelection(0);
         m_text_up_info->SetLabel(wxString::Format(_L("Click to download new version in default browser: %s"), version));
         wxBoxSizer* sizer_text_release_note = new wxBoxSizer(wxVERTICAL);
-        auto        m_staticText_release_note = new ::Label(m_scrollwindows_release_note, release_note, LB_AUTO_WRAP);
-        m_staticText_release_note->SetMinSize(wxSize(FromDIP(560), -1));
-        m_staticText_release_note->SetMaxSize(wxSize(FromDIP(560), -1));
-        sizer_text_release_note->Add(m_staticText_release_note, 0, wxALL, 5);
+        const int   text_width = FromDIP(560);
+        for (const MdBlock& block : parse_release_markdown(into_u8(release_note))) {
+            wxString text = from_u8(block.text);
+            wxFont   font = Label::Body_14;
+            int      indent = 0, top = FromDIP(4);
+            switch (block.kind) {
+            case MdBlock::Heading1:      font = Label::Head_16; top = FromDIP(10); break;
+            case MdBlock::Heading2:      font = Label::Head_14; top = FromDIP(10); break;
+            case MdBlock::BoldParagraph: font = Label::Head_14; break;
+            case MdBlock::Bullet:        text = wxString::FromUTF8("\xE2\x80\xA2  ") + text; indent = FromDIP(8); top = FromDIP(2); break;
+            default: break;
+            }
+            auto label = new ::Label(m_scrollwindows_release_note, font, text, LB_AUTO_WRAP);
+            label->SetMinSize(wxSize(text_width - indent, -1));
+            label->SetMaxSize(wxSize(text_width - indent, -1));
+            label->Wrap(text_width - indent);
+            sizer_text_release_note->AddSpacer(top);
+            sizer_text_release_note->Add(label, 0, wxLEFT | wxRIGHT, FromDIP(5) + indent);
+        }
         m_scrollwindows_release_note->SetSizer(sizer_text_release_note);
         m_scrollwindows_release_note->Layout();
         m_scrollwindows_release_note->Fit();

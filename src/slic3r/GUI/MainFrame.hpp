@@ -256,6 +256,10 @@ public:
     void update_filament_tab_ui();
 
     void        update_title();
+#ifndef __APPLE__
+    // ui-next: mirror the window title (project name, '*' = unsaved) in the top bar
+    void        SetTitle(const wxString& title) override;
+#endif
     void        set_max_recent_count(int max);
 
     void        show_publish_button(bool show);

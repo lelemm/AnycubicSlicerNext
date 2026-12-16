@@ -505,7 +505,7 @@ void GCodeViewer::SequentialView::GCodeWindow::load_gcode(const std::string& fil
 }
 
 //BBS: GUI refactor: move to right
-void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, float right, uint64_t curr_line_id) const
+void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, float right, uint64_t curr_line_id, float dock_width) const
 //void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, uint64_t curr_line_id) const
 {
     // Orca: truncate long lines(>55 characters), add "..." at the end
@@ -597,11 +597,21 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
 
     //BBS: GUI refactor: move to right
     //imgui.set_next_window_pos(0.0f, top, ImGuiCond_Always, 0.0f, 0.0f);
+    const bool docked = dock_width > 0.0f;
+    if (docked) {
+        // ui-next: docked below the legend, in the column reserved at the right of the canvas
+        imgui.set_next_window_pos(right - dock_width, top, ImGuiCond_Always, 0.0f, 0.0f);
+        imgui.set_next_window_size(dock_width, wnd_height, ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+        ImGui::SetNextWindowBgAlpha(1.0f);
+        imgui.begin(std::string("G-code"), ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    } else {
     imgui.set_next_window_pos(right, top + 6 * m_scale, ImGuiCond_Always, 1.0f, 0.0f); // ORCA add a small gap between legend and code viewer
     imgui.set_next_window_size(0.0f, wnd_height, ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f * m_scale); // ORCA add window rounding to modernize / match style
     ImGui::SetNextWindowBgAlpha(0.8f);
     imgui.begin(std::string("G-code"), ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
+    }
 
     // center the text in the window by pushing down the first line
     const float f_lines_count = static_cast<float>(lines_count);
@@ -622,7 +632,7 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
             //    { ImGui::GetCurrentWindow()->Size.x - half_padding_x, pos_y + text_height + half_ItemSpacing_y },
             //    ImGui::GetColorU32(SELECTION_RECT_COLOR));
             ImGui::GetWindowDrawList()->AddRect({ pos_x - half_ItemSpacing_x, pos_y - half_ItemSpacing_y },
-                { right - half_ItemSpacing_x, pos_y + text_height + half_ItemSpacing_y },
+                { right - half_ItemSpacing_x - (docked ? style.WindowPadding.x : 0.0f), pos_y + text_height + half_ItemSpacing_y },
                 ImGui::GetColorU32(SELECTION_RECT_COLOR));
         }
 
@@ -675,7 +685,7 @@ void GCodeViewer::SequentialView::GCodeWindow::stop_mapping_file()
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": finished mapping file " << m_filename;
     }
 }
-void GCodeViewer::SequentialView::render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type)
+void GCodeViewer::SequentialView::render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type, float dock_width)
 {
     if (has_render_path && m_show_marker) {
         marker.set_world_position(current_position);
@@ -690,8 +700,13 @@ void GCodeViewer::SequentialView::render(const bool has_render_path, float legen
     if (wxGetApp().is_editor())
         bottom -= wxGetApp().plater()->get_view_toolbar().get_height();
 #endif
-    if (has_render_path)
-        gcode_window.render(legend_height + 2, std::max(10.f, (float)canvas_height - 40), (float)canvas_width - (float)right_margin, static_cast<uint64_t>(gcode_ids[current.last]));
+    if (has_render_path) {
+        if (dock_width > 0.0f)
+            // ui-next: the G-code window fills the docked column below the legend, down to the canvas bottom
+            gcode_window.render(legend_height, (float)canvas_height, (float)canvas_width, static_cast<uint64_t>(gcode_ids[current.last]), dock_width);
+        else
+            gcode_window.render(legend_height + 2, std::max(10.f, (float)canvas_height - 40), (float)canvas_width - (float)right_margin, static_cast<uint64_t>(gcode_ids[current.last]));
+    }
 }
 
 const std::vector<ColorRGBA> GCodeViewer::Extrusion_Role_Colors{ {
@@ -756,8 +771,33 @@ GCodeViewer::GCodeViewer()
     m_moves_slider  = new IMSlider(0, 0, 0, 100, wxSL_HORIZONTAL);
     m_layers_slider = new IMSlider(0, 0, 0, 100, wxSL_VERTICAL);
     m_extrusions.reset_role_visibility_flags();
+    // ui-next: legend / G-code window docked at the right by default
+    if (wxGetApp().app_config)
+        m_legend_docked = wxGetApp().app_config->get("preview_panels_docked") != "0";
 
 //    m_sequential_view.skip_invisible_moves = true;
+}
+
+int GCodeViewer::get_dock_width(int canvas_width) const
+{
+    if (!m_legend_docked || !m_legend_enabled || m_roles.empty())
+        return 0;
+    const int wanted = 36 * wxGetApp().em_unit();
+    // never take more than ~45% of a narrow canvas
+    return std::max(0, std::min(wanted, int(0.45f * float(canvas_width))));
+}
+
+void GCodeViewer::set_legend_docked(bool docked)
+{
+    if (m_legend_docked == docked)
+        return;
+    m_legend_docked = docked;
+    if (wxGetApp().app_config)
+        wxGetApp().app_config->set("preview_panels_docked", docked ? "1" : "0");
+    if (GLCanvas3D* canvas = wxGetApp().plater() ? wxGetApp().plater()->get_current_canvas3D() : nullptr) {
+        canvas->set_as_dirty();
+        canvas->request_extra_frame();
+    }
 }
 
 GCodeViewer::~GCodeViewer()
@@ -1255,6 +1295,7 @@ void GCodeViewer::render(int canvas_width, int canvas_height, int right_margin)
 
     render_toolpaths();
     float legend_height = 0.0f;
+    const int dock_width = get_dock_width(canvas_width);
     render_legend(legend_height, canvas_width, canvas_height, right_margin);
 
     if (m_user_mode != wxGetApp().get_mode()) {
@@ -1266,13 +1307,17 @@ void GCodeViewer::render(int canvas_width, int canvas_height, int right_margin)
     int bottom_margin = SLIDER_BOTTOM_MARGIN * GCODE_VIEWER_SLIDER_SCALE;
     m_sequential_view.m_show_marker = m_sequential_view.m_show_marker || (m_sequential_view.current.last != m_sequential_view.endpoints.last && !m_no_render_path);
     // BBS fixed buttom margin. m_moves_slider.pos_y
-    m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height - bottom_margin * m_scale, right_margin * m_scale, m_view_type);
+    if (dock_width > 0)
+        m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height, right_margin * m_scale, m_view_type, float(dock_width));
+    else
+        m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height - bottom_margin * m_scale, right_margin * m_scale, m_view_type);
 #if ENABLE_GCODE_VIEWER_STATISTICS
     render_statistics();
 #endif // ENABLE_GCODE_VIEWER_STATISTICS
 
     //BBS render slider
-    render_slider(canvas_width, canvas_height);
+    // ui-next: the sliders stay on the viewport edge, left of the docked column
+    render_slider(canvas_width - dock_width, canvas_height);
 }
 
 #define ENABLE_CALIBRATION_THUMBNAIL_OUTPUT 0
@@ -4368,9 +4413,19 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
 
     ImGuiWrapper& imgui = *wxGetApp().imgui();
 
+    // ui-next: docked = fixed column at the right edge of the canvas (the 3D viewport is narrowed by
+    // GLCanvas3D so that nothing is drawn under it); floating = the original overlay.
+    const int  dock_width = get_dock_width(canvas_width);
+    const bool docked     = dock_width > 0;
+    const bool gcode_docked = docked && wxGetApp().show_gcode_window() && m_sequential_view.gcode_window.has_content() && !m_no_render_path;
+    const float dock_legend_height = gcode_docked ? std::round(0.58f * float(canvas_height)) : float(canvas_height);
+    if (docked) {
+        imgui.set_next_window_pos(float(canvas_width - dock_width), 0.0f, ImGuiCond_Always, 0.0f, 0.0f);
+        imgui.set_next_window_size(float(dock_width), dock_legend_height, ImGuiCond_Always);
+    } else
     //BBS: GUI refactor: move to the right
     imgui.set_next_window_pos(float(canvas_width - right_margin * m_scale), 4.0f * m_scale, ImGuiCond_Always, 1.0f, 0.0f); // ORCA add a small gap to top to create seperation with main toolbar
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f * m_scale); // ORCA add window rounding to modernize / match style
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, docked ? 0.0f : 8.0f * m_scale); // ORCA add window rounding to modernize / match style
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0,0.0));
     ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(1.0f,1.0f,1.0f,0.6f));
     ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.00f, 0.59f, 0.53f, 1.0f));
@@ -4378,11 +4433,15 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImVec4(0.42f, 0.42f, 0.42f, 1.00f));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));
-    ImGui::SetNextWindowBgAlpha(0.8f);
+    ImGui::SetNextWindowBgAlpha(docked ? 1.0f : 0.8f);
     const float max_height = 0.75f * static_cast<float>(cnv_size.get_height());
     const float child_height = 0.3333f * max_height;
+    if (docked)
+        imgui.begin(std::string("Legend"), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    else {
     ImGui::SetNextWindowSizeConstraints({ 0.0f, 0.0f }, { -1.0f, max_height });
     imgui.begin(std::string("Legend"), ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+    }
 
     enum class EItemType : unsigned char
     {
@@ -4649,8 +4708,43 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
 
     //BBS display Color Scheme
     ImGui::Dummy({ window_padding, window_padding });
+    if (docked) {
+        // ui-next: headline numbers - total time, filament weight and cost (cost only when the filaments have a price)
+        const PrintStatistics& ps_head = wxGetApp().plater()->get_partplate_list().get_current_fff_print().print_statistics();
+        const double unit_conver_head  = imperial_units ? GizmoObjectManipulation::oz_to_g : 1;
+        std::vector<std::pair<std::string, std::string>> cards;
+        char buf[64];
+        cards.push_back({ _u8L("Time"), time_mode.time > 0.0f ? short_time(get_time_dhms(time_mode.time)) : std::string("-") });
+        ::sprintf(buf, imperial_units ? "%.2f oz" : "%.1f g", ps_head.total_weight / unit_conver_head);
+        cards.push_back({ _u8L("Filament"), buf });
+        if (ps_head.total_cost > 0.0) {
+            ::sprintf(buf, "%.2f", ps_head.total_cost);
+            cards.push_back({ _u8L("Cost"), buf });
+        }
+        const float pad    = window_padding * 3;
+        const float gap    = 6.0f * m_scale;
+        const float line_h = ImGui::GetTextLineHeight();
+        const float card_h = 2.0f * line_h + 14.0f * m_scale;
+        const float avail  = float(dock_width) - 2.0f * pad;
+        const float card_w = (avail - gap * float(cards.size() - 1)) / float(cards.size());
+        ImVec2 origin(ImGui::GetWindowPos().x + pad, ImGui::GetCursorScreenPos().y + window_padding);
+        const ImU32 card_bg  = ImGui::GetColorU32(ImGuiCol_FrameBg);
+        const ImU32 muted    = ImGui::GetColorU32(ImGuiCol_Text, 0.65f);
+        const ImU32 text_col = ImGui::GetColorU32(ImGuiCol_Text);
+        for (size_t i = 0; i < cards.size(); ++i) {
+            ImVec2 p0(origin.x + float(i) * (card_w + gap), origin.y);
+            draw_list->AddRectFilled(p0, ImVec2(p0.x + card_w, p0.y + card_h), card_bg, 6.0f * m_scale);
+            draw_list->AddText(ImVec2(p0.x + 8.0f * m_scale, p0.y + 6.0f * m_scale), muted, cards[i].first.c_str());
+            const bool bold = imgui.push_bold_font();
+            ImFont* value_font = ImGui::GetFont();
+            draw_list->AddText(value_font, value_font->FontSize, ImVec2(p0.x + 8.0f * m_scale, p0.y + 8.0f * m_scale + line_h), text_col, cards[i].second.c_str());
+            if (bold)
+                imgui.pop_bold_font();
+        }
+        ImGui::Dummy({ avail, card_h + 2.0f * window_padding });
+    }
     ImGui::Dummy({ window_padding, window_padding });
-    ImGui::SameLine(window_padding * 2); // ORCA Ignores item spacing to get perfect window margins since since this part uses dummies for window padding
+    ImGui::SameLine(docked ? window_padding * 3 : window_padding * 2); // ORCA Ignores item spacing to get perfect window margins since since this part uses dummies for window padding
     std::wstring btn_name;
     if (m_fold)
         btn_name = ImGui::UnfoldButtonIcon;
@@ -4664,15 +4758,36 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f * m_scale);                       // ORCA Match button style with combo box
 
     float button_width = 16 * m_scale + calc_padding * 2;                                   // ORCA match buttons height with combo box
+    if (!docked) {
     if (ImGui::Button(into_u8(btn_name).c_str(), ImVec2(button_width, button_width))) {
         m_fold = !m_fold;
     }
 
     ImGui::SameLine();
+    }
     const wchar_t gCodeToggle = ImGui::gCodeButtonIcon;
     if (ImGui::Button(into_u8(gCodeToggle).c_str(), ImVec2(button_width, button_width))) {
         wxGetApp().toggle_show_gcode_window();
         wxGetApp().plater()->get_current_canvas3D()->post_event(SimpleEvent(wxEVT_PAINT));
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", _u8L("Show G-code window").c_str());
+    // ui-next: dock / float toggle, drawn as a small panel icon (filled right column = dock it)
+    ImGui::SameLine();
+    {
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        if (ImGui::Button("##dock_toggle", ImVec2(button_width, button_width)))
+            set_legend_docked(!docked);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", docked ? _u8L("Float panels over the view").c_str() : _u8L("Dock panels on the right").c_str());
+        const float  m  = calc_padding + 1.0f * m_scale;
+        const ImVec2 a(p0.x + m, p0.y + m + 1.0f * m_scale), b(p0.x + button_width - m, p0.y + button_width - m - 1.0f * m_scale);
+        const ImU32  col = ImGui::GetColorU32(ImGuiCol_Text);
+        draw_list->AddRect(a, b, col, 2.0f * m_scale, 0, 1.2f * m_scale);
+        if (docked) // floating window inside the frame
+            draw_list->AddRectFilled(ImVec2(a.x + 0.35f * (b.x - a.x), a.y + 0.3f * (b.y - a.y)), ImVec2(b.x - 2.0f * m_scale, b.y - 2.0f * m_scale), col, 1.0f * m_scale);
+        else // column docked at the right edge
+            draw_list->AddRectFilled(ImVec2(a.x + 0.62f * (b.x - a.x), a.y), b, col, 2.0f * m_scale);
     }
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(2);
@@ -4712,7 +4827,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     ImGui::Dummy({ window_padding, window_padding }); // ORCA Matches top-bottom window paddings
     float window_width = ImGui::GetWindowWidth();     // ORCA Store window width
 
-    if (m_fold) {
+    if (m_fold && !docked) {
         legend_height = ImGui::GetFrameHeight() + window_padding * 4; // ORCA using 4 instead 2 gives correct toolbar margins while its folded
         ImGui::SameLine(window_width);                // ORCA use stored window width while folded. This prevents annoying position change on fold/expand button
         ImGui::Dummy({ 0, 0 });
@@ -4865,8 +4980,14 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         }
 
         // ORCA use % symbol for percentage and use "Usage" for "Used filaments"
+        if (docked) {
+            // ui-next: the narrow docked column shows name, time and share; usage stays in the floating legend
+            offsets = calculate_offsets({ {_u8L("Line Type"), labels}, {_u8L("Time"), times}, {"%", percents}, {_u8L("Display"), {""}}}, icon_size);
+            append_headers({{_u8L("Line Type"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Display"), offsets[3]}});
+        } else {
         offsets = calculate_offsets({ {_u8L("Line Type"), labels}, {_u8L("Time"), times}, {"%", percents}, {"", used_filaments_length}, {"", used_filaments_weight}, {_u8L("Display"), {""}}}, icon_size);
         append_headers({{_u8L("Line Type"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Usage"), offsets[3]}, {_u8L("Display"), offsets[5]}});
+        }
         break;
     }
     case EViewType::Height:         { imgui.title(_u8L("Layer Height (mm)")); break; }
@@ -4971,6 +5092,30 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     {
     case EViewType::FeatureType:
     {
+        if (docked && time_mode.time > 0.0f) {
+            // ui-next: stacked bar with the time share of each line type
+            float total = 0.0f;
+            for (ExtrusionRole role : m_roles)
+                if (role < erCount)
+                    total += role_time_and_percent(role).first;
+            if (total > 0.0f) {
+                const float  pad = window_padding * 3;
+                const float  bar_h = 8.0f * m_scale;
+                const float  bar_w = float(dock_width) - 2.0f * pad;
+                const ImVec2 p0(ImGui::GetWindowPos().x + pad, ImGui::GetCursorScreenPos().y + 2.0f * m_scale);
+                float x = p0.x;
+                for (ExtrusionRole role : m_roles) {
+                    if (role >= erCount)
+                        continue;
+                    const float w = bar_w * role_time_and_percent(role).first / total;
+                    if (w <= 0.0f)
+                        continue;
+                    draw_list->AddRectFilled(ImVec2(x, p0.y), ImVec2(std::min(x + w, p0.x + bar_w), p0.y + bar_h), ImGuiWrapper::to_ImU32(Extrusion_Role_Colors[static_cast<unsigned int>(role)]));
+                    x += w;
+                }
+                ImGui::Dummy({ bar_w, bar_h + 4.0f * m_scale });
+            }
+        }
         for (size_t i = 0; i < m_roles.size(); ++i) {
             ExtrusionRole role = m_roles[i];
             if (role >= erCount)
@@ -4980,8 +5125,10 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
             columns_offsets.push_back({ labels[i], offsets[0] });
             columns_offsets.push_back({ times[i], offsets[1] });
             columns_offsets.push_back({percents[i], offsets[2]});
+            if (!docked) {
             columns_offsets.push_back({used_filaments_length[i], offsets[3]});
             columns_offsets.push_back({used_filaments_weight[i], offsets[4]});
+            }
             append_item(EItemType::Rect, Extrusion_Role_Colors[static_cast<unsigned int>(role)], columns_offsets,
                 true, offsets.back(), visible, [this, role, visible]() {
                     m_extrusions.role_visibility_flags = visible ? m_extrusions.role_visibility_flags & ~(1 << role) : m_extrusions.role_visibility_flags | (1 << role);
@@ -5589,6 +5736,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         }
         return show;
     };
+    if (!docked) { // ui-next: the docked column shows these totals as headline numbers at the top
  if (can_show_mode_button(m_time_estimate_mode)) {
         switch (m_time_estimate_mode)
         {
@@ -5674,6 +5822,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     imgui.text(total_str + ":");
     ImGui::SameLine(max_len);
     imgui.text(short_time(get_time_dhms(time_mode.time)));
+    } // !docked
 
     auto show_mode_button = [this, &imgui, can_show_mode_button](const wxString& label, PrintEstimatedStatistics::ETimeMode mode) {
         if (can_show_mode_button(mode)) {
