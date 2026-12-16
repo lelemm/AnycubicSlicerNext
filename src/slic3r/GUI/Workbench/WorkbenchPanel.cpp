@@ -12,17 +12,12 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/log/trivial.hpp>
 
+#include <nlohmann/json.hpp>
+#include <cstdio>
+
 #include <wx/sizer.h>
 #include <wx/utils.h>
 
-#if defined(__linux__)
-extern "C" {
-struct _WebKitWebView;
-struct _WebKitSettings;
-_WebKitSettings *webkit_web_view_get_settings(_WebKitWebView *);
-void             webkit_settings_set_enable_write_console_messages_to_stdout(_WebKitSettings *, int);
-}
-#endif
 
 namespace Slic3r { namespace GUI { namespace Workbench {
 
@@ -56,12 +51,26 @@ WorkbenchPanel::WorkbenchPanel(wxWindow *parent)
     sizer->Add(m_browser, wxSizerFlags().Expand().Proportion(1));
     SetSizer(sizer);
     m_browser->EnableAccessToDevTools(wxGetApp().app_config->get_bool("developer_mode"));
-#if defined(__linux__)
-    // Diagnostics: ACNEXT_WEBVIEW_CONSOLE=1 copies the page's console messages to stdout.
-    if (!env_or("ACNEXT_WEBVIEW_CONSOLE", "").empty())
-        webkit_settings_set_enable_write_console_messages_to_stdout(
-            webkit_web_view_get_settings(static_cast<_WebKitWebView *>(m_browser->GetNativeBackend())), 1);
-#endif
+    // Diagnostics (ACNEXT_WEBVIEW_CONSOLE=1): the page's console messages and errors are sent over the app's
+    // script-message channel and written to the app log with the session token masked. WebKit's own console
+    // output (which prints full URLs, token included) is not used.
+    if (!env_or("ACNEXT_WEBVIEW_CONSOLE", "").empty()) {
+        m_browser->AddUserScript(R"JS((function(){
+  var post=function(l,a){try{window.wx.postMessage(JSON.stringify({wbconsole:l,text:Array.prototype.map.call(a,function(x){
+    try{return typeof x==='string'?x:(x&&x.stack)||JSON.stringify(x)}catch(e){return String(x)}}).join(' ')}))}catch(e){}};
+  ['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){post(l,arguments);return o.apply(console,arguments)}});
+  window.addEventListener('error',function(e){post('error',[e.message+' @'+e.filename+':'+e.lineno])});
+  window.addEventListener('unhandledrejection',function(e){var r=e.reason;post('error',['unhandled rejection: '+(r&&(r.stack||r.message)||r)])});
+})();)JS");
+        m_browser->Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, [this](wxWebViewEvent &evt) {
+            nlohmann::json j = nlohmann::json::parse(evt.GetString().ToUTF8().data(), nullptr, false);
+            if (!j.is_object() || !j.contains("wbconsole") || !m_host)
+                return evt.Skip();
+            std::string line = m_host->mask("Workbench page console [" + j.value("wbconsole", std::string()) + "] " + j.value("text", std::string()));
+            BOOST_LOG_TRIVIAL(warning) << line;
+            std::fprintf(stderr, "%s\n", line.c_str());
+        });
+    }
     m_browser->Bind(wxEVT_WEBVIEW_NAVIGATING, &WorkbenchPanel::on_navigating, this);
     m_browser->Bind(wxEVT_WEBVIEW_NEWWINDOW, &WorkbenchPanel::on_new_window, this);
 

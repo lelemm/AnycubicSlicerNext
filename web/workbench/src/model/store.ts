@@ -294,7 +294,11 @@ export async function boot(language: string) {
   login.value = await readLogin();
   registerStatusNotify('status_notify', async () => {
     login.value = await readLogin();
-    if (login.value.loggedIn) { await startCloudChannel(); loadCloudList(); } else for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
+    if (login.value.loggedIn) { await startCloudChannel(); loadCloudList(); return; }
+    // Signed out: the host has closed the cloud MQTT connection; drop cloud printers, keep LAN ones.
+    cloudChannel = null; cloudLinked.value = false;
+    for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
+    if (selectedKey.value?.startsWith('cloud:')) { const first = printerList.value[0]; selectedKey.value = null; if (first) await select(first.key); }
   });
   await initCloud(language, () => { login.value = { loggedIn: false, user: null, token: null }; });
   cloudOffered.value = cloudAvailable();

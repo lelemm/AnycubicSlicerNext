@@ -27,12 +27,24 @@ struct HttpRequest
     }
 };
 
+// Streaming pass-through: instead of a body, the session connects to host:port, sends `request`, and relays the
+// upstream response to the client as it arrives (used for the LAN camera's HTTP-FLV stream). Upstream headers are
+// not copied: only the status, an allow-listed Content-Type and the framing headers are passed on.
+struct HttpPipe
+{
+    std::string                                   host;
+    uint16_t                                      port{0};
+    std::string                                   request;
+    std::function<bool(const std::string &addr)>  allow; // checked for every resolved address
+};
+
 struct HttpResponse
 {
     int                                              status{200};
     std::string                                      content_type{"application/json"};
     std::string                                      body;
     std::vector<std::pair<std::string, std::string>> headers;
+    std::shared_ptr<HttpPipe>                        pipe;
 };
 
 // Must be called exactly once; may be called from any thread.

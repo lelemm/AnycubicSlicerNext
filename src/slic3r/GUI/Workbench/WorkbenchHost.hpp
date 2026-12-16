@@ -53,6 +53,8 @@ public:
     // URL of the page with the bridge base and language for the page.
     std::string page_url(const std::string &language) const;
     std::string origin() const;
+    // Replaces the session token in `s` (for anything that may reach a log).
+    std::string mask(std::string s) const;
     // Values the page reads with app/config_read that come from the app rather than from our store.
     void set_app_value(const std::string &key, const std::string &value);
 

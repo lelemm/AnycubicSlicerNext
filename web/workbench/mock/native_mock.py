@@ -27,6 +27,8 @@ ap.add_argument("work")
 ap.add_argument("--ssdp-port", type=int, default=19000)
 ap.add_argument("--http-port", type=int, default=18910)
 ap.add_argument("--mqtt-port", type=int, default=8883)
+ap.add_argument("--camera-port", type=int, default=18088, help="HTTP-FLV camera stub")
+ap.add_argument("--camera-flv", default="", help="FLV file streamed by the camera stub (e.g. made with ffmpeg testsrc)")
 ap.add_argument("--cloud-port", type=int, default=8790, help="mock cloud REST + login page")
 ap.add_argument("--cloud-mqtt-port", type=int, default=8884, help="mock cloud MQTT broker (TLS)")
 args = ap.parse_args()
@@ -100,12 +102,12 @@ def reports_for(t, action):
         if action == "setPrinterName": return [("info", action, "done", {"printerName": S["name"]})]
         if action == "net": return [("info", "net", "done", {"ip": HOST})]
         return [("info", "query", "done", {"state": busy, "printerName": S["name"], "firmware_version": "2.9.9.mock", "machine_mac": "AA:BB:CC:00:11:22",
-                 "project": project(), "temp": temps(), "urls": {}, "print_count": 12, "print_total_minutes": 840, "material_used_value": 1234,
-                 "features": {"preheating_support": 1, "calibration_support": 1, "auto_leveling_support": 1, "vibration_compensation_support": 1}})]
+                 "project": project(), "temp": temps(), "urls": {"rtspUrl": f"http://{HOST}:{args.camera_port}/flv"} if args.camera_flv else {}, "print_count": 12, "print_total_minutes": 840, "material_used_value": 1234,
+                 "features": {"camera_support": 1 if args.camera_flv else 0, "preheating_support": 1, "calibration_support": 1, "auto_leveling_support": 1, "vibration_compensation_support": 1}})]
     if t == "tempature": return [("tempature", "auto", "done", temps())]
     if t == "fan": return [("fan", "query", "done", {"fan_speed_pct": S["fan"], "aux_fan_speed_pct": S["aux"], "box_fan_level": S["box_fan"]})]
     if t == "light": return [("light", "query", "done", {"lights": [{"type": k, "status": v, "brightness": 100 if v else 0} for k, v in S["lights"].items()]})]
-    if t == "peripherie": return [("peripherie", "query", "done", {"camera": 0, "multiColorBox": 1, "udisk": 0})]
+    if t == "peripherie": return [("peripherie", "query", "done", {"camera": 1 if args.camera_flv else 0, "multiColorBox": 1, "udisk": 0})]
     if t == "properties": return [("properties", "read", "done", {"assistant_settings": [{"option": 0, "value": 1}, {"option": 3, "value": 1}, {"option": 4, "value": 1}, {"option": 5, "value": 1}]})]
     if t == "print":
         st = "paused" if S["paused"] else ("printing" if S["printing"] else "free")
@@ -446,10 +448,36 @@ async def cloud_main():
     asyncio.get_running_loop().create_task(cloud_simulate())
     async with msrv: await msrv.serve_forever()
 
+
+# ---------------------------------------------------------------- camera stub (HTTP-FLV, chunked, paced)
+class CamH(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def do_GET(self):
+        log("camera.log", f"GET {self.path} from {self.client_address} ua={self.headers.get('User-Agent')}")
+        if not self.path.startswith("/flv") or not args.camera_flv:
+            self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers(); return
+        self.send_response(200); self.send_header("Content-Type", "video/x-flv"); self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("X-Stub-Header", "must-not-pass"); self.end_headers()
+        sent, t0 = 0, time.time()
+        try:
+            with open(args.camera_flv, "rb") as f:
+                while True:
+                    b = f.read(16384)
+                    if not b: break
+                    self.wfile.write(b"%x\r\n" % len(b) + b + b"\r\n"); self.wfile.flush(); sent += len(b)
+                    time.sleep(0.12)
+            self.wfile.write(b"0\r\n\r\n")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        log("camera.log", f"  stream ended after {sent} bytes, {time.time() - t0:.1f} s")
+
 async def main():
     global LOOP
     LOOP = asyncio.get_running_loop()
     srv = ThreadingHTTPServer((HOST, args.http_port), H)
+    cam = ThreadingHTTPServer((HOST, args.camera_port), CamH)
+    threading.Thread(target=cam.serve_forever, daemon=True).start()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     await LOOP.create_datagram_endpoint(Ssdp, local_addr=(HOST, args.ssdp_port))
     print(f"mock printer: ssdp udp {HOST}:{args.ssdp_port}, http {HOST}:{args.http_port}, mqtt tls {HOST}:{args.mqtt_port}; logs in {WORK}", flush=True)

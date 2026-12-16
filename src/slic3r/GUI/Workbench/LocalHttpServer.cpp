@@ -5,7 +5,9 @@
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/log/trivial.hpp>
 
+#include <array>
 #include <atomic>
+#include <sstream>
 #include <optional>
 
 namespace Slic3r { namespace GUI { namespace Workbench {
@@ -105,6 +107,8 @@ private:
 
     void write(HttpResponse resp)
     {
+        if (resp.pipe)
+            return start_pipe(resp.pipe);
         auto res = std::make_shared<http::response<http::string_body>>(http::status(resp.status), m_version);
         res->set(http::field::server, "acnext-workbench");
         res->set(http::field::content_type, resp.content_type);
@@ -122,6 +126,133 @@ private:
         });
     }
 
+
+    // ---- streaming pass-through ----------------------------------------------------------------------------------
+    void pipe_fail(int status)
+    {
+        if (m_pipe_started)
+            return close_all();
+        HttpResponse r;
+        r.status = status;
+        r.content_type = "text/plain";
+        r.body = "upstream unavailable";
+        m_keep_alive = false;
+        m_pipe.reset();
+        write(std::move(r));
+    }
+    void close_all()
+    {
+        beast::error_code ec;
+        if (m_up) {
+            m_up->shutdown(tcp::socket::shutdown_both, ec);
+            m_up->close(ec);
+        }
+        m_stream.socket().shutdown(tcp::socket::shutdown_both, ec);
+        m_stream.socket().close(ec);
+    }
+    void start_pipe(std::shared_ptr<HttpPipe> pipe)
+    {
+        m_pipe = pipe;
+        m_stream.expires_never();
+        auto &io = *m_io;
+        m_up       = std::make_shared<tcp::socket>(io);
+        m_resolver = std::make_shared<tcp::resolver>(io);
+        auto self  = shared_from_this();
+        m_resolver->async_resolve(pipe->host, std::to_string(pipe->port), [self](beast::error_code ec, tcp::resolver::results_type res) {
+            if (ec)
+                return self->pipe_fail(502);
+            for (auto &e : res)
+                if (!self->m_pipe->allow || !self->m_pipe->allow(e.endpoint().address().to_string()))
+                    return self->pipe_fail(403);
+            asio::async_connect(*self->m_up, res, [self](beast::error_code ec, const tcp::endpoint &) {
+                if (ec)
+                    return self->pipe_fail(502);
+                asio::async_write(*self->m_up, asio::buffer(self->m_pipe->request), [self](beast::error_code ec, size_t) {
+                    if (ec)
+                        return self->pipe_fail(502);
+                    asio::async_read_until(*self->m_up, self->m_upbuf, "\r\n\r\n", [self](beast::error_code ec, size_t n) {
+                        if (ec)
+                            return self->pipe_fail(502);
+                        self->send_pipe_head(n);
+                    });
+                });
+            });
+        });
+    }
+    void send_pipe_head(size_t head_len)
+    {
+        std::string head(asio::buffers_begin(m_upbuf.data()), asio::buffers_begin(m_upbuf.data()) + head_len);
+        m_upbuf.consume(head_len);
+        std::istringstream in(head);
+        std::string        line;
+        std::getline(in, line);
+        int status = 502;
+        {
+            std::istringstream sl(line);
+            std::string        ver;
+            sl >> ver >> status;
+            if (status < 100 || status > 599)
+                status = 502;
+        }
+        std::string ctype = "application/octet-stream", clen, tenc;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            auto c = line.find(':');
+            if (c == std::string::npos)
+                continue;
+            std::string k = boost::algorithm::to_lower_copy(line.substr(0, c));
+            std::string v = line.substr(c + 1);
+            while (!v.empty() && v.front() == ' ')
+                v.erase(0, 1);
+            if (k == "content-type") {
+                std::string lv = boost::algorithm::to_lower_copy(v);
+                for (const char *ok : {"video/", "application/json", "application/octet-stream", "text/plain"})
+                    if (lv.rfind(ok, 0) == 0) {
+                        ctype = v;
+                        break;
+                    }
+            } else if (k == "content-length" && v.find_first_not_of("0123456789") == std::string::npos)
+                clen = v;
+            else if (k == "transfer-encoding" && boost::algorithm::to_lower_copy(v) == "chunked")
+                tenc = "chunked";
+        }
+        std::ostringstream h;
+        h << "HTTP/1.1 " << status << " X\r\nContent-Type: " << ctype << "\r\nX-Content-Type-Options: nosniff\r\n"
+          << "Content-Security-Policy: sandbox\r\nCache-Control: no-store\r\nConnection: close\r\n";
+        if (!tenc.empty())
+            h << "Transfer-Encoding: chunked\r\n";
+        else if (!clen.empty())
+            h << "Content-Length: " << clen << "\r\n";
+        h << "\r\n";
+        m_pipe_started = true;
+        auto out  = std::make_shared<std::string>(h.str());
+        // Bytes already read past the header belong to the body.
+        out->append(asio::buffers_begin(m_upbuf.data()), asio::buffers_end(m_upbuf.data()));
+        m_upbuf.consume(m_upbuf.size());
+        auto self = shared_from_this();
+        asio::async_write(m_stream.socket(), asio::buffer(*out), [self, out](beast::error_code ec, size_t) {
+            if (ec)
+                return self->close_all();
+            self->relay();
+        });
+    }
+    void relay()
+    {
+        auto self = shared_from_this();
+        m_up->async_read_some(asio::buffer(m_chunk), [self](beast::error_code ec, size_t n) {
+            if (n > 0) {
+                asio::async_write(self->m_stream.socket(), asio::buffer(self->m_chunk.data(), n), [self, ec](beast::error_code wec, size_t) {
+                    if (wec || ec)
+                        return self->close_all();
+                    self->relay();
+                });
+                return;
+            }
+            self->close_all();
+        });
+    }
+
     void close()
     {
         beast::error_code ec;
@@ -134,6 +265,12 @@ private:
     std::shared_ptr<HttpHandler>                                   m_handler;
     std::shared_ptr<asio::io_context>                              m_io; // keeps the context alive for late responders
     bool                                                           m_keep_alive{false};
+    std::shared_ptr<HttpPipe>                                      m_pipe;
+    std::shared_ptr<tcp::socket>                                   m_up;
+    std::shared_ptr<tcp::resolver>                                 m_resolver;
+    asio::streambuf                                                m_upbuf;
+    std::array<char, 16384>                                        m_chunk{};
+    bool                                                           m_pipe_started{false};
     unsigned                                                       m_version{11};
 };
 

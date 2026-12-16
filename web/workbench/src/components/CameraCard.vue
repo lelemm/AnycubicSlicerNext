@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lanUrl } from '../host/bridge';
 // LAN camera: HTTP-FLV stream at the URL the printer reports in its `info` report (urls.rtspUrl, e.g.
 // http://<ip>:18088/flv). Play: create the player, then ask the printer to start streaming (video.startCapture).
 // Stop: video.stopCapture. Camera light: light type 3.
@@ -43,7 +44,7 @@ async function play() {
   try { mpegts.LoggingControl.applyConfig({ enableAll: false, enableError: true, enableWarn: true }); } catch { /* older API */ }
   timer = window.setTimeout(async () => {
     try {
-      player = mpegts.createPlayer({ type: 'flv', isLive: true, cors: true, hasAudio: false, url: url.value }, { enableWorker: false, enableStashBuffer: false });
+      player = mpegts.createPlayer({ type: 'flv', isLive: true, cors: true, hasAudio: false, url: lanUrl(url.value) }, { enableWorker: false, enableStashBuffer: false });
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => { console.warn('camera stream error', type, detail); fail(); });
       player.attachMediaElement(video.value);
       player.load();

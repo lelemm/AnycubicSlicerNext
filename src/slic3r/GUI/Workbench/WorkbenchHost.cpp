@@ -203,6 +203,15 @@ void WorkbenchHost::set_script_runner(ScriptRunner fn)
     m_runner = std::move(fn);
 }
 
+std::string WorkbenchHost::mask(std::string s) const
+{
+    if (m_token.empty())
+        return s;
+    for (size_t p = s.find(m_token); p != std::string::npos; p = s.find(m_token, p))
+        s.replace(p, m_token.size(), "<token>");
+    return s;
+}
+
 std::string WorkbenchHost::origin() const { return "http://127.0.0.1:" + std::to_string(m_port); }
 
 std::string WorkbenchHost::page_url(const std::string &language) const
@@ -742,7 +751,18 @@ void WorkbenchHost::handle_lan_proxy(const std::string &rest, const HttpRequest 
     for (size_t i = 2; i < parts.size(); ++i)
         path += "/" + Http::url_encode(parts[i]);
     std::string target = (path.empty() ? std::string("/") : path) + (req.query.empty() ? "" : "?" + req.query);
-    // Plain HTTP/1.1 client on the network thread (exact empty POST, never a system proxy).
+    if (req.method == "GET") {
+        // GET (description URL, /info, the camera's HTTP-FLV stream): streamed through as it arrives.
+        HttpResponse r;
+        r.pipe          = std::make_shared<HttpPipe>();
+        r.pipe->host    = host;
+        r.pipe->port    = uint16_t(port);
+        r.pipe->request = "GET " + target + " HTTP/1.1\r\nHost: " + host + ":" + std::to_string(port) +
+                          "\r\nUser-Agent: AnycubicSlicerNext\r\nAccept: */*\r\nConnection: close\r\n\r\n";
+        r.pipe->allow   = [](const std::string &addr) { return is_lan_printer_address(addr); };
+        return respond(std::move(r));
+    }
+    // POST (pairing): plain HTTP/1.1 client on the network thread (exact empty POST, never a system proxy).
     namespace beast = boost::beast;
     namespace bhttp = boost::beast::http;
     struct Op
