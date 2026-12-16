@@ -1,0 +1,4 @@
+node_modules/
+mock/api.log
+mock/shots/
+mock/mock_data*.json
