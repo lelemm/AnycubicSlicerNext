@@ -34,7 +34,8 @@ const speedOptions = computed(() => {
   const o = job.value?.speedOptions || [];
   return o.length ? o : [1, 2, 3].map((m) => ({ mode: m, title: '' }));
 });
-const speedLabel = (m: { mode: number; title: string }) => m.title || t('speed.' + m.mode);
+// Our own words for the known modes (the cloud only localises titles for a few languages); the printer's title otherwise.
+const speedLabel = (m: { mode: number; title: string }) => (m.mode >= 1 && m.mode <= 4 ? t('speed.' + m.mode) : m.title || String(m.mode));
 const saving = ref(false);
 
 const changed = computed(() => {

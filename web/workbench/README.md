@@ -52,6 +52,11 @@ Screenshots of every state and dialog (en/pt × light/dark × 1600x900/1280x720,
 ./mock/run-all.sh /path/to/output
 ```
 
+Other scenes: `mock/scenes/commands.mjs` clicks every command path once (then read `mock/api.log` to see the exact
+cloud orders and LAN messages sent), `theme.mjs` checks dark-mode switching, `overflow.mjs` lists cut text and
+unreachable entries. Run one with `node mock/drive.mjs mock/scenes/<scene>.mjs 1280 720 /tmp/out`
+(`LANG_UI=pt_BR`, `DARK=1`, `ONLY=<shot-name-part>` for `all.mjs`).
+
 ## Not in this version
 
 Farm mode (device management, farm task list), Cloud Space, Message Center, starting a print, print-plate and nozzle
