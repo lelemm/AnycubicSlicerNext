@@ -6,9 +6,11 @@
     "setting_id": "GM003",
     "instantiation": "true",
     "printer_technology": "FFF",
+    "version": "1.3.2501.10",
     "printer_settings_id": "Anycubic Kobra 2 Max 0.4 nozzle",
     "printer_model": "Anycubic Kobra 2 Max",
     "printer_variant": "0.4",
+    "name": "Anycubic Kobra 2 Max 0.4 nozzle",
     "nozzle_diameter": [
         "0.4"
     ],
@@ -20,14 +22,12 @@
     "gcode_flavor": "klipper",
     "printable_area": [
         "0x0",
-        "420x0",
-        "420x420",
-        "0x420"
+        "426x0",
+        "426x426",
+        "0x426"
     ],
     "printable_height": "500",
-    "thumbnails": [
-        "230x110"
-    ],
+    "thumbnails": "230x110/PNG",
     "thumbnails_format": "PNG",
     "adaptive_bed_mesh_margin": "0",
     "auxiliary_fan": "0",
@@ -49,6 +49,7 @@
     ],
     "emit_machine_limits_to_gcode": "1",
     "enable_filament_ramming": "0",
+    "enable_long_retraction_when_cut": "0",
     "extra_loading_move": "0",
     "extruder_clearance_height_to_lid": "256",
     "extruder_clearance_height_to_rod": "25",
@@ -70,7 +71,8 @@
     ],
     "high_current_on_filament_swap": "0",
     "host_type": "octoprint",
-    "layer_change_gcode": "; layer num/total_layer_count: {layer_num+1}/[total_layer_count]\n; update layer progress\nM73 L{layer_num+1}\nM991 S0 P{layer_num} ;notify layer change",
+    "is_custom_defined": "0",
+    "layer_change_gcode": "; layer num/total_layer_count: {layer_num+1}/[total_layer_count]\n",
     "long_retractions_when_cut": [
         "0"
     ],
@@ -144,8 +146,9 @@
         "0",
         "0"
     ],
-    "machine_pause_gcode": "M601",
+    "machine_pause_gcode": "M600",
     "machine_start_gcode": "G90 ; use absolute coordinates\nM83 ; extruder relative mode\nM140 S[first_layer_bed_temperature] ; set bed temp\nM190 S[first_layer_bed_temperature] ; wait for bed temp\nM104 S[first_layer_temperature] ; set extruder temp\nM109 S[first_layer_temperature] ; wait for extruder temp\nG28                                        ; move X/Y/Z to min endstops\nG1 Z0.28                                   ; lift nozzle a bit \nG92 E0 \nG1 Y3 F2400                                    ; zero the extruded length \nG1 X180  E40 F500                       ; Extrude 25mm of filament in a 5cm line. \nG92 E0                                     ; zero the extruded length again \nG1 E-2 F3000                                ; Retract a little \nG1 X181 F4000                              ; Quickly wipe away from the filament line\nM117\nM900 K0.07",
+    "machine_tool_change_time": "0",
     "machine_unload_filament_time": "29",
     "manual_filament_change": "0",
     "max_layer_height": [
@@ -154,20 +157,24 @@
     "min_layer_height": [
         "0.08"
     ],
+    "nozzle_height": "4",
     "nozzle_hrc": "0",
     "nozzle_type": "brass",
     "nozzle_volume": "117",
     "parking_pos_retraction": "0",
+    "pellet_modded_printer": "0",
     "preferred_orientation": "0",
     "printer_notes": "",
     "printer_structure": "i3",
+    "printhost_authorization_type": "key",
+    "printhost_ssl_ignore_revoke": "0",
     "printing_by_object_gcode": "",
     "purge_in_prime_tower": "0",
     "retract_before_wipe": [
         "0%"
     ],
     "retract_length_toolchange": [
-        "2"
+        "0"
     ],
     "retract_lift_above": [
         "0"
@@ -187,6 +194,9 @@
     "retract_when_changing_layer": [
         "1"
     ],
+    "retraction_distances_when_cut": [
+        "18"
+    ],
     "retraction_length": [
         "1.5"
     ],
@@ -201,13 +211,16 @@
     "single_extruder_multi_material": "1",
     "support_air_filtration": "0",
     "support_chamber_temp_control": "0",
-    "support_multi_bed_types": "0",
+    "support_multi_bed_types": "1",
     "template_custom_gcode": "",
     "time_cost": "0",
     "time_lapse_gcode": "",
+    "travel_slope": [
+        "3"
+    ],
     "upward_compatible_machine": [],
     "use_firmware_retraction": "0",
-    "use_relative_e_distances": "0",
+    "use_relative_e_distances": "1",
     "wipe": [
         "1"
     ],

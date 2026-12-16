@@ -1,7 +1,7 @@
 {
     "type": "filament",
     "name": "Anycubic PLA @Anycubic Kobra 2 Max 0.4 nozzle",
-    "inherits": "Anycubic Generic PLA",
+    "inherits": "Anycubic PLA @acbase",
     "from": "system",
     "setting_id": "GFSA04",
     "filament_id": "GFL92",
