@@ -1,48 +1,45 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<title>引导_P1</title>
-<link rel="stylesheet" type="text/css" href="6.css" />
-<script type="text/javascript" src="../js/jquery-2.1.1.min.js"></script>
-<script type="text/javascript" src="../js/json2.js"></script>	
-<script type="text/javascript" src="../../data/text.js"></script>	
-<script type="text/javascript" src="../js/globalapi.js"></script>	
-<script type="text/javascript" src="../js/common.js"></script>
-<script type="text/javascript" src="6.js"></script>	
+<title>Network plug-in</title>
+<link rel="stylesheet" href="../css/next.css">
+<script src="../i18n/en-US.js"></script>
+<script src="../i18n/pt-BR.js"></script>
+<script src="../js/next.js"></script>
+<style>
+  .bar { width: 100%; height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; width: 0; background: var(--brand); }
+  .state { width: min(440px, 100%); text-align: left; display: grid; gap: 8px; }
+  .state ol { margin: 4px 0 0; padding-left: 20px; color: var(--ink-2); display: grid; gap: 4px; }
+  .link { color: var(--brand); font-weight: 560; }
+  .link:hover { text-decoration: underline; }
+  .err { color: var(--bad); }
+</style>
+<script src="6.js" defer></script>
 </head>
-<body onLoad="OnInit()">
-	
-<div id="DownBlock">
-	<div id="DownArea">
-	<div id="DownText">
-	    <div id="DownStepText" class="trans" tid="t71">Downloading</div>
-		<div id="RetryBtn" onClick="RetryDownload()"></div>
-    </div>
-	<div>
-		<div id="PercentTip"></div>
-		<div id="PercentBkg"></div>
-	</div>
-	</div>
-	
-	<div id="DownSuccessTip" class="trans" tid="t73">Installation successful.</div>
-	
-	<div id="InstallFailedTip">
-	    <div><a class="trans" tid="t79">Failed to install plug-in. </a><a class="trans" tid="t80">Try the following steps:</a></div>
-	    <div><a class="trans" tid="t81">1, Click </a><a class="trans LinkBtn" tid="t77" onClick="OpenPluginFolder()">here</a><a class="trans" tid="t82"> to open the plug-in directory</a> </div>
-		<div class="trans" tid="t83">2, Close all open Orca Slicer</div>
-		<div class="trans" tid="t84">3, Delete all files under the plug-in directory</div>
-		<div class="trans" tid="t85">4, Reopen Orca Slicer and install the plug-in again</div>
-	</div>
-	
-	
-</div>
-	
-<div id="BtnBlock">
-	<div id="CancelBtn" class="trans Btn_Green" tid="t38" onClick="CancelDownload()">Cancel</div>
-	<div id="RestartBtn" class="Btn_Green" onClick="RestartBambuStudio()"><a class="trans" tid="t25">Finish</a></div>
-	<div id="CloseBtn" class="Btn_Green" onClick="CloseDownDialog()"><a class="trans" tid="t86">Close</a></div>
-</div>
+<body>
+<main class="g-center">
+  <div class="state" id="sDown">
+    <div id="downText" data-i18n="dl.downloading">Downloading…</div>
+    <div class="bar"><div id="pct"></div></div>
+    <button id="retry" class="btn sm" type="button" style="justify-self:start" data-i18n="dl.retry" hidden>Try again</button>
+  </div>
+  <div class="state" id="sOk" hidden><b data-i18n="dl.ok">Plug-in installed.</b></div>
+  <div class="state" id="sFail" hidden>
+    <div class="err" data-i18n="dl.installFailed"></div>
+    <ol>
+      <li><button id="folder" class="link" type="button" data-i18n="dl.step1">Open the plug-in folder</button></li>
+      <li data-i18n="dl.step2"></li>
+      <li data-i18n="dl.step3"></li>
+    </ol>
+  </div>
+</main>
+<footer class="g-foot">
+  <div class="info"></div>
+  <button id="cancel" class="btn" type="button" data-i18n="common.cancel">Cancel</button>
+  <button id="finish" class="btn pri" type="button" data-i18n="common.finish" hidden>Finish</button>
+  <button id="close" class="btn" type="button" data-i18n="dl.close" hidden>Close</button>
+</footer>
 </body>
 </html>

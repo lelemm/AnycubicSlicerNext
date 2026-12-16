@@ -314,7 +314,10 @@ function CheckCssLinkExist( LinkPath )
 function SwitchDarkMode( DarkCssPath )
 {		
 	ExecuteDarkMode( DarkCssPath );
-    setInterval("ExecuteDarkMode('"+DarkCssPath+"')",1000);	
+    // The app reloads web views when the theme changes (WebView::RecreateAll), so no polling is needed;
+    // re-check when the view comes back just in case.
+    window.addEventListener("focus", function () { ExecuteDarkMode(DarkCssPath); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) ExecuteDarkMode(DarkCssPath); });
 }
 
 function ExecuteDarkMode( DarkCssPath )

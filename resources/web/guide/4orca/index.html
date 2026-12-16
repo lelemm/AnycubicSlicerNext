@@ -1,38 +1,28 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<title>引导_P1</title>
-<link rel="stylesheet" type="text/css" href="../css/common.css" />	
-<link rel="stylesheet" type="text/css" href="../css/dark.css" />		
-<link rel="stylesheet" type="text/css" href="4orca.css" />
-<script type="text/javascript" src="../js/jquery-2.1.1.min.js"></script>
-<script type="text/javascript" src="../js/json2.js"></script>	
-<script type="text/javascript" src="../../data/text.js"></script>	
-<script type="text/javascript" src="../js/globalapi.js"></script>	
-<script type="text/javascript" src="../js/common.js"></script>
-<script type="text/javascript" src="4orca.js"></script>	
+<title>Stealth mode</title>
+<link rel="stylesheet" href="../css/next.css">
+<script src="../i18n/en-US.js"></script>
+<script src="../i18n/pt-BR.js"></script>
+<script src="../js/next.js"></script>
+<script src="4orca.js" defer></script>
 </head>
-<body onLoad="OnInit()">
-<div id="Title">
-	<div class="trans" tid="orca3">Stealth Mode</div>
-</div>
-<div id="Content">
-
-    <div id="FeatureText">
-		<div><a tid="orca4" class="trans TextS1">This stops the transmission of data to Bambu's cloud services. Users who don't use BBL machines or use LAN mode only can safely turn on this function.</a></div>
-    </div>
-	
-	
-	<!-- ORCA use label tag to allow checkbox to toggle when user clicked to text -->
-	<label id="CheckArea"><input id="StealthMode" onClick="SendStealthModeCheck()" type="checkbox"><a tid="orca5" class="trans TextS1">Enable Stealth Mode.</a></label>
-	<div id="RestartText" tid="t70" class="trans" ></div>
-	
-</div>
-<div id="AcceptArea">
-	<div class="GrayBtn trans" tid="t8" id="PreBtn"  onclick="window.history.back()">Back</div>
-	<div class="NormalBtn trans" tid="t9" id="GotoNetPluginBtn"  onclick="GotoNetPluginPage()">Next</div>	
-</div>	
+<body>
+<header class="g-head">
+  <h1 data-i18n="stealth.title">Cloud data</h1>
+  <p data-i18n="stealth.body"></p>
+</header>
+<main class="g-body">
+  <label class="switch" style="max-width:640px"><input id="stealth" type="checkbox"><span data-i18n="stealth.toggle">Enable stealth mode</span></label>
+  <p class="muted" style="margin-top:10px;font-size:13px" data-i18n="stealth.later"></p>
+</main>
+<footer class="g-foot">
+  <div class="info"></div>
+  <button id="back" class="btn" type="button" data-i18n="common.back">Back</button>
+  <button id="next" class="btn pri" type="button" data-i18n="common.next" hidden>Next</button>
+  <button id="finish" class="btn pri" type="button" data-i18n="common.finish">Finish</button>
+</footer>
 </body>
 </html>

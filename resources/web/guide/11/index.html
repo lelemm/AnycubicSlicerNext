@@ -1,39 +1,35 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="max-age=7200" />
-<title>引导_P21</title>
-<link rel="stylesheet" type="text/css" href="../css/common.css" />		
-<link rel="stylesheet" type="text/css" href="11.css" />
-<link rel="stylesheet" type="text/css" href="../css/dark.css" />	
-<script type="text/javascript" src="../js/jquery-3.6.0.min.js"></script>
-<script type="text/javascript" src="../js/json2.js"></script>	
-<script type="text/javascript" src="../../data/text.js"></script>	
-<script type="text/javascript" src="../js/globalapi.js"></script>	
-<script type="text/javascript" src="../js/common.js"></script>
-<script type="text/javascript" src="11.js"></script>		
+<title>Region</title>
+<link rel="stylesheet" href="../css/next.css">
+<script src="../i18n/en-US.js"></script>
+<script src="../i18n/pt-BR.js"></script>
+<script src="../js/next.js"></script>
+<style>
+  .regions { width: min(360px, 100%); display: grid; gap: 6px; margin-top: 14px; text-align: left; }
+  .regions button { height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; display: flex; align-items: center; gap: 10px; font-weight: 550; background: var(--surface); }
+  .regions button:hover { border-color: var(--line-strong); }
+  .regions button[aria-checked="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); color: var(--brand); }
+  .regions .dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; display: grid; place-items: center; }
+  .regions [aria-checked="true"] .dot { border-color: var(--brand); }
+  .regions [aria-checked="true"] .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+</style>
+<script src="11.js" defer></script>
 </head>
-<body onLoad="OnInit()">
-<div id="Title">
-	<div class="trans" tid="t47">Please select your login region</div>
-</div>
-<div id="Content">
-	<div id="EarthIcon"><img src="earth.png"/></div>
-	<div id="RegionList">
-		<div class="trans RegionItem RegionSelected TextS1" tid="t48" region="Asia-Pacific" onclick="ChooseRegion('Asia-Pacific')">Asia-Pacific</div>
-		<div class="trans RegionItem" tid="t49" region="China" onclick="ChooseRegion('China')">China</div>
-		<div class="trans RegionItem" tid="t60" region="Europe" onclick="ChooseRegion('Europe')">Europe</div>
-		<div class="trans RegionItem" tid="t61" region="North America" onclick="ChooseRegion('North America')">North America</div>
-		<div class="trans RegionItem" tid="t62" region="Others" onclick="ChooseRegion('Others')">Others</div>
-	</div>
-<!--	<div id="ChangeTip">
-		<div><img class="TipIcon" src="tip.png" /></div>
-		<div tid="t63">After changing the region, your account will be logged out. Please log in again later.</div>
-	</div>-->
-</div>
-<div id="AcceptArea">
-	<div class="NormalBtn trans" id="AcceptBtn" tid="t9"  onclick="GotoPolicyPage()">Next</div>
-</div>	
+<body>
+<main class="g-center">
+  <div class="inner">
+    <h1 data-i18n="region.title">Choose your region</h1>
+    <p data-i18n="region.body"></p>
+    <div class="regions" id="regions" role="radiogroup"></div>
+  </div>
+</main>
+<footer class="g-foot">
+  <div class="info"></div>
+  <button id="back" class="btn" type="button" data-i18n="common.back">Back</button>
+  <button id="next" class="btn pri" type="button" data-i18n="common.next">Next</button>
+</footer>
 </body>
 </html>
