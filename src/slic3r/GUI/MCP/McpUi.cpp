@@ -4,6 +4,7 @@
 
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/GUI.hpp"
+#include "slic3r/GUI/MainFrame.hpp"
 #include "slic3r/GUI/I18N.hpp"
 #include "slic3r/GUI/Widgets/Button.hpp"
 #include "slic3r/GUI/Widgets/CheckBox.hpp"
@@ -24,6 +25,7 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/timer.h>
+#include <wx/scrolwin.h>
 #include <wx/valtext.h>
 
 #include <mutex>
@@ -50,12 +52,17 @@ std::deque<ActivityEntry> &log_entries() { static std::deque<ActivityEntry> d; r
 long                      &log_version() { static long v = 0; return v; }
 } // namespace
 
+static boost::filesystem::path activity_file() { return boost::filesystem::path(data_dir()) / "log" / "mcp-activity.log"; }
+
 void log_activity(const std::string &client, const std::string &tool, const std::string &summary, bool ok)
 {
     char        buf[32];
     std::time_t t = std::time(nullptr);
     std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", std::localtime(&t));
-    ActivityEntry e{buf, client, tool, summary, ok};
+    std::string clean = summary;
+    for (char &c : clean)
+        if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    ActivityEntry e{buf, client, tool, clean, ok};
     {
         std::lock_guard<std::mutex> lk(log_mutex());
         log_entries().push_back(e);
@@ -63,11 +70,39 @@ void log_activity(const std::string &client, const std::string &tool, const std:
         ++log_version();
     }
     try {
-        boost::filesystem::path dir = boost::filesystem::path(data_dir()) / "log";
-        boost::filesystem::create_directories(dir);
-        boost::nowide::ofstream f((dir / "mcp-activity.log").string(), std::ios::app);
+        boost::filesystem::create_directories(activity_file().parent_path());
+        boost::nowide::ofstream f(activity_file().string(), std::ios::app);
         f << e.time << "\t" << e.client << "\t" << e.tool << "\t" << (ok ? "ok" : "failed") << "\t" << e.summary << "\n";
     } catch (...) {}
+}
+
+// Earlier sessions are kept in <data dir>/log/mcp-activity.log; show them too (oldest first in the deque).
+static void load_history_once()
+{
+    static bool loaded = false;
+    if (loaded) return;
+    loaded = true;
+    std::deque<ActivityEntry> old;
+    try {
+        boost::nowide::ifstream f(activity_file().string());
+        std::string               line;
+        while (std::getline(f, line)) {
+            std::vector<std::string> parts;
+            boost::split(parts, line, boost::is_any_of("\t"));
+            if (parts.size() < 5) continue;
+            std::string summary = parts[4];
+            for (size_t i = 5; i < parts.size(); ++i) summary += " " + parts[i];
+            old.push_back(ActivityEntry{parts[0], parts[1], parts[2], summary, parts[3] == "ok"});
+            if (old.size() > 1000) old.pop_front();
+        }
+    } catch (...) {}
+    std::lock_guard<std::mutex> lk(log_mutex());
+    // Entries of this session were appended to the file too: keep the file's order and drop duplicates.
+    const size_t in_memory = log_entries().size();
+    if (old.size() >= in_memory) old.resize(old.size() - in_memory);
+    for (auto it = old.rbegin(); it != old.rend(); ++it) log_entries().push_front(*it);
+    while (log_entries().size() > 1000) log_entries().pop_front();
+    ++log_version();
 }
 
 class ActivityDialog : public wxDialog
@@ -82,15 +117,19 @@ public:
                                        _L("Changes made by AI assistants through the MCP connection. Changes to objects can be undone with "
                                           "Undo (Ctrl+Z); changed settings show a revert arrow in the settings tabs."));
         intro->SetFont(::Label::Body_13);
-        intro->Wrap(FromDIP(640));
+        intro->Wrap(FromDIP(800));
         sizer->Add(intro, 0, wxALL | wxEXPAND, FromDIP(12));
 
-        m_list = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxSize(FromDIP(720), FromDIP(360)), wxLC_REPORT | wxLC_SINGLE_SEL);
-        m_list->AppendColumn(_L("Time"), wxLIST_FORMAT_LEFT, FromDIP(140));
-        m_list->AppendColumn(_L("Assistant"), wxLIST_FORMAT_LEFT, FromDIP(110));
-        m_list->AppendColumn(_L("Action"), wxLIST_FORMAT_LEFT, FromDIP(130));
-        m_list->AppendColumn(_L("Result"), wxLIST_FORMAT_LEFT, FromDIP(70));
-        m_list->AppendColumn(_L("Details"), wxLIST_FORMAT_LEFT, FromDIP(400));
+        m_list = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxSize(FromDIP(820), FromDIP(360)), wxLC_REPORT | wxLC_SINGLE_SEL);
+        // Column widths from the texts they hold, so translations are not cut.
+        auto width = [this](const wxString &sample, int min_dip) {
+            return std::max(FromDIP(min_dip), GetTextExtent(sample).x + FromDIP(24));
+        };
+        m_list->AppendColumn(_L("Time"), wxLIST_FORMAT_LEFT, width("2026-12-31 23:59:59", 150));
+        m_list->AppendColumn(_L("Assistant"), wxLIST_FORMAT_LEFT, width(_L("Assistant"), 110));
+        m_list->AppendColumn(_L("Action"), wxLIST_FORMAT_LEFT, FromDIP(150));
+        m_list->AppendColumn(_L("Result"), wxLIST_FORMAT_LEFT, std::max({width(_L("Result"), 70), width(_L("Done"), 70), width(_L("Failed"), 70)}));
+        m_list->AppendColumn(_L("Details"), wxLIST_FORMAT_LEFT, FromDIP(380));
         sizer->Add(m_list, 1, wxLEFT | wxRIGHT | wxEXPAND, FromDIP(12));
 
         auto *buttons = new wxBoxSizer(wxHORIZONTAL);
@@ -115,6 +154,7 @@ public:
     {
         if (!IsShown()) return;
         std::vector<ActivityEntry> copy;
+        load_history_once();
         {
             std::lock_guard<std::mutex> lk(log_mutex());
             if (log_version() == m_version) return;
@@ -184,13 +224,15 @@ public:
         wxClientDC dc(const_cast<StatusIndicator *>(this));
         dc.SetFont(GetFont());
         wxSize t = dc.GetTextExtent(label());
+        if (!m_show_label) return wxSize(FromDIP(14), std::max(t.y, FromDIP(16)) + FromDIP(4));
         return wxSize(t.x + FromDIP(20), std::max(t.y, FromDIP(16)) + FromDIP(4));
     }
 
 private:
     enum class State { Hidden, Idle, Active, Error };
 
-    wxString label() const { return _L("Assistant"); }
+    // Kept to two letters: the top bar is tight on narrow windows (and in Portuguese); the tooltip explains.
+    wxString label() const { return _L("AI"); }
 
     void update_state(bool force = false)
     {
@@ -204,6 +246,16 @@ private:
             s = State::Active;
         else
             s = State::Idle;
+        // The top bar has no spare room on narrow windows: show only the dot there (the tooltip explains it).
+        const wxWindow *frame       = wxGetApp().mainframe;
+        const bool      show_label  = frame && frame->GetClientSize().GetWidth() >= FromDIP(1400);
+        if (show_label != m_show_label) {
+            m_show_label = show_label;
+            InvalidateBestSize();
+            SetMinSize(GetBestSize());
+            if (GetParent() && GetParent()->GetSizer()) GetParent()->GetSizer()->Layout();
+            force = true;
+        }
         if (s == m_state && !force) return;
         m_state = s;
         switch (s) {
@@ -249,11 +301,12 @@ private:
         dc.SetFont(GetFont());
         dc.SetTextForeground(fg);
         wxSize t = dc.GetTextExtent(label());
-        dc.DrawText(label(), FromDIP(15), (sz.y - t.y) / 2);
+        if (m_show_label) dc.DrawText(label(), FromDIP(15), (sz.y - t.y) / 2);
     }
 
     wxTimer m_timer;
     State   m_state{State::Hidden};
+    bool    m_show_label{false};
 };
 
 wxWindow *create_status_indicator(wxWindow *parent)
@@ -358,10 +411,14 @@ wxSizer *create_preferences_section(wxWindow *page)
     details->Add(row_copy, 0, wxTOP, page->FromDIP(6));
     auto *copied = body_text(page, "", wxColour(0, 150, 60));
     details->Add(copied, 0, wxLEFT | wxTOP, left);
+    copied->Hide();
 
     auto *row_dirs = new wxBoxSizer(wxHORIZONTAL);
     row_dirs->Add(body_text(page, _L("Exchange folders")), 0, wxALIGN_CENTER_VERTICAL | wxLEFT, left);
-    auto *dirs_text = body_text(page, "", wxColour(144, 144, 144));
+    auto *dirs_text = new wxStaticText(page, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_MIDDLE);
+    dirs_text->SetFont(::Label::Body_13);
+    dirs_text->SetForegroundColour(wxColour(144, 144, 144));
+    dirs_text->SetMaxSize(wxSize(page->FromDIP(460), -1));
     row_dirs->Add(dirs_text, 1, wxALIGN_CENTER_VERTICAL | wxLEFT, page->FromDIP(8));
     details->Add(row_dirs, 0, wxTOP | wxEXPAND, page->FromDIP(6));
     auto *dirs_hint = body_text(page, _L("Assistants can read and write files only inside these folders (models to import, exported meshes and G-code)."),
@@ -389,11 +446,23 @@ wxSizer *create_preferences_section(wxWindow *page)
         token_text->SetLabel(tok.size() > 8 ? from_u8(tok.substr(0, 4) + "..." + tok.substr(tok.size() - 4)) : wxString());
         std::vector<std::string> dirs = Server::allowed_dirs();
         wxString                 d;
-        for (auto &s : dirs) d += (d.empty() ? "" : "\n") + from_u8(s);
+        for (auto &s : dirs) d += (d.empty() ? "" : "; ") + from_u8(s);
         dirs_text->SetLabel(d);
+        dirs_text->SetToolTip(d);
         outer->Show(details, enabled, true);
+        if (copied->GetLabel().empty()) copied->Hide(); // showing the sizer shows every item in it
+        // The Preferences page is a fixed-size window inside a scrolled window: refit both so the section is
+        // reachable when it grows or shrinks.
         page->Layout();
-        if (page->GetParent()) page->GetParent()->Layout();
+        if (page->GetSizer()) page->GetSizer()->Fit(page);
+        for (wxWindow *w = page->GetParent(); w; w = w->GetParent()) {
+            if (auto *sw = dynamic_cast<wxScrolledWindow *>(w)) {
+                if (sw->GetSizer()) sw->GetSizer()->Layout();
+                sw->FitInside();
+                break;
+            }
+            if (w->IsTopLevel()) break;
+        }
     };
 
     check->Bind(wxEVT_TOGGLEBUTTON, [=](wxCommandEvent &e) {
@@ -424,17 +493,20 @@ wxSizer *create_preferences_section(wxWindow *page)
         Server::regenerate_token();
         apply_server_config();
         copied->SetLabel(_L("New token created. Copy the configuration again into your AI apps."));
+        copied->Show();
         refresh();
     });
     btn_copy_code->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) {
         copy_to_clipboard(Server::client_config_json());
         copied->SetLabel(_L("Copied. It contains the access token: paste it only into AI apps you trust."));
-        page->Layout();
+        copied->Show();
+        refresh();
     });
     btn_copy_desktop->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) {
         copy_to_clipboard(desktop_bridge_config());
         copied->SetLabel(_L("Copied. It contains the access token: paste it only into AI apps you trust."));
-        page->Layout();
+        copied->Show();
+        refresh();
     });
     btn_log->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) { show_activity_log(page); });
     btn_add_dir->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) {

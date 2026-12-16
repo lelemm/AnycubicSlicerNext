@@ -1607,7 +1607,7 @@ wxBoxSizer* MainFrame::create_side_tools()
     // sizer->Add(m_publish_btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
     // sizer->Add(FromDIP(15), 0, 0, 0, 0);
     // ui-next MCP (track-f): AI assistant connection indicator (hidden while the MCP server is off).
-    sizer->Add(MCP::create_status_indicator(this), 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(12));
+    sizer->Add(MCP::create_status_indicator(this), 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(8));
     sizer->Add(m_slice_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(2));
     sizer->Add(m_slice_btn       , 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(15));
     sizer->Add(m_print_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(2));

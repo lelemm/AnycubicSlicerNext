@@ -16259,3 +16259,6 @@ msgstr ""
 
 msgid "AI assistant (MCP)"
 msgstr ""
+
+msgid "AI"
+msgstr ""

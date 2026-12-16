@@ -19947,3 +19947,6 @@ msgstr "Escolha uma pasta que os assistentes de IA podem usar"
 
 msgid "AI assistant (MCP)"
 msgstr "Assistente de IA (MCP)"
+
+msgid "AI"
+msgstr "IA"
