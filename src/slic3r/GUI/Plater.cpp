@@ -1,4 +1,5 @@
 #include "Plater.hpp"
+#include "MCP/McpHooks.hpp"
 #include "libslic3r/Config.hpp"
 #include "libslic3r_version.h"
 
@@ -5726,6 +5727,23 @@ bool Plater::priv::replace_volume_with_stl(int object_idx, int volume_idx, const
     return true;
 }
 
+// ui-next MCP (track-f): "Replace with STL" without the file dialog.
+bool Plater::mcp_replace_volume_mesh(int obj_idx, int vol_idx, const std::string& path)
+{
+    if (!p->replace_volume_with_stl(obj_idx, vol_idx, fs::path(path), "Replace with STL"))
+        return false;
+    p->update();
+    for (size_t i = 0; i < p->model.objects.size(); ++i)
+        p->view3D->get_canvas3d()->update_instance_printable_state_for_object(i);
+    return true;
+}
+
+// ui-next MCP (track-f): export the current plate's G-code to a path chosen by the MCP client (no dialog).
+void Plater::mcp_export_gcode(const std::string& path)
+{
+    p->export_gcode(fs::path(path), false);
+}
+
 void Plater::priv::replace_with_stl()
 {
     if (! q->get_view3D_canvas3D()->get_gizmos_manager().check_gizmos_closed_except(GLGizmosManager::EType::Undefined))
@@ -6967,6 +6985,9 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
 
     // Reset the "export G-code path" name, so that the automatic background processing will be enabled again.
     this->background_process.reset_export();
+    // ui-next MCP (track-f): report how this slicing run ended before any error dialog is shown.
+    MCP::on_process_completed(partplate_list.get_curr_plate_index(), evt.success(), evt.cancelled(),
+                              evt.error() ? evt.format_error_message().first : std::string());
     // This bool stops showing export finished notification even when process_completed_with_error is false
     bool has_error = false;
     if (evt.error()) {

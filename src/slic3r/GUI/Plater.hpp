@@ -424,6 +424,9 @@ public:
     void publish_project();
 
     void reload_from_disk();
+    // ui-next MCP (track-f): non-interactive entry points used by the built-in MCP server.
+    bool mcp_replace_volume_mesh(int obj_idx, int vol_idx, const std::string& path);
+    void mcp_export_gcode(const std::string& path);
     void replace_with_stl();
     void reload_all_from_disk();
     bool has_toolpaths_to_export() const;
