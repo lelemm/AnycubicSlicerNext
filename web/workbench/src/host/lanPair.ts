@@ -6,7 +6,7 @@
 //  3. decrypt data.info: AES-CBC/PKCS7, key = token[16..32] (UTF-8), iv = data.token (UTF-8), base64 → JSON record
 //     {broker, username, password, devicecrt, devicepk, modeId, deviceId, modelName, ip, version, ...};
 //  4. store the record in host config machine_list_of_LAN and connect with it.
-import { configRead, configWrite, host } from './bridge';
+import { configRead, configWrite, host, lanUrl } from './bridge';
 import { md5 } from './md5';
 
 export interface Discovered { uuid: string; name: string; model: string; cn: string; ip: string; url: string; mac: string; ctrlType: string }
@@ -40,7 +40,7 @@ export class PairError extends Error { constructor(readonly key: string, readonl
 async function getJson(url: string, ms: number): Promise<any> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { signal: ac.signal }); return await r.json(); } finally { clearTimeout(timer); }
+  try { const r = await fetch(lanUrl(url), { signal: ac.signal }); return await r.json(); } finally { clearTimeout(timer); }
 }
 
 function b64bytes(s: string): Uint8Array<ArrayBuffer> { const bin = atob(s); const out = new Uint8Array(new ArrayBuffer(bin.length)); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
@@ -63,7 +63,7 @@ export async function pair(ctrlInfoUrl: string, token: string, uuid: string, nam
   const sep = ctrlInfoUrl.includes('?') ? '&' : '?';
   let res: any;
   try {
-    const r = await fetch(`${ctrlInfoUrl}${sep}ts=${ts}&nonce=${nonce}&sign=${sign}&did=${encodeURIComponent(did)}`, { method: 'POST' });
+    const r = await fetch(lanUrl(`${ctrlInfoUrl}${sep}ts=${ts}&nonce=${nonce}&sign=${sign}&did=${encodeURIComponent(did)}`), { method: 'POST' });
     res = await r.json();
   } catch { throw new PairError('add.connError'); }
   if (res?.code === 19002) throw new PairError('add.limit', 19002);

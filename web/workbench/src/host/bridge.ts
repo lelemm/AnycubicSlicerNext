@@ -21,6 +21,21 @@ function detectBase(): string {
 
 export const HOST_BASE = detectBase();
 
+/** Requests to printers on the LAN (pairing). A host that serves this page from its own origin can offer a proxy
+ *  with `?lan=<base>` (the native bridge does, so the page does not depend on the printer sending CORS headers):
+ *  http://<ip>:<port>/<path>?<q> becomes <base><ip>/<port>/<path>?<q>. Without it the URL is used as is. */
+export function lanUrl(url: string): string {
+  const base = new URLSearchParams(location.search).get('lan');
+  if (!base) return url;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:') return url;
+    return (base.endsWith('/') ? base : base + '/') + u.hostname + '/' + (u.port || '80') + u.pathname + u.search;
+  } catch {
+    return url;
+  }
+}
+
 async function send<T>(method: string, module: HostModule, resource: string, body?: unknown): Promise<HostReply<T>> {
   let url = HOST_BASE + module + '/' + resource;
   const init: RequestInit = { method };

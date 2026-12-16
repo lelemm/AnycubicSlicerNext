@@ -49,6 +49,7 @@ class Tab;
 class PrintHostQueueDialog;
 class Plater;
 class MainFrame;
+namespace Workbench { class WorkbenchPanel; }
 class ParamsDialog;
 
 enum QuickSlice
@@ -376,6 +377,7 @@ public:
     CalibrationPanel*     m_calibration{ nullptr };
     WebViewPanel*         m_webview { nullptr };
     PrinterWebView*       m_printer_view{nullptr};
+    Workbench::WorkbenchPanel* m_workbench{nullptr}; // ui-next track-e: Device tab for Anycubic printers
     wxLogWindow*          m_log_window { nullptr };
     // BBS
     //wxBookCtrlBase*       m_tabpanel { nullptr };
