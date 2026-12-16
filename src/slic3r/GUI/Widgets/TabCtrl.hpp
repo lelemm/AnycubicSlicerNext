@@ -45,6 +45,8 @@ public:
     virtual void Rescale();
 
     wxString GetItemText(unsigned int item) const;
+    // ui-next: the window of a tab item (for hover hints)
+    wxWindow *GetItemWindow(unsigned int item) const { return item < btns.size() ? (wxWindow *) btns[item] : nullptr; }
     void     SetItemText(unsigned int item, wxString const &value);
 
     bool     GetItemBold(unsigned int item) const;

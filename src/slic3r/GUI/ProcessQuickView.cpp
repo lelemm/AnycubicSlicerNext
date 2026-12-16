@@ -354,8 +354,8 @@ void ProcessQuickView::rebuild_profiles()
         btn->SetCanFocus(false);
         if (active) {
             btn->SetBackgroundColor(StateColor(std::pair(wxColour("#E5F0EE"), (int) StateColor::Normal)));
-            btn->SetBorderColor(StateColor(std::pair(wxColour("#009688"), (int) StateColor::Normal)));
-            btn->SetTextColor(StateColor(std::pair(wxColour("#009688"), (int) StateColor::Normal)));
+            btn->SetBorderColor(StateColor(std::pair(accent_colour(), (int) StateColor::Normal)));
+            btn->SetTextColor(StateColor(std::pair(accent_colour(), (int) StateColor::Normal)));
         } else {
             btn->SetBackgroundColor(StateColor(std::pair(wxColour("#F4F4F4"), (int) StateColor::Hovered),
                                                std::pair(wxColour("#FFFFFF"), (int) StateColor::Normal)));

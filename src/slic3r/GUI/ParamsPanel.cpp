@@ -218,7 +218,7 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
         m_process_icon->Hide();
 
         m_title_label = new Label(m_top_panel, Label::Head_14, _L("Settings"));
-        m_back_btn = new QuickText(m_top_panel, wxString::FromUTF8("\u2039 ") + _L("Back"));
+        m_back_btn = new QuickText(m_top_panel, wxString::FromUTF8("\u2039 ") + _CTX("Back", "Sidebar"));
         m_back_btn->SetFont(Label::Body_13);
         m_back_btn->SetForegroundColour(wxColour("#009688"));
         m_back_btn->SetCursor(wxCURSOR_HAND);
@@ -228,7 +228,7 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
         //int width, height;
         // BBS: new layout
         m_mode_region = new SwitchButton(m_top_panel);
-        m_mode_region->SetMaxSize({em_unit(this) * 12, -1});
+        m_mode_region->SetMaxSize({em_unit(this) * 18, -1});
         m_mode_region->SetLabels(_L("Project"), _L("Object"));
         SettingsHints::get().bind_hover(m_mode_region, "section:scope");
         //m_mode_region->GetSize(&width, &height);

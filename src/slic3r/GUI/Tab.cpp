@@ -2,6 +2,7 @@
 //#include "slic3r/Utils/Serial.hpp"
 #include "Tab.hpp"
 #include "ProcessQuickView.hpp"
+#include "SettingsHints.hpp"
 #include "PresetHints.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -4996,7 +4997,22 @@ void Tab::rebuild_page_tree()
         if (!p->get_show())
             continue;
         if (m_tabctrl->GetCount() <= curr_item) {
-            m_tabctrl->AppendItem(translate_category(p->title(), m_type), p->iconID());
+            int new_item = m_tabctrl->AppendItem(translate_category(p->title(), m_type), p->iconID());
+            // ui-next: hint card for the settings category under the mouse
+            if (wxWindow *w = m_tabctrl->GetItemWindow(new_item); w && (m_type == Preset::TYPE_PRINT || m_type == Preset::TYPE_MODEL)) {
+                w->Bind(wxEVT_ENTER_WINDOW, [this, new_item, w](wxMouseEvent &e) {
+                    e.Skip();
+                    int i = 0;
+                    for (auto pg : m_pages) {
+                        if (!pg->get_show()) continue;
+                        if (i++ == new_item) {
+                            SettingsHints::get().show_for_key("category:" + into_u8(pg->title()), w->GetScreenRect());
+                            break;
+                        }
+                    }
+                });
+                w->Bind(wxEVT_LEAVE_WINDOW, [](wxMouseEvent &e) { e.Skip(); SettingsHints::get().hide(); });
+            }
         } else {
             m_tabctrl->SetItemText(curr_item, translate_category(p->title(), m_type));
         }

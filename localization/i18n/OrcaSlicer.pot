@@ -16136,3 +16136,77 @@ msgstr ""
 #: resources/data/hints.ini: [hint:Avoid warping]
 msgid "Avoid warping\nDid you know that when printing materials that are prone to warping such as ABS, appropriately increasing the heatbed temperature can reduce the probability of warping?"
 msgstr ""
+
+# ui-next: track-a (settings sidebar)
+msgid "Profile"
+msgstr ""
+
+msgid "%s: %s to %s mm"
+msgstr ""
+
+msgid "More detail"
+msgstr ""
+
+msgid "Faster"
+msgstr ""
+
+msgid "Most used"
+msgstr ""
+
+msgid "Show setting"
+msgstr ""
+
+msgid "All settings"
+msgstr ""
+
+msgid "Show every process setting, grouped by category, with search"
+msgstr ""
+
+msgid "No system profiles for this printer."
+msgstr ""
+
+msgid "Using: %s"
+msgstr ""
+
+msgid "Changed in profile · %d"
+msgstr ""
+
+msgid "%s: click to show this setting"
+msgstr ""
+
+msgid "+%d more in All settings"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Usual: %s to %s"
+msgstr ""
+
+msgid "Printer: %s to %s"
+msgstr ""
+
+msgid "Limits: %s to %s"
+msgstr ""
+
+msgid "Profile: %s"
+msgstr ""
+
+msgid "Now: %s"
+msgstr ""
+
+msgid "Back to the short view"
+msgstr ""
+
+msgid "Advanced settings"
+msgstr ""
+
+msgid "Choose printers"
+msgstr ""
+
+msgctxt "Sidebar"
+msgid "Back"
+msgstr ""

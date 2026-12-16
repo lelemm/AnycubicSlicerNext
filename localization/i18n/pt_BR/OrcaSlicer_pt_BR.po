@@ -19824,3 +19824,77 @@ msgstr ""
 
 #~ msgid "Printer local connection failed, please try again."
 #~ msgstr "Falha na conexão local da impressora, por favor tente novamente."
+
+# ui-next: track-a (settings sidebar)
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "%s: %s to %s mm"
+msgstr "%s: %s a %s mm"
+
+msgid "More detail"
+msgstr "Mais detalhe"
+
+msgid "Faster"
+msgstr "Mais rápido"
+
+msgid "Most used"
+msgstr "Mais usados"
+
+msgid "Show setting"
+msgstr "Ver ajuste"
+
+msgid "All settings"
+msgstr "Todos os ajustes"
+
+msgid "Show every process setting, grouped by category, with search"
+msgstr "Mostra todos os ajustes de processo, agrupados por categoria, com busca"
+
+msgid "No system profiles for this printer."
+msgstr "Nenhum perfil do sistema para esta impressora."
+
+msgid "Using: %s"
+msgstr "Em uso: %s"
+
+msgid "Changed in profile · %d"
+msgstr "Alterado no perfil · %d"
+
+msgid "%s: click to show this setting"
+msgstr "%s: clique para ver este ajuste"
+
+msgid "+%d more in All settings"
+msgstr "+%d em Todos os ajustes"
+
+msgid "On"
+msgstr "Ligado"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "Usual: %s to %s"
+msgstr "Usual: %s a %s"
+
+msgid "Printer: %s to %s"
+msgstr "Impressora: %s a %s"
+
+msgid "Limits: %s to %s"
+msgstr "Limites: %s a %s"
+
+msgid "Profile: %s"
+msgstr "Perfil: %s"
+
+msgid "Now: %s"
+msgstr "Agora: %s"
+
+msgid "Back to the short view"
+msgstr "Voltar para a visão curta"
+
+msgid "Advanced settings"
+msgstr "Ajustes avançados"
+
+msgid "Choose printers"
+msgstr "Escolher impressoras"
+
+msgctxt "Sidebar"
+msgid "Back"
+msgstr "Voltar"

@@ -305,9 +305,10 @@ void SettingsHints::show_card(const std::string &key, const Entry &entry, const 
 
     sizer->Add(make_text(panel, entry.title, Label::Head_13, pal.text, inner), 0, wxLEFT | wxRIGHT | wxTOP, pad);
     if (!entry.text.empty())
-        sizer->Add(make_text(panel, entry.text, Label::Body_12, pal.text, inner), 0, wxLEFT | wxRIGHT | wxTOP, top->FromDIP(6));
-    // align the description with the title padding
-    if (!entry.text.empty()) sizer->GetItem(sizer->GetItemCount() - 1)->SetBorder(pad);
+    {
+        sizer->Add(make_text(panel, entry.text, Label::Body_12, pal.text, inner), 0, wxLEFT | wxRIGHT, pad);
+        sizer->Insert(sizer->GetItemCount() - 1, 0, top->FromDIP(4));
+    }
 
     if (!entry.less_label.empty() || !entry.more_label.empty()) {
         auto *row  = new wxBoxSizer(wxHORIZONTAL);
@@ -340,7 +341,6 @@ void SettingsHints::show_card(const std::string &key, const Entry &entry, const 
             row->Add(make_text(panel, label, Label::Head_12, pal.text, inner), 0);
             row->Add(make_text(panel, opt.second, Label::Body_12, pal.muted, inner), 0);
             sizer->Add(row, 0, wxLEFT | wxRIGHT | wxTOP, pad);
-            sizer->GetItem(sizer->GetItemCount() - 1)->SetBorder(pad);
         }
     }
 
