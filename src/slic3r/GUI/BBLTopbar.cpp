@@ -199,6 +199,8 @@ void BBLTopbar::load_bitmaps()
 void BBLTopbar::Init(wxFrame* parent) 
 {
     SetArtProvider(new BBLTopbarArt());
+    // the frame sizer decides our width; Realize() must not shrink the bar to its content
+    SetWindowStyleFlag(GetWindowStyleFlag() | wxAUI_TB_NO_AUTORESIZE);
     GetArtProvider()->SetFont(Label::Body_14);
     m_frame = parent;
     m_skip_popup_app_menu = false;
@@ -268,7 +270,8 @@ void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, 
         }
         m_side_tools_holder->SetSizer(side_tools);
         side_tools->Layout();
-        m_side_tools_holder->SetMinSize(side_tools->GetMinSize());
+        m_side_tools_applied = side_tools->CalcMin();
+        m_side_tools_holder->SetMinSize(m_side_tools_applied);
         m_side_tools_holder->Fit();
         this->AddControl(m_side_tools_holder);
     }
@@ -282,42 +285,92 @@ void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, 
     this->AddSpacer(FromDIP(6));
 
     load_bitmaps();
-    Realize();
+    realize_bar();
     balance_title_width();
     this->SetSize(m_frame->GetClientSize().GetWidth(), m_toolbar_h);
+
+    Bind(wxEVT_SIZE, &BBLTopbar::OnBarResized, this);
 
     // The slice / print buttons change their labels (and widths) with the slicing state; keep the toolbar in sync.
     Bind(wxEVT_IDLE, [this](wxIdleEvent& e) {
         e.Skip();
         if (!m_side_tools_holder || !m_side_tools_holder->GetSizer())
             return;
-        wxSize wanted = m_side_tools_holder->GetSizer()->GetMinSize();
-        if (wanted != m_side_tools_holder->GetMinSize()) {
+        wxSize wanted = m_side_tools_holder->GetSizer()->CalcMin();
+        if (wanted.y <= 0) // all buttons hidden (e.g. on the Home tab): collapse the block
+            wanted = wxSize(0, FromDIP(TOPBAR_BTN_SIZE));
+        if (wanted.x >= 0 && wanted != m_side_tools_applied) {
+            m_side_tools_applied = wanted;
             m_side_tools_holder->SetMinSize(wanted);
             m_side_tools_holder->SetSize(wanted);
+            // wxAuiToolBar keeps its own copy of the control size
+            if (wxAuiToolBarItem* item = FindTool(m_side_tools_holder->GetId()))
+                item->SetMinSize(wanted);
             m_side_tools_holder->Layout();
-            Realize();
+            realize_bar();
             balance_title_width();
             Refresh();
         }
     });
 }
 
-// Make the block left of the tabs as wide as the block right of them, so the tabs sit in the middle of the bar.
+// Realize() sets the bar's minimum width to its content; keep only the height so the bar never
+// stops the main frame from shrinking (items that do not fit go to the overflow instead).
+void BBLTopbar::realize_bar()
+{
+    Realize();
+    SetMinSize(wxSize(-1, m_toolbar_h));
+    // the bar spans the frame; give it back the full width
+    if (m_frame && m_frame->GetClientSize().GetWidth() > 0 && GetSize().GetWidth() != m_frame->GetClientSize().GetWidth())
+        SetSize(m_frame->GetClientSize().GetWidth(), m_toolbar_h);
+    // wxAuiToolBar lays its items out (and decides which fit) only in its size handler; run it for the current size
+    const bool was_balancing = m_balancing;
+    m_balancing = true;
+    wxSizeEvent size_evt(GetSize(), GetId());
+    size_evt.SetEventObject(this);
+    GetEventHandler()->ProcessEvent(size_evt);
+    m_balancing = was_balancing;
+    Refresh();
+}
+
+void BBLTopbar::OnFrameResized()
+{
+    CallAfter([this]() { balance_title_width(); });
+}
+
+void BBLTopbar::OnBarResized(wxSizeEvent& e)
+{
+    e.Skip();
+    if (!m_balancing)
+        CallAfter([this]() { balance_title_width(); });
+}
+
+// Make the block left of the tabs as wide as the block right of them, so the tabs sit in the middle of the bar,
+// and shrink the title when the window is too narrow, so the window buttons never fall into the overflow.
 void BBLTopbar::balance_title_width()
 {
-    if (!m_title_item || !m_search_item)
+    if (!m_title_item || !m_sizer || m_balancing)
         return;
-    const wxRect title_rect  = GetToolRect(ID_TITLE);
-    const wxRect search_rect = GetToolRect(ID_SEARCH);
-    if (title_rect.IsEmpty() || search_rect.IsEmpty())
+    const int bar_w = GetClientSize().GetWidth();
+    if (bar_w <= 0)
         return;
-    const int right_block = GetClientSize().GetWidth() - search_rect.GetLeft();
-    const int wanted      = std::max(FromDIP(TOPBAR_TITLE_WIDTH), right_block - title_rect.GetLeft());
-    if (wanted != m_title_item->GetMinSize().GetWidth()) {
+    m_balancing = true;
+    const int min_title = FromDIP(80);
+    const int cur_title = m_title_item->GetMinSize().GetWidth();
+    // width of everything except the title
+    const int others = m_sizer->GetMinSize().GetWidth() - cur_title;
+    // centring: left block (logo + title) as wide as the right block (search, side tools, window buttons)
+    const int holder_w    = m_side_tools_holder ? m_side_tools_holder->GetMinSize().GetWidth() : 0;
+    const int right_block = holder_w + FromDIP(TOPBAR_BTN_SIZE * 4 + 8 + 4 + 2 + 2 + 6);
+    const int left_fixed  = FromDIP(8 + TOPBAR_BTN_SIZE + 8);
+    int wanted = std::max(right_block - left_fixed, FromDIP(TOPBAR_TITLE_WIDTH));
+    // ...but never more than what is left on this bar
+    wanted = std::max(min_title, std::min(wanted, bar_w - others - FromDIP(8)));
+    if (wanted != cur_title) {
         m_title_item->SetMinSize(wxSize(wanted, -1));
-        Realize();
+        realize_bar();
     }
+    m_balancing = false;
 }
 
 bool BBLTopbar::IsTabItem(int tool_id) const
@@ -426,7 +479,7 @@ void BBLTopbar::Rescale() {
         m_side_tools_holder->SetMinSize(m_side_tools_holder->GetSizer()->GetMinSize());
         m_side_tools_holder->Layout();
     }
-    Realize();
+    realize_bar();
 }
 
 void BBLTopbar::OnIconize(wxAuiToolBarEvent& event)

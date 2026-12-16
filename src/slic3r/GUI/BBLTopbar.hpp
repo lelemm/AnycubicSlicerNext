@@ -62,10 +62,13 @@ public:
     void SaveNormalRect();
 
     void UpdateTheme();
+    void OnFrameResized();
+    void OnBarResized(wxSizeEvent& e);
 
 private:
     void load_bitmaps();
     void balance_title_width();
+    void realize_bar();
 
     wxFrame* m_frame;
     wxAuiToolBarItem* m_app_menu_item { nullptr };
@@ -73,6 +76,7 @@ private:
     wxAuiToolBarItem* m_search_item { nullptr };
     wxAuiToolBarItem* maximize_btn { nullptr };
     wxControl*        m_side_tools_holder { nullptr };
+    wxSize            m_side_tools_applied;
     wxRect m_normalRect;
     wxPoint m_delta;
     wxMenu m_top_menu;
@@ -88,4 +92,5 @@ private:
 
     int m_toolbar_h;
     bool m_skip_popup_app_menu;
+    bool m_balancing { false };
 };

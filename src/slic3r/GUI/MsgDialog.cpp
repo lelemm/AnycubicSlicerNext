@@ -284,6 +284,8 @@ static void add_msg_content(wxWindow* parent, wxBoxSizer* content_sizer, wxStrin
 
         page_size = wxSize(std::min(msg_sz.GetX(), 68 * em),
                            std::min(msg_sz.GetY(), 68 * em));
+        // ui-next: room for the HTML borders and scrollbar, so the already wrapped text is not wrapped a second time
+        page_size.x += 2 * 2 + wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, html);
     }
     html->SetMinSize(page_size);
 
@@ -297,8 +299,9 @@ static void add_msg_content(wxWindow* parent, wxBoxSizer* content_sizer, wxStrin
     // ui-next: the estimate above measures with a different font than the HTML renderer uses, which cut
     // the last lines off (e.g. the SSL certificate prompt). Size the page to the laid-out HTML instead.
     if (wxHtmlContainerCell* cell = html->GetInternalRepresentation()) {
-        cell->Layout(page_size.GetWidth());
-        const int content_h = cell->GetHeight() + 2 * 2 /*borders*/ + 4;
+        // inner width = page width minus the 2px borders on each side and room for a vertical scrollbar
+        cell->Layout(std::max(10, page_size.GetWidth() - 2 * 2 - wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, html)));
+        const int content_h = cell->GetHeight() + 2 * 2 /*borders*/ + font.GetPixelSize().y + 4;
         if (content_h > page_size.GetHeight()) {
             page_size.SetHeight(std::min(content_h, 68 * em));
             html->SetMinSize(page_size);

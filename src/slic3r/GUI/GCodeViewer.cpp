@@ -4729,7 +4729,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         const float card_w = (avail - gap * float(cards.size() - 1)) / float(cards.size());
         ImVec2 origin(ImGui::GetWindowPos().x + pad, ImGui::GetCursorScreenPos().y + window_padding);
         const ImU32 card_bg  = ImGui::GetColorU32(ImGuiCol_FrameBg);
-        const ImU32 muted    = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        const ImU32 muted    = ImGui::GetColorU32(ImGuiCol_Text, 0.65f);
         const ImU32 text_col = ImGui::GetColorU32(ImGuiCol_Text);
         for (size_t i = 0; i < cards.size(); ++i) {
             ImVec2 p0(origin.x + float(i) * (card_w + gap), origin.y);

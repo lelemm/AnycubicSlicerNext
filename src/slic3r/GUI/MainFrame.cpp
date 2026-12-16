@@ -342,6 +342,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
             } else {
                 m_topbar->SetMaximizedSize();
             }
+            m_topbar->OnFrameResized();
 #endif
         Refresh();
         Layout();
