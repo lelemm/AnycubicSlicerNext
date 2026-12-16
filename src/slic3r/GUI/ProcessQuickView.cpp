@@ -573,7 +573,9 @@ void ProcessQuickView::rebuild_changes()
         auto *name  = new wxStaticText(row, wxID_ANY, SettingsHints::option_label(key), wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
         name->SetFont(Label::Body_12);
         name->SetForegroundColour(wxColour("#262E30"));
-        auto *oldv  = new wxStaticText(row, wxID_ANY, SettingsHints::format_value(old_cfg, key), wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+        // fixed columns: old value right-aligned, arrow, new value left-aligned
+        const wxSize val_size(FromDIP(84), -1);
+        auto *oldv  = new wxStaticText(row, wxID_ANY, SettingsHints::format_value(old_cfg, key), wxDefaultPosition, val_size, wxST_ELLIPSIZE_END | wxALIGN_RIGHT | wxST_NO_AUTORESIZE);
         wxFont strike = Label::Body_12;
         strike.MakeStrikethrough();
         oldv->SetFont(strike);
@@ -581,11 +583,12 @@ void ProcessQuickView::rebuild_changes()
         auto *arrow = new wxStaticText(row, wxID_ANY, wxString::FromUTF8("→"));
         arrow->SetFont(Label::Body_12);
         arrow->SetForegroundColour(muted);
-        auto *newv  = new wxStaticText(row, wxID_ANY, SettingsHints::format_value(new_cfg, key), wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+        auto *newv  = new wxStaticText(row, wxID_ANY, SettingsHints::format_value(new_cfg, key), wxDefaultPosition, val_size, wxST_ELLIPSIZE_END | wxST_NO_AUTORESIZE);
         newv->SetFont(Label::Head_12);
         newv->SetForegroundColour(wxColour("#262E30"));
-        oldv->SetMaxSize(wxSize(FromDIP(90), -1));
-        newv->SetMaxSize(wxSize(FromDIP(90), -1));
+        oldv->SetMinSize(val_size);
+        newv->SetMinSize(val_size);
+        oldv->SetToolTip(oldv->GetLabel());
         rs->Add(name, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
         rs->Add(oldv, 0, wxALIGN_CENTER_VERTICAL);
         rs->Add(arrow, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, FromDIP(4));
