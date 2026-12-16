@@ -28,6 +28,24 @@ static const std::vector<std::pair<std::string, int>> &tab_names()
     return tabs;
 }
 
+// Shows a main tab the way the top bar does (notebook selection; its page-change handler switches the
+// 3D editor / preview canvases).
+static void show_tab(int pos)
+{
+    MainFrame *mf = wxGetApp().mainframe;
+    if (mf && mf->m_tabpanel && mf->m_tabpanel->GetSelection() != pos) mf->m_tabpanel->SetSelection(pos);
+}
+
+// Undo/redo and camera moves work only in the 3D editor (as in the app): switch there first and let the
+// page change be processed before the next UI call.
+static void ensure_editor_shown()
+{
+    run_on_ui([]() { show_tab(MainFrame::tp3DEditor); });
+    run_on_ui([]() {
+        if (!plater().is_view3D_shown()) plater().select_view_3D("3D");
+    });
+}
+
 static json undo_history()
 {
     json        undo = json::array(), redo = json::array();
@@ -69,7 +87,7 @@ static ToolOutput switch_tab(const json &args, CallContext &)
     if (pos < 0) throw ToolError("Unknown tab '" + name + "'. Use home, prepare, preview, device or project.");
     ToolOutput o;
     o.structured = run_on_ui([&]() {
-        wxGetApp().mainframe->select_tab(size_t(pos));
+        show_tab(pos);
         return json{{"tab", name}};
     });
     return o;
@@ -103,8 +121,8 @@ static ToolOutput focus_camera(const json &args, CallContext &)
     static const std::vector<std::string> views = {"", "iso", "top", "bottom", "front", "rear", "left", "right"};
     if (std::find(views.begin(), views.end(), view) == views.end()) throw ToolError("view must be iso, top, bottom, front, rear, left or right.");
     ToolOutput o;
+    ensure_editor_shown();
     o.structured = run_on_ui([&]() {
-        wxGetApp().mainframe->select_tab(size_t(MainFrame::tp3DEditor));
         GLCanvas3D *canvas = plater().get_view3D_canvas3D();
         if (!view.empty()) canvas->select_view(view);
         if (target == "selection") {
@@ -143,6 +161,7 @@ static ToolOutput undo(const json &args, CallContext &)
 {
     const int steps = std::clamp(arg_int(args, "steps", 1), 1, 20);
     ToolOutput o;
+    ensure_editor_shown();
     o.structured = run_on_ui([&]() {
         json done = json::array();
         for (int i = 0; i < steps && plater().can_undo(); ++i) {
@@ -162,6 +181,7 @@ static ToolOutput redo(const json &args, CallContext &)
 {
     const int steps = std::clamp(arg_int(args, "steps", 1), 1, 20);
     ToolOutput o;
+    ensure_editor_shown();
     o.structured = run_on_ui([&]() {
         json done = json::array();
         for (int i = 0; i < steps && plater().can_redo(); ++i) {

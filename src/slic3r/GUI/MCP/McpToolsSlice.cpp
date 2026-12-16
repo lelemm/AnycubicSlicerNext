@@ -6,6 +6,8 @@
 
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "slic3r/GUI/MainFrame.hpp"
+#include "slic3r/GUI/Notebook.hpp"
 #include "slic3r/GUI/PartPlate.hpp"
 #include "slic3r/GUI/GLToolbar.hpp"
 #include "slic3r/GUI/Event.hpp"
@@ -241,9 +243,11 @@ static ToolOutput slice(const json &args, CallContext &ctx)
             t.push_back(idx);
             if (idx != list.get_curr_plate_index()) p.select_plate(idx);
         }
-        // Same as the Slice button.
+        // Same as the Slice button (MainFrame: exit gizmo, update, post the slice event, show Preview).
+        p.exit_gizmo();
         p.update(true, true);
         wxPostEvent(&p, SimpleEvent(all ? EVT_GLTOOLBAR_SLICE_ALL : EVT_GLTOOLBAR_SLICE_PLATE));
+        if (MainFrame *mf = wxGetApp().mainframe; mf && mf->m_tabpanel) mf->m_tabpanel->SetSelection(MainFrame::tpPreview);
         return t;
     });
 

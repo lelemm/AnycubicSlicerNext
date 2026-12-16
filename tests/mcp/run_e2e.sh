@@ -12,7 +12,9 @@ TOKEN=e2e0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 DATA=$EV/datadir
 EX=$EV/exchange
 mkdir -p "$EV" "$EX"
-rm -rf "$DATA"; cp -r $B/data-seed "$DATA"
+app_pid() { pgrep -f "^/\S*orca-slicer --datadir $DATA" | head -1; }
+kill_app() { pkill -9 -f "^(bwrap|/\S*orca-slicer) .*--datadir $DATA" 2>/dev/null; }
+kill_app 2>/dev/null; rm -rf "$DATA"; cp -r $B/data-seed "$DATA"
 
 setconf() { # enabled(true/false)
   "$PY" - "$DATA/OrcaSlicer.conf" "$1" "$PORT" "$TOKEN" "$EX" <<'EOF'
@@ -34,7 +36,6 @@ start_app() {
   APP_PID=$!
 }
 wait_port() { for i in $(seq 1 120); do (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null && return 0; sleep 1; done; return 1; }
-app_pid() { pgrep -f "orca-slicer --datadir $DATA" | head -1; }
 
 echo "== run 1: server enabled"
 setconf true
@@ -60,15 +61,34 @@ HOLDER=$!
 sleep 1
 PID=$(app_pid)
 . $R/.sysroot/env.sh
-DISPLAY=:$N xdotool search --pid "$PID" --name "" 2>/dev/null | head -1 > /dev/null
-# Close the main window (WM close); the app may ask to save the modified project: answer "Don't save".
-WID=$(DISPLAY=:$N xdotool search --onlyvisible --class orca-slicer 2>/dev/null | head -1)
-[ -n "$WID" ] && DISPLAY=:$N xdotool windowclose "$WID" 2>/dev/null || kill -TERM "$PID"
-for i in $(seq 1 10); do sleep 1; [ -z "$(app_pid)" ] && break; $B/x.sh "$N" "$EV/03-closing-$i.png" 0 >/dev/null; DISPLAY=:$N xdotool key Escape 2>/dev/null; done
-# If a save prompt is still up, choose "Don't save" via keyboard (Tab to it is layout dependent: try n / alt+n).
-for i in $(seq 1 20); do [ -z "$(app_pid)" ] && break; DISPLAY=:$N xdotool key alt+n 2>/dev/null; sleep 1; done
+export DISPLAY=:$N
+# Click the top bar's close button (right end of the bar), then "No" in the "save changes?" prompt.
+WID=$(xdotool search --onlyvisible --name "3DBenchy" | tail -1)
+eval "$(xdotool getwindowgeometry --shell "$WID")"
+$B/x.sh "$N" - 2 mousemove $((X + WIDTH - 31)) $((Y + 19)) click 1
+$B/x.sh "$N" "$EV/03-save-prompt.png" 1
+for i in $(seq 1 8); do
+  [ -z "$(app_pid)" ] && break
+  SW=$(xdotool search --onlyvisible --name " - Save" | tail -1)
+  if [ -n "$SW" ]; then   # "save the project?" -> No
+    eval "$(xdotool getwindowgeometry --shell "$SW")"
+    $B/x.sh "$N" "$EV/03-prompt-$i.png" 0 >/dev/null
+    $B/x.sh "$N" - 2 mousemove $((X + 526)) $((Y + 104)) click 1
+    continue
+  fi
+  UW=$(xdotool search --onlyvisible --name "unsaved changes" | tail -1)
+  if [ -n "$UW" ]; then   # "modified presets" -> Discard
+    eval "$(xdotool getwindowgeometry --shell "$UW")"
+    $B/x.sh "$N" "$EV/03-prompt-$i.png" 0 >/dev/null
+    $B/x.sh "$N" - 2 mousemove $((X + WIDTH - 180)) $((Y + HEIGHT - 37)) click 1
+    continue
+  fi
+  sleep 1
+done
+for i in $(seq 1 20); do [ -z "$(app_pid)" ] && break; sleep 1; done
 if [ -z "$(app_pid)" ]; then echo "PASS app exited cleanly with an MCP connection open" | tee -a "$EV/results-all.txt"
-else echo "FAIL app still running after close" | tee -a "$EV/results-all.txt"; kill -9 "$(app_pid)"; RC=1; fi
+else echo "FAIL app still running after close" | tee -a "$EV/results-all.txt"; kill_app; RC=1; fi
+sleep 2
 grep -n "MCP: server stopped\|MCP: server listening" "$DATA/log/"*.log 2>/dev/null | tail -3 >> "$EV/results-all.txt"
 kill $HOLDER 2>/dev/null
 
@@ -79,5 +99,5 @@ sleep 25
 if (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null; then echo "FAIL server reachable while disabled" | tee -a "$EV/results-all.txt"; RC=1
 else echo "PASS server disabled -> connection refused" | tee -a "$EV/results-all.txt"; fi
 $B/x.sh "$N" "$EV/04-disabled-no-indicator.png" 1
-kill "$(app_pid)" 2>/dev/null; sleep 2; kill -9 "$(app_pid)" 2>/dev/null
+kill_app
 exit $RC

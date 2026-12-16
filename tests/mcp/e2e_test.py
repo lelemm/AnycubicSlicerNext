@@ -192,11 +192,16 @@ async def scenario(args):
 
         presets = sc(await call(client, "list_presets", {"preset_type": "process"}))["presets"]
         selected = next(p for p in presets if p.get("selected"))
-        other = next((p for p in presets if not p.get("selected") and p.get("layer_height_mm") and
-                      abs(p["layer_height_mm"] - selected.get("layer_height_mm", 0)) > 0.01), None)
-        record("list_presets process", other is not None, f"selected={selected['name']} other={other and other['name']}")
-        sel = sc(await call(client, "select_preset", {"preset_type": "process", "name": other["name"]}))
-        record("select_preset (layer-height preset)", sel["selected"] == other["name"], f"layer_height_mm={sel.get('layer_height_mm')}")
+        record("list_presets process", bool(selected), f"selected={selected['name']} ({len(presets)} compatible)")
+        # The Kobra S1 ships one process preset; make a finer layer-height preset and switch between them.
+        await call(client, "set_settings", {"values": {"layer_height": 0.16}})
+        sv = sc(await call(client, "save_preset", {"preset_type": "process", "name": "MCP test 0.16mm", "overwrite": True}))
+        record("save_preset (0.16 mm layer height)", sv["saved_as"] == "MCP test 0.16mm")
+        back = sc(await call(client, "select_preset", {"preset_type": "process", "name": selected["name"]}))
+        record("select_preset back to the system preset", abs(back.get("layer_height_mm", 0) - selected["layer_height_mm"]) < 1e-6,
+               f"layer_height_mm={back.get('layer_height_mm')}")
+        sel = sc(await call(client, "select_preset", {"preset_type": "process", "name": "MCP test 0.16mm"}))
+        record("select_preset (layer-height preset 0.16 mm)", abs(sel.get("layer_height_mm", 0) - 0.16) < 1e-6, f"layer_height_mm={sel.get('layer_height_mm')}")
         ch = sc(await call(client, "set_settings", {"values": {"wall_loops": 3, "sparse_infill_density": "25%"}}))
         record("set_settings project", len(ch["changes"]) == 2, json.dumps(ch["changes"]))
         e = await call(client, "select_preset", {"preset_type": "process", "name": selected["name"]}, expect_error=True)
@@ -267,6 +272,8 @@ async def scenario(args):
             subprocess.run([args.xsh, args.display, os.path.join(args.evidence, "after_undo.png"), "1"], check=False)
             record("Ctrl+Z in the app undid the MCP rotation", undo_ok,
                    f"rotation now {now['instance_list'][0]['rotation_deg']} (was {before['rotation_deg']}), presses={i + 1}")
+            # The per-object override was the step before the rotation: one more Ctrl+Z.
+            subprocess.run([args.xsh, args.display, "-", "1.5", "key", "ctrl+z"], check=False)
             obj_after = sc(await call(client, "get_object", {"object_id": oid}))
             record("Ctrl+Z also undid the MCP per-object setting", "top_shell_layers" not in obj_after["object_settings"],
                    json.dumps(obj_after["object_settings"]))
