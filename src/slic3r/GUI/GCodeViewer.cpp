@@ -505,7 +505,57 @@ void GCodeViewer::SequentialView::GCodeWindow::load_gcode(const std::string& fil
 }
 
 //BBS: GUI refactor: move to right
-void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, float right, uint64_t curr_line_id, float dock_width) const
+// ui-next: colours of the docked preview column. Pushed only around the docked windows, so the global ImGui
+// style used by gizmos and other overlays is untouched.
+struct DockPalette
+{
+    ImVec4 bg, text, muted, card, border, frame, hover, active, accent;
+};
+static DockPalette dock_palette(bool dark)
+{
+    auto c = [](int r, int g, int b, float a = 1.0f) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, a); };
+    if (dark)
+        return { c(0x2D, 0x2D, 0x31), c(0xEF, 0xEF, 0xF0), c(0xA6, 0xA6, 0xAD), c(0x38, 0x38, 0x3E), c(0x45, 0x45, 0x4D),
+                 c(0x38, 0x38, 0x3E), c(0x3E, 0x3E, 0x46), c(0x4A, 0x4A, 0x53), c(0x00, 0x96, 0x88) };
+    return { c(0xFF, 0xFF, 0xFF), c(0x26, 0x2E, 0x30), c(0x6B, 0x70, 0x75), c(0xF3, 0xF4, 0xF6), c(0xE4, 0xE6, 0xE8),
+             c(0xF3, 0xF4, 0xF6), c(0xEE, 0xF0, 0xF2), c(0xE3, 0xE6, 0xE9), c(0x00, 0x96, 0x88) };
+}
+// returns the number of pushed colours
+static int push_dock_palette(const DockPalette& p)
+{
+    const std::pair<ImGuiCol, ImVec4> cols[] = {
+        { ImGuiCol_WindowBg, p.bg }, { ImGuiCol_ChildBg, p.bg }, { ImGuiCol_PopupBg, p.bg }, { ImGuiCol_Text, p.text },
+        { ImGuiCol_TextDisabled, p.muted }, { ImGuiCol_Border, p.border }, { ImGuiCol_Separator, p.border },
+        { ImGuiCol_FrameBg, p.frame }, { ImGuiCol_FrameBgHovered, p.hover }, { ImGuiCol_FrameBgActive, p.active },
+        { ImGuiCol_Button, ImVec4(0, 0, 0, 0) }, { ImGuiCol_ButtonHovered, p.hover }, { ImGuiCol_ButtonActive, p.active },
+        { ImGuiCol_Header, p.active }, { ImGuiCol_HeaderHovered, p.hover }, { ImGuiCol_HeaderActive, p.active },
+        { ImGuiCol_ScrollbarBg, p.bg }, { ImGuiCol_ScrollbarGrab, p.border }, { ImGuiCol_ScrollbarGrabHovered, p.muted },
+        { ImGuiCol_ScrollbarGrabActive, p.muted }, { ImGuiCol_BorderActive, p.accent },
+    };
+    for (const auto& c : cols)
+        ImGui::PushStyleColor(c.first, c.second);
+    return int(sizeof(cols) / sizeof(cols[0]));
+}
+
+// Shortens a UTF-8 string with "..." until it fits max_w (current font).
+static std::string dock_ellipsize(const std::string& s, float max_w, bool* cut = nullptr)
+{
+    if (cut) *cut = false;
+    if (ImGui::CalcTextSize(s.c_str()).x <= max_w)
+        return s;
+    if (cut) *cut = true;
+    std::string t = s;
+    while (!t.empty() && ImGui::CalcTextSize((t + "...").c_str()).x > max_w) {
+        t.pop_back();
+        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xC0) == 0x80)
+            t.pop_back(); // continuation byte
+        if (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xC0) == 0xC0)
+            t.pop_back(); // lead byte of the char just removed
+    }
+    return t + "...";
+}
+
+void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, float right, uint64_t curr_line_id, float dock_width, const std::function<void()>& on_float) const
 //void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, uint64_t curr_line_id) const
 {
     // Orca: truncate long lines(>55 characters), add "..." at the end
@@ -546,22 +596,29 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
         return ret;
     };
 
-    static const ImVec4 LINE_NUMBER_COLOR    = ImGuiWrapper::COL_ORANGE_LIGHT;
-    static const ImVec4 SELECTION_RECT_COLOR = ImGuiWrapper::COL_ORANGE_DARK;
-    static const ImVec4 COMMAND_COLOR        = {0.8f, 0.8f, 0.0f, 1.0f};
-    static const ImVec4 PARAMETERS_COLOR     = { 1.0f, 1.0f, 1.0f, 1.0f };
-    static const ImVec4 COMMENT_COLOR        = { 0.7f, 0.7f, 0.7f, 1.0f };
+    const bool docked = dock_width > 0.0f;
+    const bool dark   = wxGetApp().dark_mode();
+    // ui-next: the docked window follows the app theme; on a light background the original yellow / white
+    // syntax colours are unreadable, so it gets a light variant.
+    const bool   light_syntax         = docked && !dark;
+    const ImVec4 LINE_NUMBER_COLOR    = light_syntax ? ImVec4(0.55f, 0.58f, 0.61f, 1.0f) : (docked ? ImVec4(0.55f, 0.56f, 0.60f, 1.0f) : ImGuiWrapper::COL_ORANGE_LIGHT);
+    const ImVec4 SELECTION_RECT_COLOR = ImGuiWrapper::COL_ORANGE_DARK;
+    const ImVec4 COMMAND_COLOR        = light_syntax ? ImVec4(0.11f, 0.40f, 0.85f, 1.0f) : (docked ? ImVec4(0.45f, 0.70f, 1.0f, 1.0f) : ImVec4(0.8f, 0.8f, 0.0f, 1.0f));
+    const ImVec4 PARAMETERS_COLOR     = light_syntax ? ImVec4(0.15f, 0.18f, 0.19f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+    const ImVec4 COMMENT_COLOR        = light_syntax ? ImVec4(0.42f, 0.44f, 0.46f, 1.0f) : ImVec4(0.7f, 0.7f, 0.7f, 1.0f);
 
     if (!wxGetApp().show_gcode_window() || m_filename.empty() || m_lines_ends.empty() || curr_line_id == 0)
         return;
 
     // window height
     const float wnd_height = bottom - top;
+    // ui-next: docked window has a title row ("G-code" + float / close)
+    const float title_h = docked ? ImGui::GetTextLineHeight() + 16.0f * m_scale : 0.0f;
 
     // number of visible lines
     const float text_height = ImGui::CalcTextSize("0").y;
     const ImGuiStyle& style = ImGui::GetStyle();
-    const uint64_t lines_count = static_cast<uint64_t>((wnd_height - 2.0f * style.WindowPadding.y + style.ItemSpacing.y) / (text_height + style.ItemSpacing.y));
+    const uint64_t lines_count = static_cast<uint64_t>(std::max(0.0f, wnd_height - title_h - 2.0f * style.WindowPadding.y + style.ItemSpacing.y) / (text_height + style.ItemSpacing.y));
 
     if (lines_count == 0)
         return;
@@ -597,14 +654,58 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
 
     //BBS: GUI refactor: move to right
     //imgui.set_next_window_pos(0.0f, top, ImGuiCond_Always, 0.0f, 0.0f);
-    const bool docked = dock_width > 0.0f;
+    const DockPalette pal = dock_palette(dark);
+    int dock_colors = 0;
     if (docked) {
         // ui-next: docked below the legend, in the column reserved at the right of the canvas
         imgui.set_next_window_pos(right - dock_width, top, ImGuiCond_Always, 0.0f, 0.0f);
         imgui.set_next_window_size(dock_width, wnd_height, ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+        dock_colors = push_dock_palette(pal);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::SetNextWindowBgAlpha(1.0f);
         imgui.begin(std::string("G-code"), ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
+        ImDrawList*  dl  = ImGui::GetWindowDrawList();
+        const ImVec2 wp  = ImGui::GetWindowPos();
+        const float  pad = 12.0f * m_scale;
+        // separator lines: towards the viewport and towards the legend above
+        dl->AddLine(ImVec2(wp.x + 0.5f, wp.y), ImVec2(wp.x + 0.5f, wp.y + wnd_height), ImGui::GetColorU32(pal.border));
+        dl->AddLine(ImVec2(wp.x, wp.y + 0.5f), ImVec2(wp.x + dock_width, wp.y + 0.5f), ImGui::GetColorU32(pal.border));
+        // title row
+        const float ty = wp.y + 0.5f * (title_h - ImGui::GetTextLineHeight());
+        const bool  bold = imgui.push_bold_font();
+        dl->AddText(ImVec2(wp.x + pad, ty), ImGui::GetColorU32(pal.text), "G-code");
+        if (bold) imgui.pop_bold_font();
+        const float btn = ImGui::GetTextLineHeight() + 6.0f * m_scale;
+        auto title_button = [&](const char* id, float x, const std::string& tip, int kind) {
+            ImGui::SetCursorScreenPos(ImVec2(x, wp.y + 0.5f * (title_h - btn)));
+            const bool clicked = ImGui::InvisibleButton(id, ImVec2(btn, btn));
+            const ImVec2 p0 = ImGui::GetItemRectMin();
+            if (ImGui::IsItemHovered()) {
+                dl->AddRectFilled(p0, ImVec2(p0.x + btn, p0.y + btn), ImGui::GetColorU32(pal.hover), 4.0f * m_scale);
+                ImGui::SetTooltip("%s", tip.c_str());
+            }
+            const float  m = 0.27f * btn;
+            const ImVec2 a(p0.x + m, p0.y + m), b(p0.x + btn - m, p0.y + btn - m);
+            const ImU32  col = ImGui::GetColorU32(pal.muted);
+            if (kind == 0) { // float
+                dl->AddRect(a, b, col, 2.0f * m_scale, 0, 1.2f * m_scale);
+                dl->AddRectFilled(ImVec2(a.x + 0.35f * (b.x - a.x), a.y + 0.35f * (b.y - a.y)), ImVec2(b.x - 2.0f * m_scale, b.y - 2.0f * m_scale), col, 1.0f * m_scale);
+            } else { // close
+                dl->AddLine(a, b, col, 1.4f * m_scale);
+                dl->AddLine(ImVec2(a.x, b.y), ImVec2(b.x, a.y), col, 1.4f * m_scale);
+            }
+            return clicked;
+        };
+        const float x_close = wp.x + dock_width - pad - btn;
+        if (title_button("##gc_close", x_close, _u8L("Hide G-code window"), 1)) {
+            wxGetApp().toggle_show_gcode_window();
+            wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
+        }
+        if (title_button("##gc_float", x_close - btn - 4.0f * m_scale, _u8L("Float panels over the view"), 0) && on_float)
+            on_float();
+        dl->AddLine(ImVec2(wp.x + pad, wp.y + title_h - 0.5f), ImVec2(wp.x + dock_width - pad, wp.y + title_h - 0.5f), ImGui::GetColorU32(pal.border));
+        ImGui::SetCursorScreenPos(ImVec2(wp.x + style.WindowPadding.x, wp.y + title_h));
     } else {
     imgui.set_next_window_pos(right, top + 6 * m_scale, ImGuiCond_Always, 1.0f, 0.0f); // ORCA add a small gap between legend and code viewer
     imgui.set_next_window_size(0.0f, wnd_height, ImGuiCond_Always);
@@ -615,7 +716,7 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
 
     // center the text in the window by pushing down the first line
     const float f_lines_count = static_cast<float>(lines_count);
-    ImGui::SetCursorPosY(0.5f * (wnd_height - f_lines_count * text_height - (f_lines_count - 1.0f) * style.ItemSpacing.y));
+    ImGui::SetCursorPosY(title_h + 0.5f * (wnd_height - title_h - f_lines_count * text_height - (f_lines_count - 1.0f) * style.ItemSpacing.y));
 
     // render text lines
     for (uint64_t id = start_id; id <= end_id; ++id) {
@@ -631,8 +732,13 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
             //ImGui::GetWindowDrawList()->AddRect({ half_padding_x, pos_y - half_ItemSpacing_y },
             //    { ImGui::GetCurrentWindow()->Size.x - half_padding_x, pos_y + text_height + half_ItemSpacing_y },
             //    ImGui::GetColorU32(SELECTION_RECT_COLOR));
+            if (docked) // ui-next: highlighted row instead of an outline
+                ImGui::GetWindowDrawList()->AddRectFilled({ ImGui::GetWindowPos().x, pos_y - half_ItemSpacing_y },
+                    { right, pos_y + text_height + half_ItemSpacing_y },
+                    ImGui::GetColorU32(dark ? ImVec4(0.12f, 0.44f, 0.92f, 0.28f) : ImVec4(0.12f, 0.44f, 0.92f, 0.12f)));
+            else
             ImGui::GetWindowDrawList()->AddRect({ pos_x - half_ItemSpacing_x, pos_y - half_ItemSpacing_y },
-                { right - half_ItemSpacing_x - (docked ? style.WindowPadding.x : 0.0f), pos_y + text_height + half_ItemSpacing_y },
+                { right - half_ItemSpacing_x, pos_y + text_height + half_ItemSpacing_y },
                 ImGui::GetColorU32(SELECTION_RECT_COLOR));
         }
 
@@ -674,7 +780,9 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
     }
 
     imgui.end();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(docked ? 2 : 1);
+    if (dock_colors > 0)
+        ImGui::PopStyleColor(dock_colors);
 }
 
 void GCodeViewer::SequentialView::GCodeWindow::stop_mapping_file()
@@ -685,7 +793,7 @@ void GCodeViewer::SequentialView::GCodeWindow::stop_mapping_file()
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << ": finished mapping file " << m_filename;
     }
 }
-void GCodeViewer::SequentialView::render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type, float dock_width)
+void GCodeViewer::SequentialView::render(const bool has_render_path, float legend_height, int canvas_width, int canvas_height, int right_margin, const EViewType& view_type, float dock_width, const std::function<void()>& on_float_panels)
 {
     if (has_render_path && m_show_marker) {
         marker.set_world_position(current_position);
@@ -703,7 +811,8 @@ void GCodeViewer::SequentialView::render(const bool has_render_path, float legen
     if (has_render_path) {
         if (dock_width > 0.0f)
             // ui-next: the G-code window fills the docked column below the legend, down to the canvas bottom
-            gcode_window.render(legend_height, (float)canvas_height, (float)canvas_width, static_cast<uint64_t>(gcode_ids[current.last]), dock_width);
+            gcode_window.render(legend_height, (float)canvas_height, (float)canvas_width, static_cast<uint64_t>(gcode_ids[current.last]), dock_width,
+                                on_float_panels);
         else
             gcode_window.render(legend_height + 2, std::max(10.f, (float)canvas_height - 40), (float)canvas_width - (float)right_margin, static_cast<uint64_t>(gcode_ids[current.last]));
     }
@@ -1308,7 +1417,8 @@ void GCodeViewer::render(int canvas_width, int canvas_height, int right_margin)
     m_sequential_view.m_show_marker = m_sequential_view.m_show_marker || (m_sequential_view.current.last != m_sequential_view.endpoints.last && !m_no_render_path);
     // BBS fixed buttom margin. m_moves_slider.pos_y
     if (dock_width > 0)
-        m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height, right_margin * m_scale, m_view_type, float(dock_width));
+        m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height, right_margin * m_scale, m_view_type, float(dock_width),
+                                 [this]() { set_legend_docked(false); });
     else
         m_sequential_view.render(!m_no_render_path, legend_height, canvas_width, canvas_height - bottom_margin * m_scale, right_margin * m_scale, m_view_type);
 #if ENABLE_GCODE_VIEWER_STATISTICS
@@ -4418,7 +4528,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     const int  dock_width = get_dock_width(canvas_width);
     const bool docked     = dock_width > 0;
     const bool gcode_docked = docked && wxGetApp().show_gcode_window() && m_sequential_view.gcode_window.has_content() && !m_no_render_path;
-    const float dock_legend_height = gcode_docked ? std::round(0.58f * float(canvas_height)) : float(canvas_height);
+    const float dock_legend_height = gcode_docked ? std::round(0.64f * float(canvas_height)) : float(canvas_height);
     if (docked) {
         imgui.set_next_window_pos(float(canvas_width - dock_width), 0.0f, ImGuiCond_Always, 0.0f, 0.0f);
         imgui.set_next_window_size(float(dock_width), dock_legend_height, ImGuiCond_Always);
@@ -4434,6 +4544,13 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));
     ImGui::SetNextWindowBgAlpha(docked ? 1.0f : 0.8f);
+    const DockPalette pal = dock_palette(wxGetApp().dark_mode());
+    int dock_colors = 0;
+    if (docked) {
+        dock_colors = push_dock_palette(pal);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        m_dock_style_active = true;
+    }
     const float max_height = 0.75f * static_cast<float>(cnv_size.get_height());
     const float child_height = 0.3333f * max_height;
     if (docked)
@@ -4706,8 +4823,42 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         return ret;
     };
 
-    //BBS display Color Scheme
-    ImGui::Dummy({ window_padding, window_padding });
+    // ui-next: geometry of the docked column (screen coordinates)
+    const float dk_pad   = 12.0f * m_scale;
+    const float dk_left  = ImGui::GetWindowPos().x + dk_pad;
+    const float dk_right = ImGui::GetWindowPos().x + float(dock_width) - dk_pad - (docked && ImGui::GetCurrentWindow()->ScrollbarY ? ImGui::GetStyle().ScrollbarSize : 0.0f);
+    // icon button drawn with the draw list (the font icons are white-only)
+    auto dock_icon_button = [this, &pal](const char* id, const std::string& tooltip, float size, const std::function<void(ImDrawList*, ImVec2, ImVec2, ImU32)>& draw) {
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        const bool   clicked = ImGui::InvisibleButton(id, ImVec2(size, size));
+        ImDrawList*  dl = ImGui::GetWindowDrawList();
+        if (ImGui::IsItemHovered()) {
+            dl->AddRectFilled(p0, ImVec2(p0.x + size, p0.y + size), ImGui::GetColorU32(pal.hover), 4.0f * m_scale);
+            ImGui::SetTooltip("%s", tooltip.c_str());
+        }
+        const float m = 0.25f * size;
+        draw(dl, ImVec2(p0.x + m, p0.y + m), ImVec2(p0.x + size - m, p0.y + size - m), ImGui::GetColorU32(pal.text));
+        return clicked;
+    };
+    auto draw_dock_icon = [this](bool to_float) {
+        return [this, to_float](ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col) {
+            dl->AddRect(a, b, col, 2.0f * m_scale, 0, 1.2f * m_scale);
+            if (to_float) // a window floating inside the frame
+                dl->AddRectFilled(ImVec2(a.x + 0.35f * (b.x - a.x), a.y + 0.35f * (b.y - a.y)), ImVec2(b.x - 2.0f * m_scale, b.y - 2.0f * m_scale), col, 1.0f * m_scale);
+            else // a column docked at the right edge
+                dl->AddRectFilled(ImVec2(a.x + 0.62f * (b.x - a.x), a.y), b, col, 2.0f * m_scale);
+        };
+    };
+    auto draw_code_icon = [this](ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col) {
+        const float t = 1.3f * m_scale, cy = 0.5f * (a.y + b.y), w = b.x - a.x;
+        dl->AddLine(ImVec2(a.x + 0.30f * w, a.y + 0.15f * w), ImVec2(a.x, cy), col, t);
+        dl->AddLine(ImVec2(a.x, cy), ImVec2(a.x + 0.30f * w, b.y - 0.15f * w), col, t);
+        dl->AddLine(ImVec2(b.x - 0.30f * w, a.y + 0.15f * w), ImVec2(b.x, cy), col, t);
+        dl->AddLine(ImVec2(b.x, cy), ImVec2(b.x - 0.30f * w, b.y - 0.15f * w), col, t);
+        dl->AddLine(ImVec2(a.x + 0.58f * w, a.y), ImVec2(a.x + 0.42f * w, b.y), col, t);
+    };
+
+    float predictable_icon_pos = 0.0f;
     if (docked) {
         // ui-next: headline numbers - total time, filament weight and cost (cost only when the filaments have a price)
         const PrintStatistics& ps_head = wxGetApp().plater()->get_partplate_list().get_current_fff_print().print_statistics();
@@ -4721,30 +4872,69 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
             ::sprintf(buf, "%.2f", ps_head.total_cost);
             cards.push_back({ _u8L("Cost"), buf });
         }
-        const float pad    = window_padding * 3;
-        const float gap    = 6.0f * m_scale;
-        const float line_h = ImGui::GetTextLineHeight();
-        const float card_h = 2.0f * line_h + 14.0f * m_scale;
-        const float avail  = float(dock_width) - 2.0f * pad;
-        const float card_w = (avail - gap * float(cards.size() - 1)) / float(cards.size());
-        ImVec2 origin(ImGui::GetWindowPos().x + pad, ImGui::GetCursorScreenPos().y + window_padding);
-        const ImU32 card_bg  = ImGui::GetColorU32(ImGuiCol_FrameBg);
-        const ImU32 muted    = ImGui::GetColorU32(ImGuiCol_Text, 0.65f);
-        const ImU32 text_col = ImGui::GetColorU32(ImGuiCol_Text);
+        ImFont*     font     = ImGui::GetFont();
+        const float label_sz = font->FontSize * 0.86f;
+        const float value_sz = font->FontSize * 1.32f;
+        const float inner    = 10.0f * m_scale;
+        const float gap      = 8.0f * m_scale;
+        const float card_h   = inner * 2.0f + label_sz + 4.0f * m_scale + value_sz;
+        const float avail    = dk_right - dk_left;
+        const float card_w   = (avail - gap * float(cards.size() - 1)) / float(cards.size());
+        const ImVec2 origin(dk_left, ImGui::GetWindowPos().y + dk_pad - ImGui::GetScrollY());
         for (size_t i = 0; i < cards.size(); ++i) {
-            ImVec2 p0(origin.x + float(i) * (card_w + gap), origin.y);
-            draw_list->AddRectFilled(p0, ImVec2(p0.x + card_w, p0.y + card_h), card_bg, 6.0f * m_scale);
-            draw_list->AddText(ImVec2(p0.x + 8.0f * m_scale, p0.y + 6.0f * m_scale), muted, cards[i].first.c_str());
+            const ImVec2 p0(origin.x + float(i) * (card_w + gap), origin.y);
+            draw_list->AddRectFilled(p0, ImVec2(p0.x + card_w, p0.y + card_h), ImGui::GetColorU32(pal.card), 8.0f * m_scale);
+            const std::string label = dock_ellipsize(cards[i].first, card_w - 2 * inner);
+            draw_list->AddText(font, label_sz, ImVec2(p0.x + inner, p0.y + inner), ImGui::GetColorU32(pal.muted), label.c_str());
             const bool bold = imgui.push_bold_font();
-            ImFont* value_font = ImGui::GetFont();
-            draw_list->AddText(value_font, value_font->FontSize, ImVec2(p0.x + 8.0f * m_scale, p0.y + 8.0f * m_scale + line_h), text_col, cards[i].second.c_str());
+            ImFont* vf = ImGui::GetFont();
+            draw_list->AddText(vf, value_sz, ImVec2(p0.x + inner, p0.y + inner + label_sz + 4.0f * m_scale), ImGui::GetColorU32(pal.text), cards[i].second.c_str());
             if (bold)
                 imgui.pop_bold_font();
         }
-        ImGui::Dummy({ avail, card_h + 2.0f * window_padding });
-    }
+        ImGui::SetCursorScreenPos(ImVec2(dk_left, origin.y + card_h + 12.0f * m_scale));
+
+        // "colour by" selector + G-code window toggle + float button
+        const float btn = ImGui::GetFrameHeight();
+        push_combo_style();
+        const float combo_w = avail - 2.0f * (btn + 4.0f * m_scale);
+        ImGui::SetNextItemWidth(combo_w + 2.0f * btn); // BBLBeginCombo subtracts two arrow widths
+        const char* view_type_value = view_type_items_str[m_view_type_sel].c_str();
+        if (ImGui::BBLBeginCombo("##colour_by", view_type_value, ImGuiComboFlags_HeightLargest)) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+            for (int i = 0; i < view_type_items_str.size(); i++) {
+                const bool is_selected = (m_view_type_sel == i);
+                if (ImGui::BBLSelectable(view_type_items_str[i].c_str(), is_selected)) {
+                    m_view_type_sel = i;
+                    set_view_type(view_type_items[m_view_type_sel]);
+                    reset_visible(view_type_items[m_view_type_sel]);
+                    refresh_render_paths(false, false);
+                    update_moves_slider();
+                    wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
+                }
+                if (is_selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopStyleVar(1);
+            ImGui::EndCombo();
+        }
+        pop_combo_style();
+        ImGui::SameLine(0, 0);
+        ImGui::SetCursorScreenPos(ImVec2(dk_right - 2.0f * btn - 4.0f * m_scale, ImGui::GetCursorScreenPos().y));
+        if (dock_icon_button("##gcode_toggle", _u8L("Show G-code window"), btn, draw_code_icon)) {
+            wxGetApp().toggle_show_gcode_window();
+            wxGetApp().plater()->get_current_canvas3D()->post_event(SimpleEvent(wxEVT_PAINT));
+        }
+        ImGui::SameLine(0, 4.0f * m_scale);
+        if (dock_icon_button("##dock_toggle", _u8L("Float panels over the view"), btn, draw_dock_icon(true)))
+            set_legend_docked(false);
+        ImGui::SetCursorScreenPos(ImVec2(dk_left, ImGui::GetCursorScreenPos().y + 6.0f * m_scale));
+        predictable_icon_pos = dk_right - ImGui::GetWindowPos().x - 16.0f * m_scale;
+    } else {
+    //BBS display Color Scheme
     ImGui::Dummy({ window_padding, window_padding });
-    ImGui::SameLine(docked ? window_padding * 3 : window_padding * 2); // ORCA Ignores item spacing to get perfect window margins since since this part uses dummies for window padding
+    ImGui::Dummy({ window_padding, window_padding });
+    ImGui::SameLine(window_padding * 2); // ORCA Ignores item spacing to get perfect window margins since since this part uses dummies for window padding
     std::wstring btn_name;
     if (m_fold)
         btn_name = ImGui::UnfoldButtonIcon;
@@ -4758,13 +4948,11 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f * m_scale);                       // ORCA Match button style with combo box
 
     float button_width = 16 * m_scale + calc_padding * 2;                                   // ORCA match buttons height with combo box
-    if (!docked) {
     if (ImGui::Button(into_u8(btn_name).c_str(), ImVec2(button_width, button_width))) {
         m_fold = !m_fold;
     }
 
     ImGui::SameLine();
-    }
     const wchar_t gCodeToggle = ImGui::gCodeButtonIcon;
     if (ImGui::Button(into_u8(gCodeToggle).c_str(), ImVec2(button_width, button_width))) {
         wxGetApp().toggle_show_gcode_window();
@@ -4822,9 +5010,10 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     pop_combo_style();
     ImGui::SameLine(0, window_padding);               // ORCA Without (0,window_padding) it adds unnecessary item spacing after combo box
                                                       // ORCA predictable_icon_pos helpful when window size determined by combo box.
-    float predictable_icon_pos = ImGui::GetCursorPosX() - icon_size - window_padding - ImGui::GetStyle().ItemSpacing.x - 1.f * m_scale; // 1 for border
+    predictable_icon_pos = ImGui::GetCursorPosX() - icon_size - window_padding - ImGui::GetStyle().ItemSpacing.x - 1.f * m_scale; // 1 for border
     ImGui::Dummy({ window_padding, window_padding });
     ImGui::Dummy({ window_padding, window_padding }); // ORCA Matches top-bottom window paddings
+    }
     float window_width = ImGui::GetWindowWidth();     // ORCA Store window width
 
     if (m_fold && !docked) {
@@ -4940,8 +5129,10 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
 
 
     // extrusion paths section -> title
+    if (!(docked && m_view_type == EViewType::FeatureType)) {
     ImGui::Dummy({ window_padding, window_padding });
     ImGui::SameLine();
+    }
     switch (m_view_type)
     {
     case EViewType::FeatureType:
@@ -4981,9 +5172,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
 
         // ORCA use % symbol for percentage and use "Usage" for "Used filaments"
         if (docked) {
-            // ui-next: the narrow docked column shows name, time and share; usage stays in the floating legend
-            offsets = calculate_offsets({ {_u8L("Line Type"), labels}, {_u8L("Time"), times}, {"%", percents}, {_u8L("Display"), {""}}}, icon_size);
-            append_headers({{_u8L("Line Type"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Display"), offsets[3]}});
+            // ui-next: headers and rows are drawn by the docked list below (fixed columns)
         } else {
         offsets = calculate_offsets({ {_u8L("Line Type"), labels}, {_u8L("Time"), times}, {"%", percents}, {"", used_filaments_length}, {"", used_filaments_weight}, {_u8L("Display"), {""}}}, icon_size);
         append_headers({{_u8L("Line Type"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Usage"), offsets[3]}, {_u8L("Display"), offsets[5]}});
@@ -5092,29 +5281,128 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     {
     case EViewType::FeatureType:
     {
-        if (docked && time_mode.time > 0.0f) {
-            // ui-next: stacked bar with the time share of each line type
+        if (docked) {
+            // ui-next: docked list with fixed columns - colour, name (shortened if needed), time and share
+            // right-aligned, visibility eye in one column. Long (e.g. Portuguese) names never move the columns.
+            ImDrawList* dl      = ImGui::GetWindowDrawList();
+            const float line_h  = ImGui::GetTextLineHeight();
+            const float row_h   = line_h + 7.0f * m_scale;
+            const float sq      = 10.0f * m_scale;
+            const float eye_w   = 16.0f * m_scale;
+            const float x_eye   = dk_right - eye_w;
+            const float x_pct   = x_eye - 14.0f * m_scale;                                // right edge of "%"
+            const float x_time  = x_pct - ImGui::CalcTextSize("100.0").x - 14.0f * m_scale; // right edge of time
+            const float x_name  = dk_left + sq + 8.0f * m_scale;
+            const float name_w  = x_time - ImGui::CalcTextSize("00h00m").x - 10.0f * m_scale - x_name;
+            const ImU32 col_text  = ImGui::GetColorU32(pal.text);
+            const ImU32 col_muted = ImGui::GetColorU32(pal.muted);
+
+            auto text_right = [&](float right, float y, const std::string& t, ImU32 col) {
+                dl->AddText(ImVec2(right - ImGui::CalcTextSize(t.c_str()).x, y), col, t.c_str());
+            };
+            auto row = [&](const std::string& id, const ColorRGBA& color, const std::string& name, const std::string& time,
+                           const std::string& pct, bool visible, const std::function<void()>& on_click) {
+                const ImVec2 p0(dk_left - 6.0f * m_scale, ImGui::GetCursorScreenPos().y);
+                ImGui::SetCursorScreenPos(p0);
+                const bool clicked = ImGui::InvisibleButton(id.c_str(), ImVec2(dk_right - dk_left + 12.0f * m_scale, row_h));
+                const bool hovered = ImGui::IsItemHovered();
+                if (hovered)
+                    dl->AddRectFilled(p0, ImVec2(p0.x + dk_right - dk_left + 12.0f * m_scale, p0.y + row_h), ImGui::GetColorU32(pal.hover), 4.0f * m_scale);
+                const float ty = p0.y + 0.5f * (row_h - line_h);
+                ColorRGBA c = color;
+                if (!visible) c.a(0.35f);
+                const float sy = p0.y + 0.5f * (row_h - sq);
+                dl->AddRectFilled(ImVec2(dk_left, sy), ImVec2(dk_left + sq, sy + sq), ImGuiWrapper::to_ImU32(c), 2.0f * m_scale);
+                // outline keeps white / very light swatches visible on the light background
+                dl->AddRect(ImVec2(dk_left, sy), ImVec2(dk_left + sq, sy + sq), ImGui::GetColorU32(pal.border), 2.0f * m_scale);
+                bool cut = false;
+                const std::string shown = dock_ellipsize(name, name_w, &cut);
+                const ImU32 tc = visible ? col_text : col_muted;
+                dl->AddText(ImVec2(x_name, ty), tc, shown.c_str());
+                if (!time.empty()) text_right(x_time, ty, time, visible ? col_text : col_muted);
+                if (!pct.empty())  text_right(x_pct, ty, pct, col_muted);
+                const std::string eye = into_u8(visible ? ImGui::VisibleIcon : ImGui::HiddenIcon);
+                dl->AddText(ImVec2(x_eye, p0.y + 0.5f * (row_h - ImGui::CalcTextSize(eye.c_str()).y)), IM_COL32_WHITE, eye.c_str());
+                if (hovered && cut)
+                    ImGui::SetTooltip("%s", name.c_str());
+                if (clicked)
+                    on_click();
+            };
+
+            // stacked bar with the time share of each line type
             float total = 0.0f;
             for (ExtrusionRole role : m_roles)
                 if (role < erCount)
                     total += role_time_and_percent(role).first;
             if (total > 0.0f) {
-                const float  pad = window_padding * 3;
                 const float  bar_h = 8.0f * m_scale;
-                const float  bar_w = float(dock_width) - 2.0f * pad;
-                const ImVec2 p0(ImGui::GetWindowPos().x + pad, ImGui::GetCursorScreenPos().y + 2.0f * m_scale);
-                float x = p0.x;
+                const float  bar_w = dk_right - dk_left;
+                const ImVec2 b0(dk_left, ImGui::GetCursorScreenPos().y + 2.0f * m_scale);
+                dl->AddRectFilled(b0, ImVec2(b0.x + bar_w, b0.y + bar_h), ImGui::GetColorU32(pal.card), 3.0f * m_scale);
+                float x = b0.x;
                 for (ExtrusionRole role : m_roles) {
                     if (role >= erCount)
                         continue;
                     const float w = bar_w * role_time_and_percent(role).first / total;
                     if (w <= 0.0f)
                         continue;
-                    draw_list->AddRectFilled(ImVec2(x, p0.y), ImVec2(std::min(x + w, p0.x + bar_w), p0.y + bar_h), ImGuiWrapper::to_ImU32(Extrusion_Role_Colors[static_cast<unsigned int>(role)]));
+                    dl->AddRectFilled(ImVec2(x, b0.y), ImVec2(std::min(x + w, b0.x + bar_w), b0.y + bar_h), ImGuiWrapper::to_ImU32(Extrusion_Role_Colors[static_cast<unsigned int>(role)]));
                     x += w;
                 }
-                ImGui::Dummy({ bar_w, bar_h + 4.0f * m_scale });
+                ImGui::SetCursorScreenPos(ImVec2(dk_left, b0.y + bar_h + 10.0f * m_scale));
             }
+
+            // column headers
+            {
+                const float y = ImGui::GetCursorScreenPos().y;
+                const bool bold = imgui.push_bold_font();
+                dl->AddText(ImVec2(dk_left, y), col_text, _u8L("Line Type").c_str());
+                if (bold) imgui.pop_bold_font();
+                text_right(x_time, y, _u8L("Time"), col_muted);
+                text_right(x_pct, y, "%", col_muted);
+                dl->AddLine(ImVec2(dk_left, y + line_h + 5.0f * m_scale), ImVec2(dk_right, y + line_h + 5.0f * m_scale), ImGui::GetColorU32(pal.border));
+                ImGui::SetCursorScreenPos(ImVec2(dk_left, y + line_h + 8.0f * m_scale));
+            }
+
+            for (size_t i = 0; i < m_roles.size(); ++i) {
+                ExtrusionRole role = m_roles[i];
+                if (role >= erCount)
+                    continue;
+                const bool visible = is_visible(role);
+                row("##role" + std::to_string(i), Extrusion_Role_Colors[static_cast<unsigned int>(role)], labels[i], times[i],
+                    percents[i] == "0" ? "" : percents[i], visible, [this, role, visible]() {
+                        m_extrusions.role_visibility_flags = visible ? m_extrusions.role_visibility_flags & ~(1 << role) : m_extrusions.role_visibility_flags | (1 << role);
+                        refresh_render_paths(false, false);
+                        update_moves_slider();
+                        wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
+                    });
+            }
+            // travel / retract / seams ... (same toggles as the floating legend)
+            ImGui::SetCursorScreenPos(ImVec2(dk_left, ImGui::GetCursorScreenPos().y + 6.0f * m_scale));
+            for (EMoveType type : options_items) {
+                ColorRGBA   color;
+                std::string label;
+                switch (type) {
+                case EMoveType::Travel:      color = Travel_Colors[0]; label = _u8L("Travel"); break;
+                case EMoveType::Seam:        color = Options_Colors[(int)EOptionsColors::Seams]; label = _u8L("Seams"); break;
+                case EMoveType::Retract:     color = Options_Colors[(int)EOptionsColors::Retractions]; label = _u8L("Retract"); break;
+                case EMoveType::Unretract:   color = Options_Colors[(int)EOptionsColors::Unretractions]; label = _u8L("Unretract"); break;
+                case EMoveType::Tool_change: color = Options_Colors[(int)EOptionsColors::ToolChanges]; label = _u8L("Filament Changes"); break;
+                case EMoveType::Wipe:        color = Wipe_Color; label = _u8L("Wipe"); break;
+                default: continue;
+                }
+                const bool visible = m_buffers[buffer_id(type)].visible;
+                const bool travel  = type == EMoveType::Travel;
+                row("##opt" + std::to_string(int(type)), color, label, travel ? travel_time : "", travel && travel_percent != "0" ? travel_percent : "",
+                    visible, [this, type]() {
+                        m_buffers[buffer_id(type)].visible = !m_buffers[buffer_id(type)].visible;
+                        refresh_render_paths(false, false);
+                        update_moves_slider();
+                        wxGetApp().plater()->get_current_canvas3D()->set_as_dirty();
+                    });
+            }
+            ImGui::Dummy(ImVec2(0.0f, 4.0f * m_scale));
+            break;
         }
         for (size_t i = 0; i < m_roles.size(); ++i) {
             ExtrusionRole role = m_roles[i];
@@ -5125,10 +5413,8 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
             columns_offsets.push_back({ labels[i], offsets[0] });
             columns_offsets.push_back({ times[i], offsets[1] });
             columns_offsets.push_back({percents[i], offsets[2]});
-            if (!docked) {
             columns_offsets.push_back({used_filaments_length[i], offsets[3]});
             columns_offsets.push_back({used_filaments_weight[i], offsets[4]});
-            }
             append_item(EItemType::Rect, Extrusion_Role_Colors[static_cast<unsigned int>(role)], columns_offsets,
                 true, offsets.back(), visible, [this, role, visible]() {
                     m_extrusions.role_visibility_flags = visible ? m_extrusions.role_visibility_flags & ~(1 << role) : m_extrusions.role_visibility_flags | (1 << role);
@@ -5863,13 +6149,38 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
 
     legend_height = ImGui::GetCurrentWindow()->Size.y;
     ImGui::Dummy({ window_padding, window_padding});
+    if (docked) {
+        // subtle separator between the viewport and the column
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 wp = ImGui::GetWindowPos();
+        dl->PushClipRectFullScreen();
+        dl->AddLine(ImVec2(wp.x + 0.5f, wp.y), ImVec2(wp.x + 0.5f, wp.y + ImGui::GetWindowHeight()), ImGui::GetColorU32(pal.border), 1.0f);
+        dl->PopClipRect();
+    }
     imgui.end();
-    ImGui::PopStyleColor(6);
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(6 + dock_colors);
+    ImGui::PopStyleVar(docked ? 3 : 2);
+    m_dock_style_active = false;
 }
 
 void GCodeViewer::push_combo_style()
 {
+    if (m_dock_style_active) {
+        // ui-next: docked column - combo in the column's palette
+        const DockPalette p = dock_palette(wxGetApp().dark_mode());
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f * m_scale);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f * m_scale);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0, 8.0));
+        ImGui::PushStyleColor(ImGuiCol_Button, p.frame);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, p.hover);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, p.frame);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, p.hover);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bg);
+        ImGui::PushStyleColor(ImGuiCol_BorderActive, p.accent);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, p.hover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, p.active);
+        return;
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f * m_scale); // ORCA scale rounding
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f * m_scale); // ORCA scale frame size
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0,8.0));

@@ -16165,3 +16165,6 @@ msgstr ""
 msgid "Dock panels on the right"
 msgstr ""
 
+msgid "Hide G-code window"
+msgstr ""
+
