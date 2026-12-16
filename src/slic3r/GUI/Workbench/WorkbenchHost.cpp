@@ -9,6 +9,8 @@
 #include "slic3r/Utils/Http.hpp"
 
 #include <boost/algorithm/string.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/log/trivial.hpp>
 #include <boost/nowide/fstream.hpp>
@@ -730,22 +732,60 @@ void WorkbenchHost::handle_lan_proxy(const std::string &rest, const HttpRequest 
     std::string path;
     for (size_t i = 2; i < parts.size(); ++i)
         path += "/" + Http::url_encode(parts[i]);
-    std::string url = "http://" + host + ":" + std::to_string(port) + (path.empty() ? "/" : path) + (req.query.empty() ? "" : "?" + req.query);
-    auto        http = req.method == "GET" ? Http::get(url) : Http::post(url);
-    http.timeout_connect(10).timeout_max(30).size_limit(1024 * 1024);
-    http.on_complete([respond](std::string body, unsigned status) {
+    std::string target = (path.empty() ? std::string("/") : path) + (req.query.empty() ? "" : "?" + req.query);
+    // Plain HTTP/1.1 client on the network thread (exact empty POST, never a system proxy).
+    namespace beast = boost::beast;
+    namespace bhttp = boost::beast::http;
+    struct Op
+    {
+        asio::ip::tcp::resolver                 resolver;
+        beast::tcp_stream                       stream;
+        bhttp::request<bhttp::string_body>      rq;
+        beast::flat_buffer                      buf;
+        bhttp::response<bhttp::string_body>     rs;
+        HttpResponderFn                         respond;
+        Op(asio::io_context &io) : resolver(io), stream(io) {}
+        void fail(const std::string &why)
+        {
             HttpResponse r;
-            r.status = int(status ? status : 200);
-            r.body   = std::move(body);
+            r.status = 502;
+            r.body   = json{{"code", -1}, {"msg", why}}.dump();
             respond(std::move(r));
-        })
-        .on_error([respond](std::string body, std::string err, unsigned status) {
-            HttpResponse r;
-            r.status = status ? int(status) : 502;
-            r.body   = body.empty() ? json{{"code", -1}, {"msg", err}}.dump() : body;
-            respond(std::move(r));
-        })
-        .perform();
+        }
+    };
+    auto op = std::make_shared<Op>(*m_io);
+    op->respond = respond;
+    op->rq      = bhttp::request<bhttp::string_body>(req.method == "GET" ? bhttp::verb::get : bhttp::verb::post, target, 11);
+    op->rq.set(bhttp::field::host, host + ":" + std::to_string(port));
+    op->rq.set(bhttp::field::user_agent, "AnycubicSlicerNext");
+    op->rq.set(bhttp::field::accept, "application/json");
+    op->rq.prepare_payload(); // Content-Length: 0 for the body-less POST
+    op->stream.expires_after(std::chrono::seconds(20));
+    op->resolver.async_resolve(host, std::to_string(port), [op](beast::error_code ec, asio::ip::tcp::resolver::results_type res) {
+        if (ec)
+            return op->fail("resolve: " + ec.message());
+        for (auto &e : res)
+            if (!is_lan_printer_address(e.endpoint().address().to_string()))
+                return op->fail("refused");
+        op->stream.async_connect(res, [op](beast::error_code ec, const asio::ip::tcp::endpoint &) {
+            if (ec)
+                return op->fail("connect: " + ec.message());
+            bhttp::async_write(op->stream, op->rq, [op](beast::error_code ec, size_t) {
+                if (ec)
+                    return op->fail("write: " + ec.message());
+                bhttp::async_read(op->stream, op->buf, op->rs, [op](beast::error_code ec, size_t) {
+                    if (ec && ec != bhttp::error::end_of_stream)
+                        return op->fail("read: " + ec.message());
+                    HttpResponse r;
+                    r.status = int(op->rs.result_int());
+                    r.body   = op->rs.body();
+                    beast::error_code ignore;
+                    op->stream.socket().shutdown(asio::ip::tcp::socket::shutdown_both, ignore);
+                    op->respond(std::move(r));
+                });
+            });
+        });
+    });
 }
 
 // ---- cloud REST proxy -------------------------------------------------------------------------------------------

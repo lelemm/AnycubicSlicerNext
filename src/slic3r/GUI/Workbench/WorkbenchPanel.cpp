@@ -2,6 +2,7 @@
 #include "WorkbenchHost.hpp"
 #include "CloudAccount.hpp"
 #include "CloudLogin.hpp"
+#include "NetPolicy.hpp"
 
 #include "libslic3r/PresetBundle.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
@@ -13,6 +14,15 @@
 
 #include <wx/sizer.h>
 #include <wx/utils.h>
+
+#if defined(__linux__)
+extern "C" {
+struct _WebKitWebView;
+struct _WebKitSettings;
+_WebKitSettings *webkit_web_view_get_settings(_WebKitWebView *);
+void             webkit_settings_set_enable_write_console_messages_to_stdout(_WebKitSettings *, int);
+}
+#endif
 
 namespace Slic3r { namespace GUI { namespace Workbench {
 
@@ -46,6 +56,12 @@ WorkbenchPanel::WorkbenchPanel(wxWindow *parent)
     sizer->Add(m_browser, wxSizerFlags().Expand().Proportion(1));
     SetSizer(sizer);
     m_browser->EnableAccessToDevTools(wxGetApp().app_config->get_bool("developer_mode"));
+#if defined(__linux__)
+    // Diagnostics: ACNEXT_WEBVIEW_CONSOLE=1 copies the page's console messages to stdout.
+    if (!env_or("ACNEXT_WEBVIEW_CONSOLE", "").empty())
+        webkit_settings_set_enable_write_console_messages_to_stdout(
+            webkit_web_view_get_settings(static_cast<_WebKitWebView *>(m_browser->GetNativeBackend())), 1);
+#endif
     m_browser->Bind(wxEVT_WEBVIEW_NAVIGATING, &WorkbenchPanel::on_navigating, this);
     m_browser->Bind(wxEVT_WEBVIEW_NEWWINDOW, &WorkbenchPanel::on_new_window, this);
 

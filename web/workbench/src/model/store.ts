@@ -274,6 +274,7 @@ export async function boot(language: string) {
     if (login.value.loggedIn) { await startCloudChannel(); loadCloudList(); } else for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
   });
   await initCloud(language, () => { login.value = { loggedIn: false, user: null, token: null }; });
+  cloudOffered.value = cloudAvailable();
   if (login.value.loggedIn && cloudAvailable()) {
     await startCloudChannel();
     await loadCloudList();
@@ -296,7 +297,8 @@ async function startCloudChannel() {
 
 /** Ask the host to open its sign-in dialog, or to sign out (only offered when the host provides the cloud). */
 export function accountAction(action: 'login' | 'logout') { host.post('account', action, {}).catch(() => undefined); }
-export const cloudOffered = () => cloudAvailable();
+/** True when the host provides the cloud (set at boot). */
+export const cloudOffered = ref(false);
 
 export async function select(key: string) {
   selectedKey.value = key;
