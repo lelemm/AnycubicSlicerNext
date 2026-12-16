@@ -38,9 +38,7 @@
     document.title = t("doc.title");
     document.querySelectorAll("[data-i18n]").forEach(function (el) { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll("[data-i18n-ph]").forEach(function (el) { el.placeholder = t(el.dataset.i18nPh); });
-    document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
-      el.title = t(el.dataset.i18nTitle); el.setAttribute("aria-label", el.title);
-    });
+    document.querySelectorAll("[data-i18n-title]").forEach(function (el) { el.setAttribute("aria-label", t(el.dataset.i18nTitle)); });
   }
 
   /* ---------------- theme ---------------- */
@@ -129,7 +127,7 @@
     card.setAttribute("role", "listitem");
     card.tabIndex = 0;
     card.dataset.path = p.path;
-    card.title = p.path + "\n" + (p.time ? t("card.modified", { date: fullTime(p.time) }) : t("card.missing"));
+    card.setAttribute("aria-label", p.name);
 
     var th = document.createElement("div"); th.className = "thumb";
     if (p.image) {
@@ -140,7 +138,7 @@
 
     var more = document.createElement("button");
     more.type = "button"; more.className = "more";
-    more.title = t("card.menu", { name: p.name }); more.setAttribute("aria-label", more.title);
+    more.setAttribute("aria-label", t("card.menu", { name: p.name }));
     more.setAttribute("aria-haspopup", "menu");
     more.appendChild(svgIcon("i-dots"));
     more.addEventListener("click", function (e) {
@@ -158,6 +156,8 @@
     card._project = p;
 
     card.addEventListener("click", function () { openProject(p); });
+    card.addEventListener("mouseenter", function () { scheduleTip(card, p); });
+    card.addEventListener("mouseleave", hideTip);
     card.addEventListener("keydown", function (e) {
       if (e.target !== card) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProject(p); }
@@ -208,7 +208,7 @@
     });
   }
 
-  function openProject(p) { closeMenu(); send("homepage_open_recentfile", { path: p.path }); }
+  function openProject(p) { closeMenu(); hideTip(); send("homepage_open_recentfile", { path: p.path }); }
   function revealProject(p) { send("homepage_explore_recentfile", { path: p.path }); }
   function removeProject(p) {
     projects = projects.filter(function (x) { return x.path !== p.path; });
@@ -222,6 +222,25 @@
     send("homepage_delete_all_recentfile");
   }
 
+  /* ---------------- hover details (full path + exact date) ---------------- */
+  var tipTimer = 0;
+  function scheduleTip(card, p) {
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(function () { if ($("menu").hidden) showTip(card, p); }, 550);
+  }
+  function hideTip() { clearTimeout(tipTimer); $("tip").hidden = true; }
+  function showTip(card, p) {
+    var tip = $("tip");
+    $("tipPath").textContent = p.path;
+    $("tipDate").textContent = p.time ? t("card.modified", { date: fullTime(p.time) }) : t("card.missing");
+    tip.hidden = false;
+    var r = card.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    tip.style.left = left + "px"; tip.style.top = top + "px";
+  }
+
   /* ---------------- menus ---------------- */
   var menuOwner = null, menuReturnFocus = null;
   function closeMenu() {
@@ -232,7 +251,7 @@
     menuOwner = null;
   }
   function showMenu(items, x, y, alignRight, owner) {
-    closeMenu();
+    closeMenu(); hideTip();
     var m = $("menu");
     items.forEach(function (it) {
       if (it === "-") { m.appendChild(document.createElement("hr")); return; }
@@ -363,9 +382,13 @@
     document.addEventListener("contextmenu", function (e) { if (!e.target.closest(".card")) { e.preventDefault(); closeMenu(); } });
     var lastW = window.innerWidth;
     window.addEventListener("resize", function () { if (window.innerWidth !== lastW) { lastW = window.innerWidth; closeMenu(); } });
-    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("scroll", function () { closeMenu(); hideTip(); }, true);
     window.addEventListener("focus", applyTheme);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) { applyTheme(); refreshTimes(); } });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { hideTip(); closeMenu(); } else { applyTheme(); refreshTimes(); }
+    });
+    window.addEventListener("blur", hideTip);
+    document.addEventListener("mouseleave", hideTip);
     setInterval(refreshTimes, 60000);
 
     send("get_login_info");
