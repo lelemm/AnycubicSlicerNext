@@ -570,7 +570,7 @@ void ProcessQuickView::rebuild_changes()
         auto *row   = new wxPanel(m_changes_list);
         row->SetBackgroundColour(*wxWHITE);
         auto *rs    = new wxBoxSizer(wxHORIZONTAL);
-        auto *name  = new wxStaticText(row, wxID_ANY, SettingsHints::option_label(key), wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+        auto *name  = new wxStaticText(row, wxID_ANY, SettingsHints::option_label_unambiguous(key), wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
         name->SetFont(Label::Body_12);
         name->SetForegroundColour(wxColour("#262E30"));
         // fixed columns: old value right-aligned, arrow, new value left-aligned

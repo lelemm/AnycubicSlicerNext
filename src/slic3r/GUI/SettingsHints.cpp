@@ -148,6 +148,22 @@ wxString SettingsHints::option_label(const std::string &opt_key)
     return _(from_u8(def->full_label.empty() ? def->label : def->full_label));
 }
 
+wxString SettingsHints::option_label_unambiguous(const std::string &opt_key)
+{
+    const ConfigOptionDef *def = print_config_def.get(opt_key);
+    if (!def || !def->full_label.empty() || def->category.empty())
+        return option_label(opt_key);
+    static std::map<std::string, int> label_count;
+    if (label_count.empty())
+        for (const std::string &key : Preset::print_options())
+            if (const ConfigOptionDef *d = print_config_def.get(key); d && d->full_label.empty())
+                ++label_count[d->label];
+    auto it = label_count.find(def->label);
+    if (it == label_count.end() || it->second < 2)
+        return option_label(opt_key);
+    return wxString::Format("%s (%s)", option_label(opt_key), _(from_u8(def->category)));
+}
+
 wxString SettingsHints::format_value(const DynamicPrintConfig &config, const std::string &opt_key)
 {
     const ConfigOption    *opt = config.option(opt_key);

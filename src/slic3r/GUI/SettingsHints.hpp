@@ -56,6 +56,9 @@ public:
     static wxString format_value(const DynamicPrintConfig &config, const std::string &opt_key);
     // Localized label of an option, preferring the full label.
     static wxString option_label(const std::string &opt_key);
+    // Like option_label(), but when another process option has the same name (e.g. "Inner wall" is both a
+    // line width and a speed) the settings page is added, as the full tabs do: "Inner wall (Speed)".
+    static wxString option_label_unambiguous(const std::string &opt_key);
 
     void reload();
 
