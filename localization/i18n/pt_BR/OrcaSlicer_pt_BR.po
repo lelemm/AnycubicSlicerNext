@@ -19824,3 +19824,32 @@ msgstr ""
 
 #~ msgid "Printer local connection failed, please try again."
 #~ msgstr "Falha na conexão local da impressora, por favor tente novamente."
+
+# ui-next: track-b
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Search in settings"
+msgstr "Buscar nas configurações"
+
+msgid "Project details"
+msgstr "Detalhes do projeto"
+
+msgid "Show the project page"
+msgstr "Mostrar a página do projeto"
+
+msgid "Printer calibration"
+msgstr "Calibração da impressora"
+
+msgid "Open the printer calibration page"
+msgstr "Abrir a página de calibração da impressora"
+
+msgid "Show G-code window"
+msgstr "Mostrar janela de G-code"
+
+msgid "Float panels over the view"
+msgstr "Soltar os painéis sobre a vista"
+
+msgid "Dock panels on the right"
+msgstr "Fixar os painéis à direita"
+

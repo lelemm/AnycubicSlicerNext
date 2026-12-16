@@ -16136,3 +16136,32 @@ msgstr ""
 #: resources/data/hints.ini: [hint:Avoid warping]
 msgid "Avoid warping\nDid you know that when printing materials that are prone to warping such as ABS, appropriately increasing the heatbed temperature can reduce the probability of warping?"
 msgstr ""
+
+# ui-next: track-b
+msgid "Menu"
+msgstr ""
+
+msgid "Search in settings"
+msgstr ""
+
+msgid "Project details"
+msgstr ""
+
+msgid "Show the project page"
+msgstr ""
+
+msgid "Printer calibration"
+msgstr ""
+
+msgid "Open the printer calibration page"
+msgstr ""
+
+msgid "Show G-code window"
+msgstr ""
+
+msgid "Float panels over the view"
+msgstr ""
+
+msgid "Dock panels on the right"
+msgstr ""
+
