@@ -77,6 +77,34 @@ static std::string base64(const unsigned char *d, size_t n)
     return out;
 }
 
+// Where the sign-in is kept when the desktop has no secret service (no keyring running): a file in the app's
+// data folder that only the user can read. The token is not encrypted there.
+static fs::path session_file() { return fs::path(Slic3r::data_dir()) / "workbench" / "cloud-session.json"; }
+
+static bool write_session_file(const std::string &content)
+{
+    boost::system::error_code ec;
+    fs::path p = session_file();
+    fs::create_directories(p.parent_path(), ec);
+    {
+        boost::nowide::ofstream f(p.string(), std::ios::binary | std::ios::trunc); // create (or empty) it first
+        if (!f)
+            return false;
+    }
+    fs::permissions(p, fs::owner_read | fs::owner_write, ec); // restrict before the token goes in
+    if (ec)
+        return false;
+    boost::nowide::ofstream f(p.string(), std::ios::binary | std::ios::trunc);
+    f << content;
+    return bool(f);
+}
+
+static void remove_session_file()
+{
+    boost::system::error_code ec;
+    fs::remove(session_file(), ec);
+}
+
 CloudAccount::CloudAccount() = default;
 
 std::string CloudAccount::sign(const std::string &app_id, const std::string &app_secret, const std::string &ts, const std::string &nonce)
@@ -203,6 +231,13 @@ void CloudAccount::load()
                 user  = j.value("user", json::object());
             }
         }
+        if (token.empty()) { // no secret service: the sign-in is in the data folder
+            json j = json::parse(read_file(session_file()), nullptr, false);
+            if (j.is_object()) {
+                token = j.value("token", std::string());
+                user  = j.value("user", json::object());
+            }
+        }
     }
     std::lock_guard<std::mutex> lk(m_mutex);
     m_vendor = v;
@@ -301,13 +336,16 @@ void CloudAccount::set_login(const std::string &access_token, const json &user_i
     }
     wxSecretStore store = wxSecretStore::GetDefault();
     wxString      err;
-    if (store.IsOk(&err)) {
-        json j{{"token", access_token}, {"user", user_info}};
-        std::string who = user_info.value("email", std::string("account"));
-        if (!store.Save(SECRET_SERVICE, wxString::FromUTF8(who), wxSecretValue(wxString::FromUTF8(j.dump()))))
-            BOOST_LOG_TRIVIAL(warning) << "Workbench cloud: could not store the sign-in in the secret store; it lasts until exit";
-    } else
-        BOOST_LOG_TRIVIAL(warning) << "Workbench cloud: no secret store (" << err.ToStdString() << "); the sign-in lasts until exit";
+    json          j{{"token", access_token}, {"user", user_info}};
+    std::string   who   = user_info.value("email", std::string("account"));
+    bool          saved = store.IsOk(&err) &&
+                          store.Save(SECRET_SERVICE, wxString::FromUTF8(who), wxSecretValue(wxString::FromUTF8(j.dump())));
+    if (saved)
+        remove_session_file();
+    else if (write_session_file(j.dump()))
+        BOOST_LOG_TRIVIAL(info) << "Workbench cloud: no secret service; the sign-in is kept in the data folder (owner-only file)";
+    else
+        BOOST_LOG_TRIVIAL(warning) << "Workbench cloud: the sign-in could not be stored; it lasts until exit";
     notify();
 }
 
@@ -321,6 +359,7 @@ void CloudAccount::logout()
     wxSecretStore store = wxSecretStore::GetDefault();
     if (store.IsOk())
         store.Delete(SECRET_SERVICE);
+    remove_session_file();
     notify();
 }
 
