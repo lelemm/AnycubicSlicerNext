@@ -412,7 +412,7 @@ void OG_CustomCtrl::OnMotion(wxMouseEvent& event)
         key = key.substr(0, key.find('#'));
         wxRect label_rect = focusedLine->rect_label;
         label_rect.SetPosition(ClientToScreen(label_rect.GetPosition()));
-        hint_shown = SettingsHints::get().show_for_option(key, label_rect);
+        hint_shown = SettingsHints::get().show_for_option(key, label_rect, !focusedLine->og_line.label_path.empty());
     }
     if (!hint_shown)
         SettingsHints::get().hide();

@@ -28,16 +28,39 @@
     "title": "Preenchimento",
     "text": "Quanto do interior da peça é preenchido. 100% deixa a peça maciça.",
     "less": { "label": "Menos", "text": "Leve e rápido. Topos grandes podem ceder; pouca rigidez." },
-    "more": { "label": "Mais", "text": "Mais rígido e pesado. Acima de uns 40% o ganho de resistência fica pequeno." },
+    "more": { "label": "Mais", "text": "Mais rígido e pesado. Gasta mais tempo e filamento." },
     "usual": [10, 40]
   },
   "sparse_infill_pattern": {
     "title": "Padrão do preenchimento",
     "text": "O desenho usado por dentro da peça. Muda a resistência em cada direção e o tempo.",
     "options": [
-      ["gyroid", "resistência parecida em todas as direções; um pouco mais lento."],
+      ["rectilinear", "linhas paralelas que giram 90° a cada camada; simples e rápido."],
+      ["alignedrectilinear", "linhas paralelas na mesma direção em todas as camadas."],
+      ["zigzag", "linhas unidas em zigue-zague, com o mesmo arranjo de uma camada para outra."],
+      ["crosszag", "zigue-zague deslocado um pouco a cada camada, formando uma textura cruzada."],
+      ["lockedzag", "zigue-zague com uma faixa junto à superfície travada num esqueleto interno."],
+      ["line", "linhas retas que não se ligam umas às outras."],
       ["grid", "rápido e simples; as linhas se cruzam na mesma camada."],
-      ["honeycomb", "bem rígido; gasta mais tempo e filamento."]
+      ["triangles", "linhas em três direções formando triângulos; se cruzam na camada."],
+      ["tri-hexagon", "três direções formando triângulos e hexágonos; se cruzam na camada."],
+      ["cubic", "grade 3D de cubos; resistência parecida em todas as direções."],
+      ["adaptivecubic", "cúbico mais denso perto das superfícies e mais ralo no miolo; economiza material."],
+      ["quartercubic", "padrão 3D parecido com o cúbico; as linhas não se cruzam na camada."],
+      ["supportcubic", "cúbico denso só sob as superfícies de topo; economiza material."],
+      ["lightning", "galhos que só sustentam os topos; muito rápido e leve, pouca resistência."],
+      ["honeycomb", "bem rígido; gasta mais tempo e filamento."],
+      ["3dhoneycomb", "células 3D cujo formato muda com a altura; resistência em todas as direções."],
+      ["lateral-honeycomb", "favo de mel deitado; a inclinação vem do ângulo de saliência do preenchimento."],
+      ["lateral-lattice", "treliça de linhas inclinadas; ângulos definidos pelos ângulos da treliça lateral."],
+      ["crosshatch", "linhas retas que mudam de direção a cada poucas camadas, com camadas de transição; rápido."],
+      ["tpmsd", "superfície 3D suave (TPMS diamante); resistência parecida em todas as direções."],
+      ["tpmsfk", "superfície 3D suave do tipo TPMS Fischer–Koch."],
+      ["gyroid", "resistência parecida em todas as direções; um pouco mais lento."],
+      ["concentric", "voltas que seguem o contorno da peça."],
+      ["hilbertcurve", "caminho decorativo em fractal; lento."],
+      ["archimedeanchords", "padrão decorativo em espiral."],
+      ["octagramspiral", "espiral decorativa em forma de estrela."]
     ]
   },
   "enable_support": {
@@ -47,12 +70,16 @@
     "more": { "label": "Ligado", "text": "Segura saliências e pontes. Deixa marca onde encosta e gasta filamento e tempo." }
   },
   "brim_type": {
-    "title": "Brim",
+    "title": "Borda",
     "text": "Aba de uma camada em volta da base, para a peça não soltar da mesa.",
     "options": [
       ["auto_brim", "o fatiador calcula a largura pelo formato da base."],
-      ["no_brim", "base limpa; peças altas ou de base pequena podem descolar."],
-      ["outer_only", "segura cantos e reduz empenamento; precisa ser removido depois."]
+      ["brim_ears", "pequenas orelhas redondas só nos cantos vivos; pouco para limpar."],
+      ["painted", "borda só onde você pintou no modelo."],
+      ["outer_only", "segura cantos e reduz empenamento; precisa ser removido depois."],
+      ["inner_only", "borda só por dentro dos furos da base."],
+      ["outer_and_inner", "borda por fora e por dentro dos furos."],
+      ["no_brim", "base limpa; peças altas ou de base pequena podem descolar."]
     ]
   },
   "layer_height": {
@@ -65,7 +92,9 @@
     "title": "Posição da costura",
     "text": "Ponto onde cada volta da parede externa começa e termina. Sempre fica uma pequena marca.",
     "options": [
+      ["nearest", "começa cada volta perto de onde o bico já está; as marcas ficam em lugares variados."],
       ["aligned", "concentra a marca em uma linha vertical."],
+      ["aligned_back", "uma linha vertical, mantida para o lado de trás da peça."],
       ["back", "esconde a marca na parte de trás da peça."],
       ["random", "espalha a marca; sem linha, superfície levemente irregular."]
     ]
@@ -92,10 +121,1411 @@
   },
   "category:Multimaterial": {
     "title": "Multimaterial",
-    "text": "Troca de filamento durante a impressão: torre de purga, volume de limpeza e ordem de uso."
+    "text": "Troca de filamento durante a impressão: torre de preparo, volume de purga e ordem de uso."
   },
   "category:Others": {
     "title": "Outros",
-    "text": "Aderência à mesa (saia e brim), modos especiais como vaso e fuzzy skin, G-code e notas."
+    "text": "Aderência à mesa (saia e borda), modos especiais como vaso e textura difusa, G-code e notas."
+  },
+  "initial_layer_print_height": {
+    "text": "Altura só da primeira camada. Uma primeira camada um pouco mais grossa gruda melhor na mesa.",
+    "less": { "label": "Mais fina", "text": "Primeira camada mais fina; exige mesa bem nivelada e altura do bico precisa." },
+    "more": { "label": "Mais grossa", "text": "Gruda melhor e tolera mais uma mesa irregular. Precisa caber no que o bico consegue imprimir." }
+  },
+  "line_width": {
+    "text": "Largura de linha usada por todo elemento cuja largura própria está em 0. Em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Mais detalhe. Mais linhas para imprimir, mais tempo." },
+    "more": { "label": "Mais larga", "text": "Menos linhas, mais grossas, e impressão mais rápida. Menos detalhe fino." }
+  },
+  "initial_layer_line_width": {
+    "text": "Largura de linha na primeira camada. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Menos material prensado na mesa." },
+    "more": { "label": "Mais larga", "text": "Mais área de contato com a mesa, o que ajuda a aderência." }
+  },
+  "outer_wall_line_width": {
+    "text": "Largura de linha da parede externa, a que fica visível. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Detalhes mais nítidos por fora. Mais lento." },
+    "more": { "label": "Mais larga", "text": "Parede externa mais robusta e mais rápida. Detalhes pequenos ficam arredondados." }
+  },
+  "inner_wall_line_width": {
+    "text": "Largura de linha das paredes internas. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Paredes internas mais finas; mais passadas para imprimir." },
+    "more": { "label": "Mais larga", "text": "Paredes internas mais grossas em menos passadas." }
+  },
+  "top_surface_line_width": {
+    "text": "Largura de linha da superfície superior visível. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Topo mais fino e liso. Mais linhas, mais tempo." },
+    "more": { "label": "Mais larga", "text": "Topo mais rápido. As linhas ficam mais visíveis." }
+  },
+  "sparse_infill_line_width": {
+    "text": "Largura de linha do preenchimento esparso. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Linhas de preenchimento mais finas; mais passadas." },
+    "more": { "label": "Mais larga", "text": "Linhas mais grossas em menos passadas, em geral mais rápido." }
+  },
+  "internal_solid_infill_line_width": {
+    "text": "Largura de linha das camadas sólidas internas. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Linhas mais finas; mais passadas." },
+    "more": { "label": "Mais larga", "text": "Linhas mais grossas em menos passadas, em geral mais rápido." }
+  },
+  "support_line_width": {
+    "text": "Largura de linha dos suportes. 0 usa a largura padrão; em %, é relativa ao diâmetro do bico.",
+    "less": { "label": "Mais estreita", "text": "Suportes mais leves, mais fáceis de quebrar e tirar." },
+    "more": { "label": "Mais larga", "text": "Suportes mais firmes; mais material." }
+  },
+  "staggered_inner_seams": {
+    "text": "Desloca as costuras das paredes internas para trás conforme a profundidade, formando um zigue-zague em vez de uma pilha só.",
+    "less": { "label": "Desligado", "text": "As costuras internas seguem a regra normal de costura." },
+    "more": { "label": "Ligado", "text": "As costuras internas ficam deslocadas umas das outras, em zigue-zague." }
+  },
+  "seam_gap": {
+    "text": "Cada volta para um pouco antes do ponto de início, para a costura não estufar. Em %, é relativo ao diâmetro do bico.",
+    "less": { "label": "Vão menor", "text": "A volta fecha por completo; pode surgir um calombo na costura." },
+    "more": { "label": "Vão maior", "text": "Menos calombo, mas pode ficar um entalhe ou furo visível na costura." }
+  },
+  "seam_slope_type": {
+    "text": "A junta cachecol começa cada volta em rampa e a sobrepõe ao final. Deixa a costura menos visível e mais resistente.",
+    "options": [
+      ["none", "costura comum: a volta começa e termina num ponto."],
+      ["external", "junta cachecol só no contorno externo."],
+      ["all", "junta cachecol no contorno externo e nas paredes dos furos."]
+    ]
+  },
+  "seam_slope_conditional": {
+    "text": "Usa a junta cachecol só em voltas suaves, onde a costura comum não tem um canto vivo para se esconder.",
+    "less": { "label": "Desligado", "text": "Toda volta do tipo escolhido recebe a junta cachecol." },
+    "more": { "label": "Ligado", "text": "Voltas com cantos vivos mantêm a costura comum, escondida no canto; as suaves recebem o cachecol." }
+  },
+  "scarf_angle_threshold": {
+    "text": "Para o cachecol condicional: a volta só recebe junta cachecol se nenhum canto for mais fechado que este ângulo.",
+    "less": { "label": "Ângulo menor", "text": "Mais voltas contam como suaves e recebem cachecol." },
+    "more": { "label": "Ângulo maior", "text": "Só voltas bem redondas recebem cachecol; as outras ficam com costura comum." }
+  },
+  "scarf_overhang_threshold": {
+    "text": "Para o cachecol condicional: o cachecol só é usado se a parte saliente da volta ficar abaixo desta fração da largura da parede externa.",
+    "less": { "label": "Menor", "text": "O cachecol é evitado em mais voltas salientes." },
+    "more": { "label": "Maior", "text": "O cachecol também é usado em voltas mais salientes." }
+  },
+  "scarf_joint_speed": {
+    "text": "Velocidade de impressão da junta cachecol. Em %, é relativa à velocidade da parede; nunca passa da velocidade da própria parede.",
+    "less": { "label": "Mais lenta", "text": "Recomendado: um cachecol lento (abaixo de 100 mm/s) sai mais uniforme." },
+    "more": { "label": "Mais rápida", "text": "Ganha um pouco de tempo. Se ficar muito diferente da parede, ligue a suavização da extrusão." }
+  },
+  "seam_slope_start_height": {
+    "text": "Altura em que a rampa do cachecol começa, em mm ou em % da altura da camada. O padrão é 0."
+  },
+  "seam_slope_entire_loop": {
+    "text": "Espalha a rampa do cachecol por todo o comprimento da parede.",
+    "less": { "label": "Desligado", "text": "A rampa ocupa só o comprimento do cachecol." },
+    "more": { "label": "Ligado", "text": "A rampa percorre a volta inteira." }
+  },
+  "seam_slope_min_length": {
+    "text": "Comprimento da rampa do cachecol ao longo da parede. 0 desliga o cachecol.",
+    "less": { "label": "Mais curto", "text": "Rampa mais íngreme num trecho menor da parede." },
+    "more": { "label": "Mais longo", "text": "Rampa mais suave, espalhada por mais parede." }
+  },
+  "seam_slope_steps": {
+    "text": "Número mínimo de segmentos em que a rampa do cachecol é dividida.",
+    "less": { "label": "Menos", "text": "Rampa mais grosseira; menos linhas de G-code." },
+    "more": { "label": "Mais", "text": "Rampa mais suave; mais linhas de G-code." }
+  },
+  "scarf_joint_flow_ratio": {
+    "text": "Multiplica a quantidade de material depositada na junta cachecol.",
+    "less": { "label": "Menor", "text": "Menos material; pode corrigir um calombo na costura." },
+    "more": { "label": "Maior", "text": "Mais material; pode fechar um vão na costura." }
+  },
+  "seam_slope_inner_walls": {
+    "text": "Usa a junta cachecol também nas paredes internas.",
+    "less": { "label": "Desligado", "text": "Só as paredes escolhidas no tipo de cachecol recebem a junta." },
+    "more": { "label": "Ligado", "text": "As paredes internas também recebem junta cachecol." }
+  },
+  "role_based_wipe_speed": {
+    "text": "A limpeza é um movimento curto sobre a peça durante a retração, que tira o excesso do bico. Aqui se escolhe de onde vem a velocidade dela.",
+    "less": { "label": "Desligado", "text": "Toda limpeza usa o ajuste Velocidade de limpeza." },
+    "more": { "label": "Ligado", "text": "Cada limpeza usa a velocidade da linha recém-impressa, por exemplo a da parede externa." }
+  },
+  "wipe_speed": {
+    "text": "Velocidade do movimento de limpeza, usada quando a velocidade baseada na função está desligada. Em %, é relativa à velocidade de deslocamento."
+  },
+  "wipe_on_loops": {
+    "text": "Faz um pequeno movimento para dentro antes de o bico sair de uma volta fechada, para esconder a costura.",
+    "less": { "label": "Desligado", "text": "O bico sai da volta direto na costura." },
+    "more": { "label": "Ligado", "text": "Um pequeno movimento para dentro esconde o fim da volta." }
+  },
+  "wipe_before_external_loop": {
+    "text": "Para as ordens de parede Exterior/Interior e Interior/Exterior/Interior: o bico volta a extrudar um pouco por dentro do início da parede externa.",
+    "less": { "label": "Desligado", "text": "O bico volta a extrudar bem no início da parede externa." },
+    "more": { "label": "Ligado", "text": "Uma eventual bolha fica por dentro, escondida da superfície externa." }
+  },
+  "slice_closing_radius": {
+    "text": "Rachaduras no modelo mais estreitas que o dobro deste valor são fechadas ao fatiar.",
+    "less": { "label": "Menor", "text": "Mantém detalhes finos; rachaduras pequenas de uma malha com defeito podem ficar." },
+    "more": { "label": "Maior", "text": "Fecha rachaduras maiores, perdendo detalhe fino." }
+  },
+  "resolution": {
+    "text": "Os contornos são simplificados até esta tolerância antes de gerar o G-code.",
+    "less": { "label": "Menor", "text": "Curvas mais finas; fatiamento mais lento e G-code maior." },
+    "more": { "label": "Maior", "text": "G-code mais leve; curvas finas podem ficar facetadas." }
+  },
+  "enable_arc_fitting": {
+    "text": "Troca sequências de movimentos retos curtos por comandos de arco (G2/G3), dentro da tolerância da resolução.",
+    "less": { "label": "Desligado", "text": "Só movimentos retos. Recomendado no Klipper, que converte os arcos de volta em segmentos retos." },
+    "more": { "label": "Ligado", "text": "G-code menor com arcos, para firmwares que lidam bem com eles." }
+  },
+  "xy_hole_compensation": {
+    "text": "Aumenta ou diminui os furos em X-Y por este valor. Use quando as peças não encaixam.",
+    "less": { "label": "Negativo", "text": "Os furos saem menores." },
+    "more": { "label": "Positivo", "text": "Os furos saem maiores, por exemplo para pinos ou parafusos que não entram." }
+  },
+  "xy_contour_compensation": {
+    "text": "Aumenta ou diminui o contorno externo em X-Y por este valor. Use quando as peças não encaixam.",
+    "less": { "label": "Negativo", "text": "A peça sai menor na largura." },
+    "more": { "label": "Positivo", "text": "A peça sai maior na largura." }
+  },
+  "elefant_foot_compensation": {
+    "text": "Encolhe a primeira camada para anular o “pé de elefante”: a base que estufa para fora porque a primeira camada é prensada na mesa.",
+    "less": { "label": "Menor", "text": "A base pode estufar um pouco para fora." },
+    "more": { "label": "Maior", "text": "Base mais reta; demais deixa a borda de baixo menor que o desenho." }
+  },
+  "elefant_foot_compensation_layers": {
+    "text": "Número de camadas por onde a compensação se espalha: a primeira encolhe mais e as seguintes cada vez menos, até esta.",
+    "less": { "label": "Menos", "text": "Toda a correção fica bem na base." },
+    "more": { "label": "Mais", "text": "A correção diminui aos poucos ao longo de mais camadas." }
+  },
+  "precise_z_height": {
+    "text": "Ajusta a altura das últimas camadas para a peça terminar exatamente na altura do projeto. Experimental.",
+    "less": { "label": "Desligado", "text": "O topo pode diferir um pouco do projeto, porque as camadas vêm em passos inteiros." },
+    "more": { "label": "Ligado", "text": "As últimas camadas são ajustadas para chegar à altura exata." }
+  },
+  "hole_to_polyhole": {
+    "text": "Transforma furos verticais quase redondos em polígonos calculados pelo bico e pelo diâmetro do furo (polifuros).",
+    "less": { "label": "Desligado", "text": "Os furos saem como no modelo; furos redondos pequenos tendem a sair menores." },
+    "more": { "label": "Ligado", "text": "Furos redondos viram polifuros, que saem mais perto da medida nominal." }
+  },
+  "hole_to_polyhole_threshold": {
+    "text": "Quanto os pontos podem fugir de um círculo perfeito e ainda contar como furo redondo. Em mm ou % do raio.",
+    "less": { "label": "Menor", "text": "Só círculos bem definidos são convertidos." },
+    "more": { "label": "Maior", "text": "Círculos mais grosseiros, de malhas com poucos triângulos, também são detectados." }
+  },
+  "hole_to_polyhole_twisted": {
+    "text": "Gira o polifuro a cada camada.",
+    "less": { "label": "Desligado", "text": "Os cantos do polifuro ficam no mesmo lugar em todas as camadas." },
+    "more": { "label": "Ligado", "text": "O polifuro gira camada a camada." }
+  },
+  "ironing_type": {
+    "text": "Passar a ferro é passar o bico quente de novo sobre uma superfície plana, com pouquíssimo fluxo, para alisá-la. Aumenta o tempo de impressão.",
+    "options": [
+      ["no ironing", "sem passada extra."],
+      ["top", "passa em todas as superfícies superiores."],
+      ["topmost", "passa só na superfície mais alta da peça."],
+      ["solid", "passa em todas as camadas sólidas, inclusive internas; o mais lento."]
+    ]
+  },
+  "ironing_pattern": {
+    "text": "Caminho que o bico faz ao passar a ferro.",
+    "options": [
+      ["rectilinear", "linhas retas de vaivém."],
+      ["concentric", "voltas que seguem o contorno."]
+    ]
+  },
+  "ironing_flow": {
+    "text": "Material extrudado ao passar a ferro, relativo a uma camada normal.",
+    "less": { "label": "Menos", "text": "Pequenos vãos na superfície podem continuar abertos." },
+    "more": { "label": "Mais", "text": "Fecha vãos; demais deixa excesso de material na superfície." },
+    "usual": [8, 15]
+  },
+  "ironing_spacing": {
+    "text": "Distância entre as linhas do passar a ferro.",
+    "less": { "label": "Mais junto", "text": "Resultado mais liso; mais lento." },
+    "more": { "label": "Mais espaçado", "text": "Mais rápido; as linhas podem ficar visíveis." }
+  },
+  "ironing_inset": {
+    "text": "Distância mantida das bordas da superfície ao passar a ferro. 0 usa metade do diâmetro do bico.",
+    "less": { "label": "Menor", "text": "Passa mais perto das bordas." },
+    "more": { "label": "Maior", "text": "Deixa uma faixa maior sem passar." }
+  },
+  "ironing_angle": {
+    "text": "Direção das linhas do passar a ferro. Um valor negativo mantém a direção padrão."
+  },
+  "wall_generator": {
+    "text": "Como as paredes são distribuídas.",
+    "options": [
+      ["classic", "paredes de largura constante; pontos finos recebem preenchimento de vão."],
+      ["arachne", "paredes de largura variável, que se adaptam a áreas finas e afuniladas."]
+    ]
+  },
+  "wall_transition_angle": {
+    "text": "(Arachne) Em formas de cunha, o ângulo acima do qual não se cria parede central ao passar de um número par para ímpar de paredes.",
+    "less": { "label": "Menor", "text": "Menos paredes centrais, e mais curtas; pode deixar vãos ou excesso de material." },
+    "more": { "label": "Maior", "text": "Mais paredes centrais preenchem as cunhas." }
+  },
+  "wall_transition_filter_deviation": {
+    "text": "(Arachne) Margem que evita as paredes ficarem alternando entre uma a mais e uma a menos. Em % do diâmetro do bico.",
+    "less": { "label": "Menor", "text": "Larguras mais exatas, mas mais inícios, paradas e deslocamentos." },
+    "more": { "label": "Maior", "text": "Menos transições e deslocamentos; a largura varia mais, com risco de falta ou excesso de material." }
+  },
+  "wall_transition_length": {
+    "text": "(Arachne) Espaço usado para dividir ou juntar paredes onde a peça afina. Em % do diâmetro do bico."
+  },
+  "wall_distribution_count": {
+    "text": "(Arachne) Número de paredes, contadas a partir do centro, que dividem a variação de largura.",
+    "less": { "label": "Menos", "text": "As paredes externas mantêm a largura; a variação fica no centro." },
+    "more": { "label": "Mais", "text": "A variação se espalha por mais paredes, chegando mais perto do lado de fora." }
+  },
+  "initial_layer_min_bead_width": {
+    "text": "(Arachne) Largura mínima de parede na primeira camada, em % do diâmetro do bico. Recomenda-se algo perto do tamanho do bico, para aderir melhor."
+  },
+  "min_bead_width": {
+    "text": "(Arachne) Largura da parede que substitui elementos mais finos que ela (veja Tamanho mínimo do elemento). Em % do diâmetro do bico."
+  },
+  "min_feature_size": {
+    "text": "(Arachne) Elementos mais finos que isto não são impressos; os mais grossos são alargados até a largura mínima de parede. Em % do diâmetro do bico.",
+    "less": { "label": "Menor", "text": "Detalhes finos, como aletas e textos pequenos, são mantidos." },
+    "more": { "label": "Maior", "text": "Mais detalhes finos são descartados." }
+  },
+  "min_length_factor": {
+    "text": "(Arachne) Remove pedaços curtos e abertos de parede, que aumentam o tempo de impressão. Superfícies de topo e base não são afetadas.",
+    "less": { "label": "Menor", "text": "Mantém mais pedaços curtos de parede." },
+    "more": { "label": "Maior", "text": "Remove mais pedaços, inclusive mais longos." }
+  },
+  "wall_sequence": {
+    "text": "Ordem em que as paredes internas e a externa são impressas em cada camada.",
+    "options": [
+      ["inner wall/outer wall", "melhor para saliências: a parede externa se apoia numa interna. A superfície fica um pouco menos limpa."],
+      ["outer wall/inner wall", "superfície externa mais limpa e precisa; saliências piores e costuras menos regulares."],
+      ["inner-outer-inner wall", "melhor acabamento e precisão por fora; exige ao menos 3 paredes. Saliências piores."]
+    ]
+  },
+  "is_infill_first": {
+    "text": "Imprime o preenchimento antes das paredes em cada camada.",
+    "less": { "label": "Desligado", "text": "Paredes primeiro, o que funciona melhor na maioria dos casos." },
+    "more": { "label": "Ligado", "text": "Pode ajudar em saliências extremas; o preenchimento pode empurrar as paredes e marcar a superfície." }
+  },
+  "wall_direction": {
+    "text": "Sentido em que as voltas de parede são impressas, vistas de cima. Não vale no modo vaso espiral.",
+    "options": [
+      ["auto", "anti-horário, a não ser que a Reversão em par mude."],
+      ["ccw", "sempre anti-horário."],
+      ["cw", "sempre horário."]
+    ]
+  },
+  "print_flow_ratio": {
+    "text": "Multiplica todo o material extrudado neste objeto, junto com a taxa de fluxo do filamento. Use correções pequenas.",
+    "less": { "label": "Menor", "text": "Corrige excesso de material; baixo demais deixa vãos e paredes fracas." },
+    "more": { "label": "Maior", "text": "Fecha vãos; alto demais deixa superfícies ásperas e estufadas." },
+    "usual": [0.95, 1.05]
+  },
+  "top_solid_infill_flow_ratio": {
+    "text": "Quantidade de material na superfície superior. Multiplicada pela taxa de fluxo do filamento e, se houver, pela do objeto.",
+    "less": { "label": "Menor", "text": "Uma leve redução pode deixar o topo mais liso; baixo demais deixa vãos." },
+    "more": { "label": "Maior", "text": "Fecha vãos no topo; demais deixa sulcos e relevos." }
+  },
+  "bottom_solid_infill_flow_ratio": {
+    "text": "Quantidade de material na superfície inferior. Multiplicada pela taxa de fluxo do filamento e, se houver, pela do objeto.",
+    "less": { "label": "Menor", "text": "Menos material na base; baixo demais deixa vãos." },
+    "more": { "label": "Maior", "text": "Mais material na base; demais deixa áspero." }
+  },
+  "only_one_wall_top": {
+    "text": "Usa uma parede só nas superfícies superiores planas, deixando mais espaço para o padrão do topo.",
+    "less": { "label": "Desligado", "text": "As superfícies superiores recebem o número normal de paredes." },
+    "more": { "label": "Ligado", "text": "Topos planos recebem uma parede; o padrão do topo cobre mais área." }
+  },
+  "min_width_top_surface": {
+    "text": "Com parede única no topo: áreas mais estreitas que isto não contam como superfície superior. Em mm ou % da largura da parede."
+  },
+  "only_one_wall_first_layer": {
+    "text": "Usa uma parede só na primeira camada, deixando mais espaço para o padrão da base.",
+    "less": { "label": "Desligado", "text": "A primeira camada recebe o número normal de paredes." },
+    "more": { "label": "Ligado", "text": "A primeira camada recebe uma parede; o padrão da base cobre mais área." }
+  },
+  "reduce_crossing_wall": {
+    "text": "Os deslocamentos contornam as paredes em vez de atravessá-las.",
+    "less": { "label": "Desligado", "text": "Deslocamentos mais curtos; o vazamento pode deixar bolhas onde o bico cruza as paredes." },
+    "more": { "label": "Ligado", "text": "Menos bolhas na superfície; deslocamentos mais longos." }
+  },
+  "max_travel_detour_distance": {
+    "text": "Maior desvio permitido para não atravessar paredes; acima disso, o bico atravessa. Em mm ou % do caminho direto; 0 é sem limite."
+  },
+  "small_area_infill_flow_compensation": {
+    "text": "(Beta) Reduz o fluxo das linhas curtas de preenchimento em áreas pequenas, conforme o modelo de compensação.",
+    "less": { "label": "Desligado", "text": "Todo o preenchimento usa o fluxo normal." },
+    "more": { "label": "Ligado", "text": "Linhas curtas recebem menos material, para evitar excesso em áreas pequenas." }
+  },
+  "small_area_infill_flow_compensation_model": {
+    "text": "Tabela de pares comprimento de linha e fator de fluxo, um por linha no formato “comprimento, fator;”. Linhas desse comprimento recebem essa fração do fluxo."
+  },
+  "bridge_flow": {
+    "text": "Quantidade de material nas pontes, as linhas impressas sobre o vazio. Multiplicada pela taxa de fluxo do filamento.",
+    "less": { "label": "Menor", "text": "Linhas mais finas, que cedem menos; baixo demais e a ponte pode se romper." },
+    "more": { "label": "Maior", "text": "Linhas mais grossas e firmes, que cedem mais." },
+    "usual": [0.8, 1]
+  },
+  "internal_bridge_flow": {
+    "text": "Quantidade de material nas pontes internas, a primeira camada sólida sobre o preenchimento esparso. Multiplicada pelo fluxo em ponte.",
+    "less": { "label": "Menor", "text": "Pode melhorar a superfície impressa sobre o preenchimento esparso." },
+    "more": { "label": "Maior", "text": "Linhas de ponte interna mais grossas." }
+  },
+  "bridge_density": {
+    "text": "Espaçamento das linhas nas pontes externas. 100% é uma ponte sólida.",
+    "less": { "label": "Menor", "text": "O ar entre as linhas esfria mais rápido e a ponte fica mais confiável; ela fica menos sólida." },
+    "more": { "label": "Maior", "text": "Superfície de ponte sólida." }
+  },
+  "internal_bridge_density": {
+    "text": "Espaçamento das linhas nas pontes internas. 100% é uma ponte sólida.",
+    "less": { "label": "Menor", "text": "Esfria melhor; pode reduzir o estufamento das superfícies superiores." },
+    "more": { "label": "Maior", "text": "Ponte interna sólida." }
+  },
+  "thick_bridges": {
+    "text": "Imprime as pontes externas com linhas mais grossas.",
+    "less": { "label": "Desligado", "text": "Pontes com melhor aparência, confiáveis só em vãos curtos." },
+    "more": { "label": "Ligado", "text": "Mais confiáveis e vencem vãos maiores, mas podem ficar com pior aparência." }
+  },
+  "thick_internal_bridges": {
+    "text": "Imprime as pontes internas com linhas mais grossas. Normalmente recomendado.",
+    "less": { "label": "Desligado", "text": "Pontes internas mais finas; vale tentar com bicos grandes." },
+    "more": { "label": "Ligado", "text": "Pontes internas mais grossas e confiáveis." }
+  },
+  "enable_extra_bridge_layer": {
+    "text": "Imprime uma segunda camada de ponte sobre as pontes, para apoiar melhor as camadas sólidas de cima. Reduz o estufamento do topo.",
+    "options": [
+      ["disabled", "sem segunda camada de ponte."],
+      ["external_bridge_only", "segunda camada só sobre as pontes externas; o mínimo recomendado."],
+      ["internal_bridge_only", "segunda camada sobre as pontes internas no preenchimento esparso; conta nas camadas de topo."],
+      ["apply_to_all", "segunda camada sobre pontes externas e internas."]
+    ]
+  },
+  "dont_filter_internal_bridges": {
+    "text": "Decide onde são criadas pontes internas sob o preenchimento sólido. Filtrar menos pode reduzir o estufamento em topos inclinados ou curvos.",
+    "options": [
+      ["disabled", "pontes internas pequenas são descartadas e o sólido vai direto sobre o esparso; serve na maioria dos casos."],
+      ["limited", "cria pontes internas em inclinações fortes, evitando as desnecessárias."],
+      ["nofilter", "cria sob toda saliência interna possível; muitas vezes em excesso."]
+    ]
+  },
+  "counterbore_hole_bridging": {
+    "text": "Permite imprimir furos rebaixados (um furo largo que se estreita) sem suporte.",
+    "options": [
+      ["none", "nenhuma ponte é criada."],
+      ["partiallybridge", "só parte da área sem apoio recebe ponte."],
+      ["sacrificiallayer", "uma camada inteira de ponte cobre o furo; precisa ser cortada ou furada depois."]
+    ]
+  },
+  "detect_overhang_wall": {
+    "text": "Mede quanto cada parede fica saliente e a imprime na velocidade de saliência correspondente; saliência de 100% usa a velocidade de ponte.",
+    "less": { "label": "Desligado", "text": "Paredes salientes saem na velocidade normal de parede." },
+    "more": { "label": "Ligado", "text": "As saliências são desaceleradas conforme o quanto avançam." }
+  },
+  "make_overhang_printable": {
+    "text": "Muda o formato do modelo para que saliências íngremes saiam sem suporte.",
+    "less": { "label": "Desligado", "text": "O modelo mantém o formato." },
+    "more": { "label": "Ligado", "text": "Saliências íngremes são preenchidas com material em cone; o formato da peça muda." }
+  },
+  "make_overhang_printable_angle": {
+    "text": "Saliência mais íngreme que continua após a mudança. 90° não muda nada; 0 transforma toda saliência em cone.",
+    "less": { "label": "Menor", "text": "Mais material acrescentado e mais mudança no formato; mais fácil de imprimir." },
+    "more": { "label": "Maior", "text": "Mais perto do formato original; ficam saliências mais íngremes." }
+  },
+  "make_overhang_printable_hole_size": {
+    "text": "Furos na base do modelo até esta área são mantidos; os maiores são preenchidos com material em cone. 0 preenche todos.",
+    "less": { "label": "Menor", "text": "Mais furos são preenchidos." },
+    "more": { "label": "Maior", "text": "Furos maiores continuam abertos." }
+  },
+  "extra_perimeters_on_overhangs": {
+    "text": "Acrescenta caminhos de parede sobre saliências íngremes e onde as pontes não conseguem se ancorar.",
+    "less": { "label": "Desligado", "text": "Sem caminhos extras." },
+    "more": { "label": "Ligado", "text": "Caminhos de parede extras são acrescentados nessas áreas." }
+  },
+  "overhang_reverse": {
+    "text": "Nas camadas pares, imprime no sentido oposto as paredes que têm trecho sobre saliência.",
+    "less": { "label": "Desligado", "text": "Todas as paredes mantêm o mesmo sentido." },
+    "more": { "label": "Ligado", "text": "Pode melhorar muito saliências íngremes e reduzir o empenamento." }
+  },
+  "overhang_reverse_internal_only": {
+    "text": "Aplica a reversão só às paredes internas.",
+    "less": { "label": "Desligado", "text": "A reversão vale também para a parede externa." },
+    "more": { "label": "Ligado", "text": "Distribui tensões e reduz o empenamento mantendo a parede externa limpa; útil para ABS/ASA e TPU." }
+  },
+  "overhang_reverse_threshold": {
+    "text": "Quanto a parede precisa avançar para ser revertida, em mm ou % da largura da parede. 0 reverte em toda camada par.",
+    "less": { "label": "Menor", "text": "Mais paredes são revertidas." },
+    "more": { "label": "Maior", "text": "Só saliências maiores são revertidas." }
+  },
+  "alternate_extra_wall": {
+    "text": "Acrescenta uma parede extra a cada duas camadas, prendendo o preenchimento entre as paredes. Exige Garantir a espessura vertical da casca desligado.",
+    "less": { "label": "Desligado", "text": "Mesmo número de paredes em todas as camadas." },
+    "more": { "label": "Ligado", "text": "Peça mais resistente; não recomendado com preenchimento relâmpago, que oferece pouca ancoragem." }
+  },
+  "detect_thin_wall": {
+    "text": "(Gerador clássico) Paredes finas demais para duas linhas são impressas com uma linha só.",
+    "less": { "label": "Desligado", "text": "Paredes finas seguem a regra normal de paredes." },
+    "more": { "label": "Ligado", "text": "Paredes finas saem com uma linha; pode não ficar perfeito, por não ser uma volta fechada." }
+  },
+  "top_shell_layers": {
+    "text": "Número de camadas sólidas no topo, contando a superfície visível. Aumenta sozinho se a soma ficar abaixo da espessura da casca do topo.",
+    "less": { "label": "Menos", "text": "Mais rápido; o preenchimento pode aparecer ou o topo pode ceder." },
+    "more": { "label": "Mais", "text": "Topo mais liso e bem fechado; mais tempo e filamento." }
+  },
+  "top_shell_thickness": {
+    "text": "Espessura mínima da casca do topo; camadas são acrescentadas quando preciso, o que importa com camadas finas. 0 desliga.",
+    "less": { "label": "Mais fina", "text": "Mais rápido; o topo pode mostrar o preenchimento ou ceder." },
+    "more": { "label": "Mais grossa", "text": "Topo mais bem fechado; mais tempo e filamento." },
+    "usual": [0.6, 1.2]
+  },
+  "top_surface_density": {
+    "text": "Densidade da camada de topo visível. Serve para aparência ou função, não para corrigir excesso de material.",
+    "less": { "label": "Menor", "text": "Topo texturizado conforme o padrão; 0% imprime só as paredes na camada de topo." },
+    "more": { "label": "100%", "text": "Topo totalmente sólido e liso." }
+  },
+  "top_surface_pattern": {
+    "text": "Padrão das linhas da superfície superior visível.",
+    "options": [
+      ["monotonic", "linhas sempre na mesma ordem e direção; superfície uniforme."],
+      ["monotonicline", "como o monótono, mas sem ligar as linhas nas bordas."],
+      ["rectilinear", "linhas de vaivém simples; rápido."],
+      ["alignedrectilinear", "linhas de vaivém na mesma direção em todas as camadas."],
+      ["concentric", "voltas que seguem o contorno da área."],
+      ["hilbertcurve", "caminho decorativo em forma de fractal; lento."],
+      ["archimedeanchords", "padrão decorativo em espiral."],
+      ["octagramspiral", "espiral decorativa em forma de estrela."]
+    ]
+  },
+  "bottom_shell_layers": {
+    "text": "Número de camadas sólidas na base, contando a superfície sobre a mesa. Aumenta sozinho se a soma ficar abaixo da espessura da casca de base.",
+    "less": { "label": "Menos", "text": "Mais rápido; a base pode mostrar o preenchimento ou ter vãos." },
+    "more": { "label": "Mais", "text": "Base mais firme e bem fechada; mais tempo e filamento." }
+  },
+  "bottom_shell_thickness": {
+    "text": "Espessura mínima da casca de base; camadas são acrescentadas quando preciso. 0 desliga e vale só o número de camadas.",
+    "less": { "label": "Mais fina", "text": "Mais rápido; a base pode mostrar o preenchimento." },
+    "more": { "label": "Mais grossa", "text": "Base mais bem fechada; mais tempo e filamento." }
+  },
+  "bottom_surface_density": {
+    "text": "Densidade da camada da superfície inferior. Serve para aparência ou função, não para corrigir excesso de material.",
+    "less": { "label": "Menor", "text": "Base texturizada; pode piorar a aderência à mesa." },
+    "more": { "label": "100%", "text": "Base sólida, em contato total com a mesa." }
+  },
+  "bottom_surface_pattern": {
+    "text": "Padrão das linhas da superfície inferior (não das pontes).",
+    "options": [
+      ["monotonic", "linhas sempre na mesma ordem e direção; superfície uniforme."],
+      ["monotonicline", "como o monótono, mas sem ligar as linhas nas bordas."],
+      ["rectilinear", "linhas de vaivém simples; rápido."],
+      ["alignedrectilinear", "linhas de vaivém na mesma direção em todas as camadas."],
+      ["concentric", "voltas que seguem o contorno da área."],
+      ["hilbertcurve", "caminho decorativo em forma de fractal; lento."],
+      ["archimedeanchords", "padrão decorativo em espiral."],
+      ["octagramspiral", "espiral decorativa em forma de estrela."]
+    ]
+  },
+  "top_bottom_infill_wall_overlap": {
+    "text": "Quanto o preenchimento sólido de topo e base avança sobre as paredes, em % da largura de linha do preenchimento esparso.",
+    "less": { "label": "Menos", "text": "Podem surgir furinhos onde a superfície encontra as paredes." },
+    "more": { "label": "Mais", "text": "Ligação melhor e menos furinhos; demais pode acumular material nas bordas." }
+  },
+  "fill_multiline": {
+    "text": "Imprime cada linha de preenchimento como várias linhas paralelas (até 5), nos padrões que aceitam."
+  },
+  "infill_direction": {
+    "text": "Ângulo das linhas do preenchimento esparso, ou a direção principal do padrão."
+  },
+  "sparse_infill_rotate_template": {
+    "text": "Gira o preenchimento esparso camada a camada a partir de uma lista de ângulos, por exemplo 0,30,60,90; “+5” gira 5° a cada camada. Quando preenchido, a Direção do preenchimento esparso é ignorada."
+  },
+  "skin_infill_density": {
+    "text": "(Zague Travado) Densidade da “textura”: a faixa de preenchimento logo abaixo da superfície externa, com a profundidade definida.",
+    "less": { "label": "Menor", "text": "Faixa mais leve sob a superfície." },
+    "more": { "label": "Maior", "text": "Faixa mais densa e rígida sob a superfície; mais material." }
+  },
+  "skeleton_infill_density": {
+    "text": "(Zague Travado) Densidade do esqueleto: o preenchimento mais para dentro, além da textura.",
+    "less": { "label": "Menor", "text": "Miolo mais leve; menos material." },
+    "more": { "label": "Maior", "text": "Miolo mais denso; mais material." }
+  },
+  "infill_lock_depth": {
+    "text": "(Zague Travado) Quanto a textura e o esqueleto se sobrepõem, travando um no outro."
+  },
+  "skin_infill_depth": {
+    "text": "(Zague Travado) Espessura da faixa de textura sob a superfície."
+  },
+  "skin_infill_line_width": {
+    "text": "(Zague Travado) Largura de linha dos caminhos da textura."
+  },
+  "skeleton_infill_line_width": {
+    "text": "(Zague Travado) Largura de linha dos caminhos do esqueleto."
+  },
+  "symmetric_infill_y_axis": {
+    "text": "(Padrões zigue-zague) Para um modelo com duas metades espelhadas no eixo Y: ligue em uma delas para as duas terem a textura de preenchimento espelhada.",
+    "less": { "label": "Desligado", "text": "Preenchimento normal." },
+    "more": { "label": "Ligado", "text": "O preenchimento é espelhado no eixo Y." }
+  },
+  "infill_shift_step": {
+    "text": "(Zague Cruzado, Zague Travado) Pequeno deslocamento lateral do preenchimento a cada camada, que cria uma textura cruzada."
+  },
+  "lateral_lattice_angle_1": {
+    "text": "(Treliça Lateral) Inclinação do primeiro conjunto de elementos da treliça em relação à vertical; 0 é vertical."
+  },
+  "lateral_lattice_angle_2": {
+    "text": "(Treliça Lateral) Inclinação do segundo conjunto de elementos da treliça em relação à vertical; 0 é vertical."
+  },
+  "infill_overhang_angle": {
+    "text": "(Favo de Mel Lateral) Ângulo das linhas inclinadas do preenchimento; 60° forma um favo de mel regular."
+  },
+  "infill_anchor_max": {
+    "text": "Maior trecho de parede interna usado para unir duas linhas vizinhas de preenchimento. Em mm ou % da largura da linha; 0 usa o método antigo de ligação."
+  },
+  "infill_anchor": {
+    "text": "Comprimento de parede usado para ancorar uma linha de preenchimento ligada só de um lado; nunca passa do comprimento máximo da âncora. 0 desliga essas âncoras."
+  },
+  "internal_solid_infill_pattern": {
+    "text": "Padrão das camadas sólidas dentro da peça (não do topo nem da base visíveis). Áreas estreitas usam concêntrico quando essa detecção está ligada.",
+    "options": [
+      ["monotonic", "linhas sempre na mesma ordem e direção; superfície uniforme."],
+      ["monotonicline", "como o monótono, mas sem ligar as linhas nas bordas."],
+      ["rectilinear", "linhas de vaivém simples; rápido."],
+      ["alignedrectilinear", "linhas de vaivém na mesma direção em todas as camadas."],
+      ["concentric", "voltas que seguem o contorno da área."],
+      ["hilbertcurve", "caminho decorativo em forma de fractal; lento."],
+      ["archimedeanchords", "padrão decorativo em espiral."],
+      ["octagramspiral", "espiral decorativa em forma de estrela."]
+    ]
+  },
+  "solid_infill_direction": {
+    "text": "Ângulo das linhas do preenchimento sólido, ou a direção principal do padrão."
+  },
+  "solid_infill_rotate_template": {
+    "text": "Gira o preenchimento sólido camada a camada a partir de uma lista de ângulos, por exemplo 0,90; a lista se repete. Nem todo padrão pode ser girado."
+  },
+  "gap_fill_target": {
+    "text": "Preenche os vãos estreitos que sobram nas áreas sólidas. O preenchimento entre paredes do gerador clássico não é controlado aqui.",
+    "options": [
+      ["everywhere", "áreas sólidas de topo, base e internas, para mais resistência."],
+      ["topbottom", "só nas superfícies de topo e base: sem furinhos nas faces e menos risco de excesso por dentro."],
+      ["nowhere", "nenhum preenchimento de vão nas áreas sólidas."]
+    ]
+  },
+  "filter_out_gap_fill": {
+    "text": "Preenchimentos de vão mais curtos que isto são descartados.",
+    "less": { "label": "Menor", "text": "Mais vãos minúsculos preenchidos; mais movimentos curtos." },
+    "more": { "label": "Maior", "text": "Menos preenchimentos minúsculos; podem ficar pequenos furos." }
+  },
+  "infill_wall_overlap": {
+    "text": "Quanto o preenchimento esparso avança sobre as paredes, em % da largura de linha dele.",
+    "less": { "label": "Menos", "text": "Ligação mais fraca entre preenchimento e paredes." },
+    "more": { "label": "Mais", "text": "Ligação mais forte; demais acumula material e deixa o topo áspero." },
+    "usual": [10, 15]
+  },
+  "align_infill_direction_to_model": {
+    "text": "Faz as direções do preenchimento e das superfícies acompanharem a orientação do modelo na placa.",
+    "less": { "label": "Desligado", "text": "Os ângulos de preenchimento ficam fixos em relação à impressora." },
+    "more": { "label": "Ligado", "text": "Os ângulos de preenchimento giram junto com o modelo." }
+  },
+  "extra_solid_infills": {
+    "text": "Insere camadas sólidas no meio do preenchimento esparso: N para cada N-ésima camada, N#K para K camadas a cada N, ou uma lista como 1,7,9."
+  },
+  "bridge_angle": {
+    "text": "Direção das linhas de ponte externa. 0 deixa o fatiador escolher; use 180 para a direção 0°."
+  },
+  "internal_bridge_angle": {
+    "text": "Direção das linhas de ponte interna. 0 deixa o fatiador escolher, o recomendado salvo necessidade do modelo."
+  },
+  "minimum_sparse_infill_area": {
+    "text": "Regiões de preenchimento esparso menores que esta área são impressas sólidas.",
+    "less": { "label": "Menor", "text": "Áreas pequenas continuam esparsas; menos material." },
+    "more": { "label": "Maior", "text": "Mais áreas pequenas ficam sólidas; detalhes pequenos mais firmes, mais material." }
+  },
+  "infill_combination": {
+    "text": "Imprime o preenchimento esparso só a cada algumas camadas, com altura maior, para ganhar tempo. As paredes mantêm a altura normal.",
+    "less": { "label": "Desligado", "text": "Preenchimento em todas as camadas." },
+    "more": { "label": "Ligado", "text": "Menos tempo de impressão; o preenchimento sai em camadas mais grossas." }
+  },
+  "infill_combination_max_layer_height": {
+    "text": "Altura máxima do preenchimento combinado, em mm ou % do bico; nunca mais que o diâmetro do bico. 0 ou 100% usa o diâmetro do bico.",
+    "less": { "label": "Menor", "text": "Preenchimento mais resistente (sugere-se uns 80%); menos tempo ganho." },
+    "more": { "label": "Maior", "text": "O maior ganho de tempo." }
+  },
+  "detect_narrow_internal_solid_infill": {
+    "text": "Encontra áreas sólidas internas estreitas e as preenche com o padrão concêntrico.",
+    "less": { "label": "Desligado", "text": "Áreas estreitas usam o padrão retilíneo." },
+    "more": { "label": "Ligado", "text": "Áreas estreitas usam concêntrico, que as imprime mais rápido." }
+  },
+  "ensure_vertical_shell_thickness": {
+    "text": "Acrescenta preenchimento sólido perto de superfícies inclinadas, para a casca manter a espessura pedida pelas camadas de topo e base.",
+    "options": [
+      ["none", "nenhum sólido é acrescentado; cuidado com modelos inclinados."],
+      ["ensure_critical_only", "evita acrescentar sólido junto às paredes."],
+      ["ensure_moderate", "acrescenta sólido só em superfícies muito inclinadas."],
+      ["ensure_all", "acrescenta sólido em todas as superfícies inclinadas adequadas (padrão)."]
+    ]
+  },
+  "initial_layer_speed": {
+    "text": "Velocidade da primeira camada, exceto o preenchimento sólido dela. Uma primeira camada lenta gruda melhor na mesa.",
+    "less": { "label": "Mais lenta", "text": "Gruda melhor; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; mais risco de a primeira camada não grudar." }
+  },
+  "initial_layer_infill_speed": {
+    "text": "Velocidade do preenchimento sólido da primeira camada.",
+    "less": { "label": "Mais lenta", "text": "Gruda melhor; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; mais risco de a primeira camada não grudar." }
+  },
+  "initial_layer_travel_speed": {
+    "text": "Velocidade de deslocamento na primeira camada, em mm/s ou % da velocidade de deslocamento."
+  },
+  "slow_down_layers": {
+    "text": "As primeiras camadas saem mais devagar, e a velocidade sobe aos poucos ao longo deste número de camadas.",
+    "less": { "label": "Menos", "text": "A velocidade total chega antes." },
+    "more": { "label": "Mais", "text": "Início mais suave; um pouco mais de tempo." }
+  },
+  "outer_wall_speed": {
+    "text": "Velocidade da parede externa, a visível. Costuma ser mais lenta que as internas, para melhor qualidade.",
+    "less": { "label": "Mais lenta", "text": "Superfície mais limpa; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; o acabamento pode piorar." }
+  },
+  "inner_wall_speed": {
+    "text": "Velocidade das paredes internas, que ficam escondidas na peça.",
+    "less": { "label": "Mais lenta", "text": "Mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; continua limitada pelo fluxo volumétrico máximo do filamento." }
+  },
+  "small_perimeter_speed": {
+    "text": "Velocidade de voltas pequenas, em geral furos, com raio até o limiar de pequenos perímetros. Em %, relativa à parede externa; 0 equivale a 50% dela.",
+    "less": { "label": "Mais lenta", "text": "Furos e detalhes pequenos mais caprichados." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo nas voltas pequenas." }
+  },
+  "small_perimeter_threshold": {
+    "text": "Voltas com raio até este valor usam a velocidade de pequenos perímetros. Com 0, nenhuma volta é desacelerada.",
+    "less": { "label": "Menor", "text": "Menos voltas são desaceleradas." },
+    "more": { "label": "Maior", "text": "Furos e voltas maiores também são desacelerados." }
+  },
+  "sparse_infill_speed": {
+    "text": "Velocidade do preenchimento esparso dentro da peça.",
+    "less": { "label": "Mais lenta", "text": "Mais tempo; pode ajudar se as linhas do preenchimento falharem ou saírem finas." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; continua limitada pelo fluxo volumétrico máximo do filamento." }
+  },
+  "internal_solid_infill_speed": {
+    "text": "Velocidade do preenchimento sólido dentro da peça, não das superfícies de topo e base.",
+    "less": { "label": "Mais lenta", "text": "Mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; continua limitada pelo fluxo volumétrico máximo do filamento." }
+  },
+  "top_surface_speed": {
+    "text": "Velocidade da superfície superior sólida e visível.",
+    "less": { "label": "Mais lenta", "text": "Topo mais liso; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; o acabamento do topo pode piorar." }
+  },
+  "gap_infill_speed": {
+    "text": "Velocidade do preenchimento de vão. Os vãos têm largura irregular e costumam sair melhor devagar.",
+    "less": { "label": "Mais lenta", "text": "Preenchimento de vão mais regular; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; o preenchimento de vão pode sair irregular." }
+  },
+  "ironing_speed": {
+    "text": "Velocidade da passada de passar a ferro.",
+    "less": { "label": "Mais lenta", "text": "Resultado mais liso; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Menos tempo; alisa menos." }
+  },
+  "support_speed": {
+    "text": "Velocidade dos suportes.",
+    "less": { "label": "Mais lenta", "text": "Suportes mais confiáveis; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; os suportes podem sair menos confiáveis." }
+  },
+  "support_interface_speed": {
+    "text": "Velocidade da interface de suporte: as camadas densas que encostam na peça.",
+    "less": { "label": "Mais lenta", "text": "Superfície de contato mais caprichada; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo." }
+  },
+  "enable_overhang_speed": {
+    "text": "Desacelera as paredes conforme o quanto ficam salientes, usando as velocidades de saliência abaixo.",
+    "less": { "label": "Desligado", "text": "Saliências saem na velocidade normal; as íngremes podem enrolar ou cair." },
+    "more": { "label": "Ligado", "text": "Saliências melhores; um pouco mais de tempo." }
+  },
+  "slowdown_for_curled_perimeters": {
+    "text": "Desacelera mais onde as paredes podem ter se curvado para cima, como saliências em cantos vivos. Normalmente recomendado.",
+    "less": { "label": "Desligado", "text": "Valem só as velocidades de saliência; serve com resfriamento forte ou impressão lenta." },
+    "more": { "label": "Ligado", "text": "Menos curvatura acumulando camada após camada; ajuste o avanço de pressão se aparecerem marcas." }
+  },
+  "overhang_1_4_speed": {
+    "text": "Velocidade para paredes salientes de 10–25% da largura. Em mm/s ou % da velocidade da parede; 0 mantém a velocidade normal."
+  },
+  "overhang_2_4_speed": {
+    "text": "Velocidade para paredes salientes de 25–50% da largura. Em mm/s ou % da velocidade da parede; 0 mantém a velocidade normal."
+  },
+  "overhang_3_4_speed": {
+    "text": "Velocidade para paredes salientes de 50–75% da largura. Em mm/s ou % da velocidade da parede; 0 mantém a velocidade normal."
+  },
+  "overhang_4_4_speed": {
+    "text": "Velocidade para paredes salientes de 75–100% da largura. Em mm/s ou % da velocidade da parede; 0 mantém a velocidade normal."
+  },
+  "bridge_speed": {
+    "text": "Velocidade das pontes visíveis. Também vale para paredes quase sem apoio quando a redução para perímetros encurvados está desligada."
+  },
+  "internal_bridge_speed": {
+    "text": "Velocidade das pontes internas, em mm/s ou % da velocidade de ponte externa."
+  },
+  "travel_speed": {
+    "text": "Velocidade dos movimentos sem extrusão.",
+    "less": { "label": "Mais lenta", "text": "Mais tempo; mais vazamento e fiapos durante os movimentos." },
+    "more": { "label": "Mais rápida", "text": "Menos tempo e menos fiapos, dentro dos limites da impressora." }
+  },
+  "default_acceleration": {
+    "text": "Aceleração de impressão e deslocamento quando não há valor específico (a primeira camada tem a dela).",
+    "less": { "label": "Menor", "text": "Movimento mais suave e menos ondulação; mais tempo." },
+    "more": { "label": "Maior", "text": "Mais rápido; mais vibração e ondulação na superfície." }
+  },
+  "outer_wall_acceleration": {
+    "text": "Aceleração da parede externa, a visível.",
+    "less": { "label": "Menor", "text": "Superfície externa mais limpa, com menos ondulação; mais tempo." },
+    "more": { "label": "Maior", "text": "Mais rápido; mais ondulação na superfície externa." }
+  },
+  "inner_wall_acceleration": {
+    "text": "Aceleração das paredes internas.",
+    "less": { "label": "Menor", "text": "Movimento mais suave; mais tempo." },
+    "more": { "label": "Maior", "text": "Mais rápido; mais vibração." }
+  },
+  "bridge_acceleration": {
+    "text": "Aceleração das pontes, em mm/s² ou % da aceleração da parede externa."
+  },
+  "sparse_infill_acceleration": {
+    "text": "Aceleração do preenchimento esparso, em mm/s² ou % da aceleração de impressão normal."
+  },
+  "internal_solid_infill_acceleration": {
+    "text": "Aceleração do preenchimento sólido interno, em mm/s² ou % da aceleração de impressão normal."
+  },
+  "initial_layer_acceleration": {
+    "text": "Aceleração na primeira camada.",
+    "less": { "label": "Menor", "text": "Pode melhorar a aderência à mesa; mais tempo." },
+    "more": { "label": "Maior", "text": "Primeira camada mais rápida; as linhas podem grudar menos." }
+  },
+  "top_surface_acceleration": {
+    "text": "Aceleração da superfície superior visível.",
+    "less": { "label": "Menor", "text": "Pode melhorar a superfície do topo; mais tempo." },
+    "more": { "label": "Maior", "text": "Topo mais rápido; o acabamento pode piorar." }
+  },
+  "travel_acceleration": {
+    "text": "Aceleração dos movimentos sem extrusão."
+  },
+  "accel_to_decel_enable": {
+    "text": "(Klipper) Deixa o fatiador ajustar sozinho o max_accel_to_decel do Klipper.",
+    "less": { "label": "Desligado", "text": "A impressora mantém o valor dela." },
+    "more": { "label": "Ligado", "text": "Ele é ajustado para a porcentagem abaixo de cada aceleração." }
+  },
+  "accel_to_decel_factor": {
+    "text": "(Klipper) max_accel_to_decel como % da aceleração em uso."
+  },
+  "default_jerk": {
+    "text": "Jerk: a mudança de velocidade permitida num canto sem parar. 0 deixa o jerk com a impressora e desativa os valores abaixo.",
+    "less": { "label": "Menor", "text": "Cantos mais suaves e menos ondulação; mais tempo." },
+    "more": { "label": "Maior", "text": "Passa mais rápido pelos cantos; mais vibração." }
+  },
+  "outer_wall_jerk": {
+    "text": "Jerk da parede externa, a visível. Só vale quando o jerk padrão é maior que 0.",
+    "less": { "label": "Menor", "text": "Cantos mais limpos na superfície externa; mais tempo." },
+    "more": { "label": "Maior", "text": "Mais rápido; mais ondulação perto dos cantos." }
+  },
+  "inner_wall_jerk": {
+    "text": "Jerk das paredes internas. Só vale quando o jerk padrão é maior que 0."
+  },
+  "infill_jerk": {
+    "text": "Jerk do preenchimento. Só vale quando o jerk padrão é maior que 0."
+  },
+  "top_surface_jerk": {
+    "text": "Jerk da superfície superior. Só vale quando o jerk padrão é maior que 0."
+  },
+  "initial_layer_jerk": {
+    "text": "Jerk na primeira camada. Só vale quando o jerk padrão é maior que 0."
+  },
+  "travel_jerk": {
+    "text": "Jerk dos movimentos sem extrusão. Só vale quando o jerk padrão é maior que 0."
+  },
+  "default_junction_deviation": {
+    "text": "(Marlin) Desvio de junção, que substitui o jerk clássico nos firmwares Marlin mais novos. 0 mantém o valor da impressora."
+  },
+  "max_volumetric_extrusion_rate_slope": {
+    "text": "Limita a rapidez com que o fluxo de extrusão muda entre trechos rápidos e lentos, em mm³/s². 0 desliga; qualquer outro valor desativa o ajuste de arco.",
+    "less": { "label": "Menor", "text": "Transições mais suaves e lentas; indicado para impressoras sem avanço de pressão." },
+    "more": { "label": "Maior", "text": "Mudanças de velocidade mais rápidas, com menos suavização." }
+  },
+  "max_volumetric_extrusion_rate_slope_segment_length": {
+    "text": "Comprimento dos passos em que as mudanças de fluxo são divididas na suavização.",
+    "less": { "label": "Menor", "text": "Transições mais suaves; G-code bem maior e mais trabalho para a impressora." },
+    "more": { "label": "Maior", "text": "Menos ajustes; aumente se a impressora engasgar." }
+  },
+  "extrusion_rate_smoothing_external_perimeter_only": {
+    "text": "Aplica a suavização da extrusão só nas paredes externas e nas saliências.",
+    "less": { "label": "Desligado", "text": "A suavização vale para todos os elementos." },
+    "more": { "label": "Ligado", "text": "Menos marcas nas saliências visíveis sem desacelerar o que fica escondido." }
+  },
+  "support_type": {
+    "text": "Suportes normais ficam retos sob a saliência; suportes de árvore crescem em galhos a partir de menos pontos. Os automáticos acham as saliências; os manuais usam só as áreas que você pinta ou marca.",
+    "options": [
+      ["normal(auto)", "suportes normais sob toda saliência que precisar."],
+      ["tree(auto)", "suportes de árvore sob toda saliência que precisar; menos material e menos pontos de contato."],
+      ["normal(manual)", "suportes normais só onde você colocou reforços de suporte."],
+      ["tree(manual)", "suportes de árvore só onde você colocou reforços de suporte."]
+    ]
+  },
+  "support_style": {
+    "text": "Formato dos suportes dentro do tipo escolhido.",
+    "options": [
+      ["default", "grade para suportes normais, orgânico para suportes de árvore."],
+      ["grid", "(normal) projetado numa grade regular; o mais estável."],
+      ["snug", "(normal) acompanha a saliência de perto; menos material e menos marcas."],
+      ["organic", "(árvore) galhos suaves que se juntam bastante; economiza material."],
+      ["tree_slim", "(árvore) galhos finos que se juntam bastante; economiza material."],
+      ["tree_strong", "(árvore) os galhos se juntam menos que no estreito ou orgânico; mais material."],
+      ["tree_hybrid", "(árvore) como suporte normal sob saliências grandes e planas, galhos no resto."]
+    ]
+  },
+  "support_threshold_angle": {
+    "text": "Superfícies com inclinação menor que este ângulo em relação à horizontal recebem suporte. Com 0, vale a sobreposição de limiar.",
+    "less": { "label": "Menor", "text": "Menos suportes; só saliências quase planas são apoiadas." },
+    "more": { "label": "Maior", "text": "Saliências mais inclinadas também são apoiadas; mais material e marcas." }
+  },
+  "support_threshold_overlap": {
+    "text": "Usado quando o ângulo limiar é 0: saliências que se sobrepõem à camada de baixo menos que isto recebem suporte.",
+    "less": { "label": "Menor", "text": "Saliências mais íngremes saem sem suporte." },
+    "more": { "label": "Maior", "text": "Mais saliências recebem suporte." }
+  },
+  "raft_first_layer_density": {
+    "text": "Densidade da primeira camada da jangada ou do suporte, a que fica na mesa."
+  },
+  "raft_first_layer_expansion": {
+    "text": "Estende para fora a primeira camada da jangada ou do suporte, para grudar melhor na mesa.",
+    "less": { "label": "Menor", "text": "Base menor; menos aderência à mesa." },
+    "more": { "label": "Maior", "text": "Mais aderência; ocupa mais espaço na mesa." }
+  },
+  "support_on_build_plate_only": {
+    "text": "Os suportes só podem nascer na mesa, nunca sobre o modelo.",
+    "less": { "label": "Desligado", "text": "Os suportes também podem nascer na superfície do modelo, deixando marcas ali." },
+    "more": { "label": "Ligado", "text": "Sem marcas no modelo; saliências que ficam sobre o próprio modelo ficam sem suporte." }
+  },
+  "support_critical_regions_only": {
+    "text": "Apoia só pontos críticos, como pontas finas e balanços.",
+    "less": { "label": "Desligado", "text": "Toda saliência além do limiar recebe suporte." },
+    "more": { "label": "Ligado", "text": "Menos material de suporte; as outras saliências precisam se virar sozinhas." }
+  },
+  "support_remove_small_overhang": {
+    "text": "Ignora saliências pequenas que provavelmente saem bem sem suporte.",
+    "less": { "label": "Desligado", "text": "Saliências pequenas também recebem suporte." },
+    "more": { "label": "Ligado", "text": "Menos suportes pequenos para remover." }
+  },
+  "raft_layers": {
+    "text": "Levanta a peça sobre este número de camadas de suporte (uma jangada). Ajuda contra empenamento, por exemplo com ABS.",
+    "less": { "label": "Menos", "text": "0 imprime direto na mesa: base com melhor acabamento e menos material." },
+    "more": { "label": "Mais", "text": "Mais aderência e menos empenamento; base mais áspera, mais tempo e material." }
+  },
+  "raft_contact_distance": {
+    "text": "Folga vertical entre a jangada e a peça. Ignorada com interface solúvel.",
+    "less": { "label": "Menor", "text": "Base com melhor superfície; a jangada é mais difícil de tirar." },
+    "more": { "label": "Maior", "text": "Mais fácil de tirar; base mais áspera." }
+  },
+  "support_filament": {
+    "text": "Filamento usado na base do suporte e na jangada. “Padrão” usa o filamento atual."
+  },
+  "support_interface_filament": {
+    "text": "Filamento usado na interface de suporte, as camadas que encostam na peça. Um filamento próprio para suporte aqui facilita a remoção."
+  },
+  "support_interface_not_for_body": {
+    "text": "Reserva o filamento da interface só para a interface, sempre que possível.",
+    "less": { "label": "Desligado", "text": "O filamento da interface também pode ser usado na base do suporte." },
+    "more": { "label": "Ligado", "text": "Economiza o filamento especial da interface." }
+  },
+  "support_ironing": {
+    "text": "Passa a ferro o topo da interface de suporte, para a face de baixo da peça ficar mais lisa. A interface passa a ser impressa sólida.",
+    "less": { "label": "Desligado", "text": "Interface de suporte normal." },
+    "more": { "label": "Ligado", "text": "Superfície mais lisa sob a área apoiada; mais tempo." }
+  },
+  "support_ironing_pattern": {
+    "text": "Caminho que o bico faz ao passar a ferro a interface de suporte.",
+    "options": [
+      ["rectilinear", "linhas retas de vaivém."],
+      ["concentric", "voltas que seguem o contorno."]
+    ]
+  },
+  "support_ironing_flow": {
+    "text": "Material extrudado ao passar a ferro a interface, relativo a uma camada normal de interface.",
+    "less": { "label": "Menos", "text": "Pequenos vãos podem continuar abertos." },
+    "more": { "label": "Mais", "text": "Fecha vãos; demais deixa excesso de material." }
+  },
+  "support_ironing_spacing": {
+    "text": "Distância entre as linhas do passar a ferro na interface de suporte.",
+    "less": { "label": "Mais junto", "text": "Mais liso; mais lento." },
+    "more": { "label": "Mais espaçado", "text": "Mais rápido; alisa menos." }
+  },
+  "support_top_z_distance": {
+    "text": "Folga vertical entre o topo do suporte e a peça. 0 é para suportes solúveis.",
+    "less": { "label": "Menor", "text": "Superfície melhor sob a saliência; o suporte fica mais difícil de tirar." },
+    "more": { "label": "Maior", "text": "Mais fácil de tirar; a superfície apoiada fica mais áspera." }
+  },
+  "support_bottom_z_distance": {
+    "text": "Folga vertical entre a peça e os suportes que se apoiam nela.",
+    "less": { "label": "Menor", "text": "Os suportes firmam melhor; mais difíceis de soltar da peça." },
+    "more": { "label": "Maior", "text": "Mais fáceis de soltar; os suportes ficam menos firmes." }
+  },
+  "tree_support_wall_count": {
+    "text": "Número de paredes em volta dos suportes, de 0 a 2. 0 é automático."
+  },
+  "support_base_pattern": {
+    "text": "Padrão das linhas no corpo do suporte.",
+    "options": [
+      ["default", "o fatiador escolhe conforme o tipo de suporte."],
+      ["rectilinear", "linhas paralelas."],
+      ["rectilinear-grid", "linhas em duas direções, em ângulo reto."],
+      ["honeycomb", "células hexagonais."],
+      ["lightning", "preenchimento ramificado que gasta pouco material."],
+      ["hollow", "sem preenchimento, só paredes."]
+    ]
+  },
+  "support_base_pattern_spacing": {
+    "text": "Distância entre as linhas do suporte.",
+    "less": { "label": "Menor", "text": "Suporte mais denso e firme; mais difícil de tirar, mais material." },
+    "more": { "label": "Maior", "text": "Suporte mais leve, mais fácil de tirar; segura menos." }
+  },
+  "support_angle": {
+    "text": "Gira o padrão do suporte no plano horizontal."
+  },
+  "support_interface_top_layers": {
+    "text": "Número de camadas densas no topo do suporte, onde ele encosta na peça.",
+    "less": { "label": "Menos", "text": "Mais fácil de tirar; superfície apoiada mais áspera." },
+    "more": { "label": "Mais", "text": "Superfície apoiada mais lisa; mais difícil de tirar, mais material." }
+  },
+  "support_interface_bottom_layers": {
+    "text": "Número de camadas densas onde o suporte se apoia na peça. −1 usa o mesmo número do topo."
+  },
+  "support_interface_pattern": {
+    "text": "Padrão das linhas da interface de suporte.",
+    "options": [
+      ["auto", "retilíneo, ou concêntrico em interfaces solúveis."],
+      ["rectilinear", "linhas paralelas."],
+      ["concentric", "voltas que seguem o contorno."],
+      ["rectilinear_interlaced", "linhas paralelas que alternam de direção entre as camadas de interface."],
+      ["grid", "linhas cruzadas em duas direções."]
+    ]
+  },
+  "support_interface_spacing": {
+    "text": "Espaçamento das linhas da interface superior. 0 deixa a interface sólida.",
+    "less": { "label": "Menor", "text": "Interface mais densa: superfície mais lisa, remoção mais difícil." },
+    "more": { "label": "Maior", "text": "Remoção mais fácil; superfície mais áspera." }
+  },
+  "support_bottom_interface_spacing": {
+    "text": "Espaçamento das linhas da interface inferior. 0 deixa sólida."
+  },
+  "support_expansion": {
+    "text": "Alarga (+) ou estreita (−) os suportes normais na horizontal."
+  },
+  "support_object_xy_distance": {
+    "text": "Folga horizontal entre a peça e o suporte.",
+    "less": { "label": "Menor", "text": "Detalhes laterais ficam mais firmes; o suporte pode grudar nas paredes." },
+    "more": { "label": "Maior", "text": "Paredes mais limpas e remoção mais fácil; as bordas das saliências ficam menos apoiadas." }
+  },
+  "support_object_first_layer_gap": {
+    "text": "Folga horizontal entre a peça e o suporte na primeira camada."
+  },
+  "bridge_no_support": {
+    "text": "Deixa áreas inteiras de ponte sem suporte, que de outro modo ficaria enorme. Pontes curtas costumam sair bem.",
+    "less": { "label": "Desligado", "text": "Áreas de ponte recebem suporte quando preciso." },
+    "more": { "label": "Ligado", "text": "Suportes menores; pontes longas podem ceder." }
+  },
+  "max_bridge_length": {
+    "text": "Pontes até este comprimento ficam sem suporte. 0 apoia todas as pontes.",
+    "less": { "label": "Menor", "text": "Mais pontes recebem suporte." },
+    "more": { "label": "Maior", "text": "Menos suporte; pontes mais longas precisam se sustentar sozinhas." }
+  },
+  "independent_support_layer_height": {
+    "text": "Permite que os suportes tenham altura de camada própria, para ajustar a folga em Z e ganhar tempo. Não funciona com a torre de preparo.",
+    "less": { "label": "Desligado", "text": "Os suportes usam as mesmas camadas da peça." },
+    "more": { "label": "Ligado", "text": "Os suportes podem usar altura de camada própria." }
+  },
+  "tree_support_tip_diameter": {
+    "text": "(Orgânico) Diâmetro da ponta dos galhos, onde encostam na peça.",
+    "less": { "label": "Menor", "text": "Marcas menores na peça; segura menos." },
+    "more": { "label": "Maior", "text": "Segura melhor; marcas maiores." }
+  },
+  "tree_support_branch_distance": {
+    "text": "Distância entre pontos vizinhos do suporte de árvore.",
+    "less": { "label": "Menor", "text": "Contato mais denso: segura melhor, mais difícil de tirar." },
+    "more": { "label": "Maior", "text": "Menos pontos de contato; mais fácil de tirar." }
+  },
+  "tree_support_branch_distance_organic": {
+    "text": "(Orgânico) Distância entre pontos vizinhos do suporte de árvore.",
+    "less": { "label": "Menor", "text": "Contato mais denso: segura melhor, mais difícil de tirar." },
+    "more": { "label": "Maior", "text": "Menos pontos de contato; mais fácil de tirar." }
+  },
+  "tree_support_top_rate": {
+    "text": "(Orgânico) Densidade do suporte na ponta dos galhos. Para contato denso, prefira camadas de interface superior.",
+    "less": { "label": "Menor", "text": "Mais fácil de tirar; saliências menos apoiadas." },
+    "more": { "label": "Maior", "text": "Saliências melhores; mais difícil de tirar." }
+  },
+  "tree_support_branch_diameter": {
+    "text": "Diâmetro inicial dos galhos.",
+    "less": { "label": "Mais fino", "text": "Menos material; galhos menos estáveis." },
+    "more": { "label": "Mais grosso", "text": "Galhos mais firmes; mais material." }
+  },
+  "tree_support_branch_diameter_organic": {
+    "text": "(Orgânico) Diâmetro inicial dos galhos.",
+    "less": { "label": "Mais fino", "text": "Menos material; galhos menos estáveis." },
+    "more": { "label": "Mais grosso", "text": "Galhos mais firmes; mais material." }
+  },
+  "tree_support_branch_diameter_angle": {
+    "text": "(Orgânico) Quão rápido os galhos engrossam em direção à base. 0 mantém a mesma espessura em todo o galho.",
+    "less": { "label": "Menor", "text": "Base dos galhos mais fina; menos material." },
+    "more": { "label": "Maior", "text": "Base dos galhos mais larga; suporte mais estável." }
+  },
+  "tree_support_branch_angle": {
+    "text": "Ângulo máximo que os galhos podem se inclinar em relação à vertical.",
+    "less": { "label": "Menor", "text": "Galhos mais em pé; alcançam menos longe." },
+    "more": { "label": "Maior", "text": "Galhos mais inclinados, que alcançam mais longe." }
+  },
+  "tree_support_branch_angle_organic": {
+    "text": "(Orgânico) Ângulo máximo que os galhos podem se inclinar em relação à vertical.",
+    "less": { "label": "Menor", "text": "Galhos mais em pé; alcançam menos longe." },
+    "more": { "label": "Maior", "text": "Galhos mais inclinados, que alcançam mais longe." }
+  },
+  "tree_support_angle_slow": {
+    "text": "(Orgânico) Ângulo preferido dos galhos quando não precisam desviar do modelo.",
+    "less": { "label": "Menor", "text": "Galhos mais em pé e mais estáveis." },
+    "more": { "label": "Maior", "text": "Os galhos se juntam mais cedo." }
+  },
+  "tree_support_adaptive_layer_height": {
+    "text": "Calcula sozinho a altura das camadas do suporte de árvore, menos a da primeira.",
+    "less": { "label": "Desligado", "text": "O suporte de árvore usa as alturas de camada normais." },
+    "more": { "label": "Ligado", "text": "A altura das camadas do suporte de árvore é calculada automaticamente." }
+  },
+  "tree_support_auto_brim": {
+    "text": "Calcula sozinho a largura da borda sob os suportes de árvore.",
+    "less": { "label": "Desligado", "text": "Usa a largura de borda do suporte de árvore abaixo." },
+    "more": { "label": "Ligado", "text": "A largura da borda é calculada automaticamente." }
+  },
+  "tree_support_brim_width": {
+    "text": "Distância de um galho do suporte de árvore até a linha mais externa da borda."
+  },
+  "enable_prime_tower": {
+    "text": "Uma torre ao lado das peças onde o bico é purgado e preparado depois de cada troca de filamento.",
+    "less": { "label": "Desligado", "text": "Sem torre; restos da cor anterior ou vazamento podem aparecer na peça após a troca." },
+    "more": { "label": "Ligado", "text": "Trocas de filamento mais limpas; gasta filamento, tempo e espaço na placa." }
+  },
+  "prime_tower_width": {
+    "text": "Largura da torre de preparo."
+  },
+  "prime_volume": {
+    "text": "Volume de material preparado na torre a cada troca de filamento."
+  },
+  "prime_tower_brim_width": {
+    "text": "Largura da borda em volta da base da torre de preparo, que ajuda a mantê-la presa na mesa."
+  },
+  "wipe_tower_rotation_angle": {
+    "text": "Rotação da torre em relação ao eixo X."
+  },
+  "wipe_tower_bridging": {
+    "text": "Maior distância entre apoios nas partes esparsas da torre."
+  },
+  "wipe_tower_extra_spacing": {
+    "text": "Espaçamento das linhas de purga na torre, em % do espaçamento normal."
+  },
+  "wipe_tower_extra_flow": {
+    "text": "Fluxo extra nas linhas de purga da torre; elas saem mais grossas e o espaçamento se ajusta sozinho."
+  },
+  "wipe_tower_max_purge_speed": {
+    "text": "Velocidade máxima da purga e das camadas esparsas da torre. Se a velocidade do preenchimento ou o fluxo do filamento limitar mais, vale o menor.",
+    "less": { "label": "Mais lenta", "text": "Torre mais estável; mais tempo." },
+    "more": { "label": "Mais rápida", "text": "Ganha tempo; torre menos estável e batidas mais fortes em bolhas." }
+  },
+  "wipe_tower_wall_type": {
+    "text": "Formato da parede externa da torre.",
+    "options": [
+      ["rectangle", "retângulo simples de largura fixa (padrão)."],
+      ["cone", "um cone com arredondamento na base que firma a torre."],
+      ["rib", "acrescenta quatro nervuras à parede, para estabilidade."]
+    ]
+  },
+  "wipe_tower_cone_angle": {
+    "text": "(Parede em cone) Ângulo no topo do cone de estabilização. Maior significa base mais larga."
+  },
+  "wipe_tower_extra_rib_length": {
+    "text": "(Parede com nervuras) Aumenta (+) ou encurta (−) as nervuras; elas nunca ficam menores que o volume de purga exige."
+  },
+  "wipe_tower_rib_width": {
+    "text": "(Parede com nervuras) Largura das nervuras."
+  },
+  "wipe_tower_fillet_wall": {
+    "text": "(Parede com nervuras) Arredonda a parede da torre.",
+    "less": { "label": "Desligado", "text": "Parede sem arredondamento." },
+    "more": { "label": "Ligado", "text": "Parede arredondada." }
+  },
+  "wipe_tower_no_sparse_layers": {
+    "text": "(Beta) Pula a torre nas camadas sem troca de filamento; numa troca, o bico desce para imprimi-la.",
+    "less": { "label": "Desligado", "text": "A torre é impressa em todas as camadas." },
+    "more": { "label": "Ligado", "text": "Economiza tempo e filamento; você precisa garantir que o bico não bata na impressão." }
+  },
+  "single_extruder_multi_material_priming": {
+    "text": "Prepara todas as extrusoras usadas na impressão na borda da frente da mesa, no início.",
+    "less": { "label": "Desligado", "text": "Sem linhas de preparo para cada extrusora no início." },
+    "more": { "label": "Ligado", "text": "Cada extrusora usada é preparada antes, na frente da mesa." }
+  },
+  "wall_filament": {
+    "text": "Filamento usado para imprimir as paredes."
+  },
+  "sparse_infill_filament": {
+    "text": "Filamento usado no preenchimento esparso, por exemplo um filamento mais barato para o que fica escondido."
+  },
+  "solid_infill_filament": {
+    "text": "Filamento usado no preenchimento sólido."
+  },
+  "wipe_tower_filament": {
+    "text": "Filamento usado nas paredes da torre de preparo. 0 usa qualquer um disponível, de preferência não solúvel."
+  },
+  "ooze_prevention": {
+    "text": "Baixa a temperatura das extrusoras fora de uso, para não vazarem. Para impressoras com vários bicos; ignorado em multimaterial de bico único.",
+    "less": { "label": "Desligado", "text": "As extrusoras paradas mantêm a temperatura." },
+    "more": { "label": "Ligado", "text": "As extrusoras paradas esfriam conforme a variação de temperatura abaixo." }
+  },
+  "standby_temperature_delta": {
+    "text": "Variação de temperatura aplicada à extrusora enquanto fica parada. Ignorada quando o filamento define uma temperatura de espera própria."
+  },
+  "preheat_time": {
+    "text": "Segundos antes de uma troca de ferramenta em que a próxima começa a aquecer, para reduzir a espera depois da troca."
+  },
+  "preheat_steps": {
+    "text": "Número de comandos de pré-aquecimento inseridos. Só útil na Prusa XL; deixe em 1 nas outras impressoras."
+  },
+  "flush_into_infill": {
+    "text": "Faz a purga depois da troca de filamento dentro do preenchimento das peças. Só funciona com a torre de preparo ligada.",
+    "less": { "label": "Desligado", "text": "Toda a purga vai para a torre." },
+    "more": { "label": "Ligado", "text": "Menos desperdício e tempo; com paredes translúcidas, a mistura de cores pode aparecer." }
+  },
+  "flush_into_objects": {
+    "text": "Usa este objeto para purgar o bico após as trocas de filamento. Só funciona com a torre de preparo ligada.",
+    "less": { "label": "Desligado", "text": "O objeto mantém as próprias cores." },
+    "more": { "label": "Ligado", "text": "Economiza filamento e tempo; as cores do objeto se misturam." }
+  },
+  "flush_into_support": {
+    "text": "Faz a purga depois da troca de filamento dentro dos suportes. Só funciona com a torre de preparo ligada.",
+    "less": { "label": "Desligado", "text": "Toda a purga vai para a torre." },
+    "more": { "label": "Ligado", "text": "Menos desperdício e tempo; os suportes saem com cores misturadas." }
+  },
+  "interlocking_beam": {
+    "text": "Cria vigas intertravadas onde filamentos diferentes se encontram, melhorando a união entre eles, principalmente entre materiais diferentes.",
+    "less": { "label": "Desligado", "text": "Os filamentos só se encostam na divisa." },
+    "more": { "label": "Ligado", "text": "União mais forte entre os filamentos." }
+  },
+  "interface_shells": {
+    "text": "Força cascas sólidas entre materiais ou volumes que se tocam. Útil com materiais translúcidos ou suporte solúvel manual.",
+    "less": { "label": "Desligado", "text": "Sem cascas extras entre os volumes." },
+    "more": { "label": "Ligado", "text": "Cascas sólidas separam os volumes." }
+  },
+  "mmu_segmented_region_max_width": {
+    "text": "(Cores pintadas) Limita até onde uma região pintada avança para dentro da peça. 0 tira o limite."
+  },
+  "mmu_segmented_region_interlocking_depth": {
+    "text": "(Cores pintadas) Profundidade em que regiões pintadas vizinhas se intertravam. Ignorado se a largura máxima for 0 ou menor que isto."
+  },
+  "interlocking_beam_width": {
+    "text": "Largura das vigas da estrutura intertravada."
+  },
+  "interlocking_orientation": {
+    "text": "Direção das vigas intertravadas."
+  },
+  "interlocking_beam_layer_count": {
+    "text": "Altura das vigas intertravadas, em camadas.",
+    "less": { "label": "Menos", "text": "Mais resistente, porém mais sujeito a defeitos." },
+    "more": { "label": "Mais", "text": "Menos sujeito a defeitos." }
+  },
+  "interlocking_depth": {
+    "text": "Até onde, a partir da divisa entre filamentos, vai a estrutura intertravada, em células.",
+    "less": { "label": "Menos", "text": "Poucas células demais dão uma união fraca." },
+    "more": { "label": "Mais", "text": "A estrutura avança mais para dentro da peça." }
+  },
+  "interlocking_boundary_avoidance": {
+    "text": "Distância a partir do lado de fora do modelo em que não se cria estrutura intertravada, em células."
+  },
+  "skirt_loops": {
+    "text": "Voltas da saia: linhas em volta das peças, sem encostar, que preparam o bico antes da impressão. 0 desliga a saia."
+  },
+  "skirt_type": {
+    "text": "Se a saia contorna tudo junto ou cada objeto.",
+    "options": [
+      ["combined", "uma saia em volta de todos os objetos."],
+      ["perobject", "uma saia separada em volta de cada objeto."]
+    ]
+  },
+  "min_skirt_length": {
+    "text": "Comprimento mínimo de filamento que a saia precisa extrudar, acrescentando voltas para chegar lá; útil se a impressora não faz linha de preparo. 0 desliga."
+  },
+  "skirt_distance": {
+    "text": "Distância da saia até a borda ou até a peça."
+  },
+  "skirt_start_angle": {
+    "text": "Onde a saia começa, como ângulo a partir do centro do objeto. 0 é o lado direito; ângulos positivos vão no sentido anti-horário."
+  },
+  "skirt_speed": {
+    "text": "Velocidade da saia. 0 usa a velocidade normal da camada."
+  },
+  "skirt_height": {
+    "text": "Número de camadas da saia; em geral uma."
+  },
+  "draft_shield": {
+    "text": "O escudo de ar é uma saia da altura das peças, que protege ABS ou ASA de correntes de ar que causam empenamento. Mais útil em impressoras sem gabinete.",
+    "options": [
+      ["disabled", "a saia usa a altura de saia definida."],
+      ["enabled", "a saia sobe até a altura do objeto mais alto. Afaste-a da borda pela distância da saia."]
+    ]
+  },
+  "single_loop_draft_shield": {
+    "text": "Depois da primeira camada, limita a saia ou o escudo de ar a uma volta só.",
+    "less": { "label": "Desligado", "text": "A saia mantém todas as voltas em todas as camadas." },
+    "more": { "label": "Ligado", "text": "Economiza filamento; o escudo pode empenar ou rachar." }
+  },
+  "brim_width": {
+    "text": "Distância da peça até a linha mais externa da borda.",
+    "less": { "label": "Mais estreita", "text": "Menos material e limpeza mais fácil; segura menos a peça." },
+    "more": { "label": "Mais larga", "text": "Segura melhor contra empenamento e descolamento; mais material e limpeza." },
+    "usual": [3, 10]
+  },
+  "brim_object_gap": {
+    "text": "Folga entre a linha mais interna da borda e a peça, que facilita tirar a borda.",
+    "less": { "label": "Menor", "text": "A borda segura melhor a peça; mais difícil de tirar." },
+    "more": { "label": "Maior", "text": "Remoção mais fácil; grande demais e a borda deixa de segurar a peça." }
+  },
+  "brim_ears_max_angle": {
+    "text": "(Orelha de rato) Cantos mais fechados que este ângulo ganham orelha. 0 não cria borda; perto de 180 põe borda em tudo, menos nos trechos retos.",
+    "less": { "label": "Menor", "text": "Orelhas só nos cantos mais vivos." },
+    "more": { "label": "Maior", "text": "Orelhas em mais cantos." }
+  },
+  "brim_ears_detection_length": {
+    "text": "(Orelha de rato) O contorno é simplificado por este comprimento antes de detectar os cantos vivos. 0 desliga a simplificação."
+  },
+  "slicing_mode": {
+    "text": "Como as formas fechadas do modelo são interpretadas no fatiamento.",
+    "options": [
+      ["regular", "fatiamento normal."],
+      ["even_odd", "para modelos de avião da 3DLabPrint."],
+      ["close_holes", "fecha todos os furos do modelo."]
+    ]
+  },
+  "print_sequence": {
+    "text": "Se todos os objetos sobem juntos ou se cada um é terminado antes de começar o próximo.",
+    "options": [
+      ["by layer", "todos os objetos são impressos juntos, camada por camada."],
+      ["by object", "cada objeto é terminado antes do próximo; precisam de espaço suficiente para o cabeçote não bater nos prontos."]
+    ]
+  },
+  "print_order": {
+    "text": "Ordem dos objetos dentro de cada camada.",
+    "options": [
+      ["default", "o fatiador escolhe a ordem."],
+      ["as_obj_list", "a ordem da lista de objetos."]
+    ]
+  },
+  "spiral_mode": {
+    "text": "Modo vaso: imprime uma única parede externa que sobe numa espiral contínua sobre camadas sólidas de base, sem costura.",
+    "less": { "label": "Desligado", "text": "Impressão normal." },
+    "more": { "label": "Ligado", "text": "Sem costura e rápido; a peça fica oca, com uma parede só e aberta em cima." }
+  },
+  "spiral_mode_smooth": {
+    "text": "Também suaviza os movimentos em X e Y da espiral, para nem paredes inclinadas mostrarem costura.",
+    "less": { "label": "Desligado", "text": "Só a subida em Z é suavizada." },
+    "more": { "label": "Ligado", "text": "Nenhuma costura visível, mesmo em paredes inclinadas." }
+  },
+  "spiral_mode_max_xy_smoothing": {
+    "text": "Maior distância que os pontos podem ser movidos em X-Y para suavizar a espiral, em mm ou % do diâmetro do bico."
+  },
+  "spiral_starting_flow_ratio": {
+    "text": "Fluxo no início da espiral (0 a 1). O fluxo normalmente sobe a partir de 0 na primeira volta; aumente se faltar material no começo."
+  },
+  "spiral_finishing_flow_ratio": {
+    "text": "Fluxo no fim da espiral (0 a 1). O fluxo normalmente desce até 0 na última volta; aumente se faltar material no final."
+  },
+  "timelapse_type": {
+    "text": "Vídeo timelapse com a câmera da impressora, uma foto por camada, nas impressoras compatíveis.",
+    "options": [
+      ["0", "uma foto é tirada depois de cada camada."],
+      ["1", "o cabeçote sai de cena antes de cada foto; exige a torre de preparo para limpar o bico."]
+    ]
+  },
+  "fuzzy_skin": {
+    "text": "Faz o bico tremer ao imprimir as paredes, dando à superfície um aspecto áspero e texturizado.",
+    "options": [
+      ["none", "paredes lisas."],
+      ["external", "só no contorno externo."],
+      ["all", "contorno externo e paredes dos furos."],
+      ["allwalls", "todas as paredes, inclusive as internas."]
+    ]
+  },
+  "fuzzy_skin_mode": {
+    "text": "Como a textura é feita. Extrusão e Combinado só funcionam com o gerador de paredes Arachne.",
+    "options": [
+      ["displacement", "clássico: o bico se desloca para os lados do caminho."],
+      ["extrusion", "varia a quantidade de plástico; padrão suave sem tremer o bico."],
+      ["combined", "os dois; parece o deslocamento, mas sem poros entre as paredes."]
+    ]
+  },
+  "fuzzy_skin_noise_type": {
+    "text": "Tipo de padrão aleatório usado na textura.",
+    "options": [
+      ["classic", "ruído aleatório uniforme."],
+      ["perlin", "textura mais uniforme e contínua."],
+      ["billow", "como o Perlin, porém mais aglomerado."],
+      ["ridgedmulti", "relevos afiados e irregulares; aspecto de mármore."],
+      ["voronoi", "uma colcha de células, cada uma deslocada ao acaso."]
+    ]
+  },
+  "fuzzy_skin_point_distance": {
+    "text": "Distância média entre os pontos aleatórios ao longo da parede.",
+    "less": { "label": "Menor", "text": "Textura mais fina e densa; G-code maior." },
+    "more": { "label": "Maior", "text": "Textura mais grossa." }
+  },
+  "fuzzy_skin_thickness": {
+    "text": "Quanto o bico pode se afastar da parede. Mantenha abaixo da largura de linha da parede externa.",
+    "less": { "label": "Menor", "text": "Textura mais discreta." },
+    "more": { "label": "Maior", "text": "Textura mais áspera." }
+  },
+  "fuzzy_skin_scale": {
+    "text": "(Não usado com ruído Clássico) Tamanho base dos elementos do ruído, em mm.",
+    "less": { "label": "Menor", "text": "Elementos menores." },
+    "more": { "label": "Maior", "text": "Elementos maiores." }
+  },
+  "fuzzy_skin_octaves": {
+    "text": "(Perlin, Billow, Multifractal estriado) Número de camadas de ruído sobrepostas para dar detalhe.",
+    "less": { "label": "Menos", "text": "Ruído mais simples; fatia mais rápido." },
+    "more": { "label": "Mais", "text": "Mais detalhe no ruído; fatiamento mais demorado." }
+  },
+  "fuzzy_skin_persistence": {
+    "text": "(Perlin, Billow) Quanto as camadas de ruído mais finas pesam.",
+    "less": { "label": "Menor", "text": "Ruído mais suave." },
+    "more": { "label": "Maior", "text": "Ruído mais áspero e detalhado." }
+  },
+  "fuzzy_skin_first_layer": {
+    "text": "Aplica a textura difusa também na primeira camada.",
+    "less": { "label": "Desligado", "text": "A primeira camada fica lisa." },
+    "more": { "label": "Ligado", "text": "A primeira camada também recebe a textura." }
+  },
+  "reduce_infill_retraction": {
+    "text": "Não faz retração em deslocamentos que ficam inteiramente dentro do preenchimento, onde o vazamento não aparece.",
+    "less": { "label": "Desligado", "text": "Faz retração em todo deslocamento que precisar." },
+    "more": { "label": "Ligado", "text": "Menos retrações e menos tempo de impressão; fatiar e exportar o G-code fica mais lento." }
+  },
+  "gcode_add_line_number": {
+    "text": "Acrescenta um número de linha (Nx) no começo de cada linha do G-code.",
+    "less": { "label": "Desligado", "text": "Sem números de linha." },
+    "more": { "label": "Ligado", "text": "Toda linha do G-code é numerada." }
+  },
+  "gcode_comments": {
+    "text": "Acrescenta um comentário explicando cada linha do G-code.",
+    "less": { "label": "Desligado", "text": "G-code compacto." },
+    "more": { "label": "Ligado", "text": "Mais fácil de ler, mas o arquivo fica maior, o que pode atrasar a impressão pelo cartão SD." }
+  },
+  "gcode_label_objects": {
+    "text": "Acrescenta comentários indicando a qual objeto cada movimento pertence, para ferramentas como o plugin Cancel Object do OctoPrint.",
+    "less": { "label": "Desligado", "text": "Sem identificação de objetos no G-code." },
+    "more": { "label": "Ligado", "text": "Os objetos são identificados; não é compatível com multimaterial de extrusora única nem com purga em objetos ou preenchimento." }
+  },
+  "exclude_object": {
+    "text": "Acrescenta comandos que permitem à impressora pular um objeto durante a impressão, se o firmware aceitar.",
+    "less": { "label": "Desligado", "text": "Sem comandos de exclusão de objeto no G-code." },
+    "more": { "label": "Ligado", "text": "Um objeto que falhou pode ser cancelado enquanto os outros continuam." }
+  },
+  "filename_format": {
+    "text": "Modelo do nome do arquivo exportado. Campos entre chaves, como {input_filename_base} ou {print_time}, são trocados pelos valores."
+  },
+  "post_process": {
+    "text": "Scripts executados no G-code depois da exportação: caminhos absolutos, separados por ponto e vírgula. Cada script recebe o caminho do G-code como primeiro argumento."
+  },
+  "notes": {
+    "text": "Suas anotações sobre este perfil. Também são gravadas como comentários no cabeçalho do G-code."
   }
 }

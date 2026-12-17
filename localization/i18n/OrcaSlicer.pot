@@ -16342,3 +16342,11 @@ msgstr ""
 
 msgid "Signing in to the Anycubic cloud failed."
 msgstr ""
+
+# ui-next: hint cards
+msgid "Click the name to open its wiki page."
+msgstr ""
+
+#, c-format
+msgid "%d more options in the list."
+msgstr ""

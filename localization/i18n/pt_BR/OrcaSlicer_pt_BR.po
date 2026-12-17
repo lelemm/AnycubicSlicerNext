@@ -20031,3 +20031,11 @@ msgstr "Entrar na Anycubic"
 
 msgid "Signing in to the Anycubic cloud failed."
 msgstr "Não foi possível entrar na nuvem da Anycubic."
+
+# ui-next: hint cards
+msgid "Click the name to open its wiki page."
+msgstr "Clique no nome para abrir a página no wiki."
+
+#, c-format
+msgid "%d more options in the list."
+msgstr "Mais %d opções na lista."

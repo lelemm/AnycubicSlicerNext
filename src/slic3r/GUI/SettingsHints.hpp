@@ -15,11 +15,12 @@
 #include <wx/gdicmn.h>
 
 class wxWindow;
-class wxPopupWindow;
 
 namespace Slic3r {
 class DynamicPrintConfig;
 namespace GUI {
+
+class HintCard;
 
 class SettingsHints
 {
@@ -41,15 +42,19 @@ public:
     bool has(const std::string &key);
     const Entry *find(const std::string &key);
 
-    // Show the card for a print option. Returns false (and shows nothing) when
-    // there is no entry for the key, so the caller can fall back to its tooltip.
-    bool show_for_option(const std::string &opt_key, const wxRect &anchor_screen_rect);
+    // Show the card for an option. Options without a written entry get a card built from their own
+    // definition (description, limits, values). Returns false (and shows nothing) only when the key
+    // is not a known option with a description, so the caller can fall back to its tooltip.
+    // with_wiki adds the line telling that a click on the name opens the wiki page.
+    bool show_for_option(const std::string &opt_key, const wxRect &anchor_screen_rect, bool with_wiki = false);
+    // True when show_for_option() would show a card for this key.
+    bool covers(const std::string &opt_key);
     // Show the card for a section / category key. extra_footer is appended as the last line.
     bool show_for_key(const std::string &key, const wxRect &anchor_screen_rect, const wxString &extra_footer = wxEmptyString);
     void hide();
     bool is_shown_for(const std::string &key) const;
 
-    // Show the card while the mouse is over `win`.
+    // Show the card while the mouse is over `win` or one of its children.
     void bind_hover(wxWindow *win, const std::string &key, std::function<wxString()> footer = nullptr);
 
     // Human readable value of an option, localized (enum labels, On/Off, units).
@@ -65,12 +70,12 @@ public:
 private:
     SettingsHints() = default;
     void load();
-    void show_card(const std::string &key, const Entry &entry, const wxRect &anchor, const std::vector<wxString> &footer);
+    HintCard *card();
 
     bool                         m_loaded = false;
     std::string                  m_lang;
     std::map<std::string, Entry> m_entries;
-    wxPopupWindow               *m_popup = nullptr;
+    HintCard                    *m_popup = nullptr;
     std::string                  m_shown_key;
 };
 

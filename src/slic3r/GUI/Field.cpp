@@ -18,6 +18,7 @@
 #include <wx/tokenzr.h>
 #include <boost/algorithm/string/predicate.hpp>
 #include "OG_CustomCtrl.hpp"
+#include "SettingsHints.hpp"
 #include "MsgDialog.hpp"
 #include "BitmapComboBox.hpp"
 
@@ -240,6 +241,17 @@ wxString Field::get_tooltip_text(const wxString &default_string)
         _(L("parameter name")) + "\t: " + opt_id;
  #endif
 	return tooltip_text;
+}
+
+// ui-next: options with a description get the hint card (the same one their name shows) instead of the plain
+// tooltip; anything else keeps the tooltip.
+void Field::set_tooltip_or_hint(wxWindow *win, const wxString &default_string)
+{
+    const std::string key = m_opt_id.substr(0, m_opt_id.find('#'));
+    if (SettingsHints::get().covers(key))
+        SettingsHints::get().bind_hover(win, key);
+    else
+        win->SetToolTip(get_tooltip_text(default_string));
 }
 
 bool Field::is_matched(const std::string& string, const std::string& pattern)
@@ -776,7 +788,7 @@ void TextCtrl::BUILD() {
     text_ctrl->OSXDisableAllSmartSubstitutions(); // BBS
 #endif // __WXOSX__
 
-	temp->SetToolTip(get_tooltip_text(text_value));
+	set_tooltip_or_hint(temp, text_value);
 
     if (!m_opt.multiline) {
         text_ctrl->Bind(wxEVT_TEXT_ENTER, ([this, temp](wxEvent &e)
@@ -1004,7 +1016,7 @@ void CheckBox::BUILD() {
 		e.Skip();
 	}), temp->GetId());
 
-	temp->SetToolTip(get_tooltip_text(check_value ? "true" : "false"));
+	set_tooltip_or_hint(temp, check_value ? "true" : "false");
 
 	// recast as a wxWindow to fit the calling convention
 	window = dynamic_cast<wxWindow*>(temp);
@@ -1187,7 +1199,7 @@ void SpinCtrl::BUILD() {
         }
 	}), temp->GetTextCtrl()->GetId());
 
-	temp->SetToolTip(get_tooltip_text(text_value));
+	set_tooltip_or_hint(temp, text_value);
 
 	// recast as a wxWindow to fit the calling convention
 	window = dynamic_cast<wxWindow*>(temp);
@@ -1380,7 +1392,7 @@ void Choice::BUILD()
         }, temp->GetId() );
     }
 
-	temp->SetToolTip(get_tooltip_text(temp->GetValue()));
+	set_tooltip_or_hint(temp, temp->GetValue());
 }
 
 void Choice::propagate_value()
@@ -1821,7 +1833,7 @@ void ColourPicker::BUILD()
         e.Skip();
     });
 
-	temp->SetToolTip(get_tooltip_text(clr_str));
+	set_tooltip_or_hint(temp, clr_str);
 }
 
 void ColourPicker::set_undef_value(wxColourPickerCtrl* field)
@@ -2065,8 +2077,8 @@ void PointCtrl::BUILD()
     window = dynamic_cast<wxWindow*>(x_input);
 	sizer = dynamic_cast<wxSizer*>(temp);
 
-	x_textctrl->SetToolTip(get_tooltip_text(X+", "+Y));
-	y_textctrl->SetToolTip(get_tooltip_text(X+", "+Y));
+	set_tooltip_or_hint(x_textctrl, X+", "+Y);
+	set_tooltip_or_hint(y_textctrl, X+", "+Y);
 }
 
 void PointCtrl::msw_rescale()
@@ -2189,7 +2201,7 @@ void StaticText::BUILD()
 	// 	// recast as a wxWindow to fit the calling convention
 	window = dynamic_cast<wxWindow*>(temp);
 
-	temp->SetToolTip(get_tooltip_text(legend));
+	set_tooltip_or_hint(temp, legend);
 }
 
 void StaticText::msw_rescale()

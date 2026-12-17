@@ -28,16 +28,39 @@
     "title": "Infill",
     "text": "How much of the inside of the part is filled. 100% makes the part solid.",
     "less": { "label": "Less", "text": "Light and fast. Large top surfaces may sag; little stiffness." },
-    "more": { "label": "More", "text": "Stiffer and heavier. Above about 40% the strength gain is small." },
+    "more": { "label": "More", "text": "Stiffer and heavier. Uses more time and filament." },
     "usual": [10, 40]
   },
   "sparse_infill_pattern": {
     "title": "Infill pattern",
     "text": "The shape used inside the part. It changes strength in each direction and the print time.",
     "options": [
-      ["gyroid", "similar strength in every direction; a little slower."],
+      ["rectilinear", "parallel lines that turn 90° every layer; simple and fast."],
+      ["alignedrectilinear", "parallel lines in the same direction on every layer."],
+      ["zigzag", "lines joined in a zigzag, with a consistent layout from layer to layer."],
+      ["crosszag", "zigzag shifted a little each layer, forming a cross texture."],
+      ["lockedzag", "zigzag with a separate skin near the surface locked into a skeleton inside."],
+      ["line", "straight lines that are not joined to each other."],
       ["grid", "fast and simple; lines cross within the same layer."],
-      ["honeycomb", "very stiff; uses more time and filament."]
+      ["triangles", "lines in three directions forming triangles; they cross within the layer."],
+      ["tri-hexagon", "three directions forming triangles and hexagons; they cross within the layer."],
+      ["cubic", "3D grid of cubes; similar strength in every direction."],
+      ["adaptivecubic", "cubic that is denser near the surfaces and sparser in the core; saves material."],
+      ["quartercubic", "3D pattern related to cubic; lines do not cross within a layer."],
+      ["supportcubic", "cubic that is dense only under top surfaces; saves material."],
+      ["lightning", "branches that only hold up the top surfaces; very fast and light, little strength."],
+      ["honeycomb", "very stiff; uses more time and filament."],
+      ["3dhoneycomb", "3D cells whose shape changes with height; strength in every direction."],
+      ["lateral-honeycomb", "honeycomb lying on its side; the slant is set by the infill overhang angle."],
+      ["lateral-lattice", "lattice of slanted lines; angles set by the lateral lattice angles."],
+      ["crosshatch", "straight lines that switch direction every few layers through transition layers; fast."],
+      ["tpmsd", "smooth 3D surface (TPMS diamond); similar strength in every direction."],
+      ["tpmsfk", "smooth 3D surface of the Fischer–Koch TPMS type."],
+      ["gyroid", "similar strength in every direction; a little slower."],
+      ["concentric", "loops that follow the outline of the part."],
+      ["hilbertcurve", "decorative fractal path; slow."],
+      ["archimedeanchords", "decorative spiral pattern."],
+      ["octagramspiral", "decorative star-shaped spiral."]
     ]
   },
   "enable_support": {
@@ -51,8 +74,12 @@
     "text": "A one-layer flange around the base so the part does not come loose from the bed.",
     "options": [
       ["auto_brim", "the slicer works out the width from the shape of the base."],
-      ["no_brim", "clean base; tall parts or parts with a small base may come loose."],
-      ["outer_only", "holds corners and reduces warping; has to be removed afterwards."]
+      ["brim_ears", "small round ears only at sharp corners; little to clean up."],
+      ["painted", "brim only where you painted it on the model."],
+      ["outer_only", "holds corners and reduces warping; has to be removed afterwards."],
+      ["inner_only", "brim only inside the holes of the base."],
+      ["outer_and_inner", "brim around the outside and inside the holes."],
+      ["no_brim", "clean base; tall parts or parts with a small base may come loose."]
     ]
   },
   "layer_height": {
@@ -65,7 +92,9 @@
     "title": "Seam position",
     "text": "Point where each loop of the outer wall starts and ends. A small mark always remains.",
     "options": [
+      ["nearest", "starts each loop near where the nozzle already is; the marks land in different places."],
       ["aligned", "concentrates the mark on one vertical line."],
+      ["aligned_back", "one vertical line, kept towards the back of the part."],
       ["back", "hides the mark at the back of the part."],
       ["random", "scatters the mark; no line, slightly uneven surface."]
     ]
@@ -97,5 +126,1406 @@
   "category:Others": {
     "title": "Others",
     "text": "Bed adhesion (skirt and brim), special modes such as vase and fuzzy skin, G-code and notes."
+  },
+  "initial_layer_print_height": {
+    "text": "Height of the first layer only. A slightly thicker first layer sticks to the bed better.",
+    "less": { "label": "Thinner", "text": "Finer first layer; needs a well-levelled bed and an accurate nozzle height." },
+    "more": { "label": "Thicker", "text": "Better adhesion and more tolerance for an uneven bed. Must stay within what the nozzle can print." }
+  },
+  "line_width": {
+    "text": "Line width used by every feature whose own width is set to 0. In %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Finer detail. More lines to print, so more time." },
+    "more": { "label": "Wider", "text": "Fewer, thicker lines and a faster print. Less fine detail." }
+  },
+  "initial_layer_line_width": {
+    "text": "Line width on the first layer. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Less material pressed onto the bed." },
+    "more": { "label": "Wider", "text": "More contact area with the bed, which helps adhesion." }
+  },
+  "outer_wall_line_width": {
+    "text": "Line width of the visible outer wall. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Sharper detail on the outside surface. Slower." },
+    "more": { "label": "Wider", "text": "Sturdier outer wall, printed faster. Small details get rounder." }
+  },
+  "inner_wall_line_width": {
+    "text": "Line width of the inner walls. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Thinner inner walls; more passes to print." },
+    "more": { "label": "Wider", "text": "Thicker inner walls in fewer passes." }
+  },
+  "top_surface_line_width": {
+    "text": "Line width of the visible top surface. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Finer, smoother top. More lines, more time." },
+    "more": { "label": "Wider", "text": "Faster top surface. The lines are more visible." }
+  },
+  "sparse_infill_line_width": {
+    "text": "Line width of the sparse infill. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Thinner infill lines; more passes to print." },
+    "more": { "label": "Wider", "text": "Thicker infill lines in fewer passes, usually faster." }
+  },
+  "internal_solid_infill_line_width": {
+    "text": "Line width of the solid layers inside the part. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Thinner lines; more passes to print." },
+    "more": { "label": "Wider", "text": "Thicker lines in fewer passes, usually faster." }
+  },
+  "support_line_width": {
+    "text": "Line width of the supports. 0 uses the default width; in %, it is relative to the nozzle diameter.",
+    "less": { "label": "Narrower", "text": "Lighter supports that are easier to break off." },
+    "more": { "label": "Wider", "text": "Sturdier supports; more material." }
+  },
+  "staggered_inner_seams": {
+    "text": "Moves the seams of the inner walls backwards according to their depth, so they form a zigzag instead of one stack.",
+    "less": { "label": "Off", "text": "Inner seams are placed by the normal seam rules." },
+    "more": { "label": "On", "text": "Inner seams are offset from each other in a zigzag." }
+  },
+  "seam_gap": {
+    "text": "Each loop stops a little before its starting point, so the seam does not bulge. In %, it is relative to the nozzle diameter.",
+    "less": { "label": "Smaller gap", "text": "The loop closes fully; a small bump can form at the seam." },
+    "more": { "label": "Larger gap", "text": "Less bulge, but a visible notch or hole can be left at the seam." }
+  },
+  "seam_slope_type": {
+    "text": "A scarf joint ramps the start of each loop up in height and overlaps it with the end. It makes the seam less visible and stronger.",
+    "options": [
+      ["none", "ordinary seam: the loop starts and ends at one point."],
+      ["external", "scarf joint on the outer contour only."],
+      ["all", "scarf joint on the outer contour and on the walls of holes."]
+    ]
+  },
+  "seam_slope_conditional": {
+    "text": "Uses the scarf joint only on smooth loops, where a normal seam has no sharp corner to hide in.",
+    "less": { "label": "Off", "text": "Every loop of the chosen type gets a scarf joint." },
+    "more": { "label": "On", "text": "Loops with sharp corners keep a normal seam hidden in the corner; smooth loops get the scarf." }
+  },
+  "scarf_angle_threshold": {
+    "text": "For the conditional scarf: a loop gets a scarf joint only if none of its corners is sharper than this angle.",
+    "less": { "label": "Smaller angle", "text": "More loops count as smooth and get a scarf joint." },
+    "more": { "label": "Larger angle", "text": "Only very round loops get a scarf; the rest keep a normal seam." }
+  },
+  "scarf_overhang_threshold": {
+    "text": "For the conditional scarf: the scarf is used only if the overhanging part of the loop is below this share of the outer wall width.",
+    "less": { "label": "Lower", "text": "The scarf is skipped on more of the overhanging loops." },
+    "more": { "label": "Higher", "text": "The scarf is also used on loops that overhang more." }
+  },
+  "scarf_joint_speed": {
+    "text": "Print speed of the scarf joint. In %, it is relative to the wall speed; it is never faster than the wall itself.",
+    "less": { "label": "Slower", "text": "Recommended: a slow scarf (under 100 mm/s) comes out more even." },
+    "more": { "label": "Faster", "text": "Saves a little time. If it differs a lot from the wall speed, turn on extrusion rate smoothing." }
+  },
+  "seam_slope_start_height": {
+    "text": "Height at which the scarf ramp starts, in mm or as a % of the layer height. The default is 0."
+  },
+  "seam_slope_entire_loop": {
+    "text": "Spreads the scarf ramp over the whole length of the wall.",
+    "less": { "label": "Off", "text": "The ramp covers only the scarf length." },
+    "more": { "label": "On", "text": "The ramp runs around the entire loop." }
+  },
+  "seam_slope_min_length": {
+    "text": "Length of the scarf ramp along the wall. 0 turns the scarf off.",
+    "less": { "label": "Shorter", "text": "Steeper ramp over a shorter stretch of wall." },
+    "more": { "label": "Longer", "text": "Gentler ramp spread over more of the wall." }
+  },
+  "seam_slope_steps": {
+    "text": "Minimum number of segments the scarf ramp is split into.",
+    "less": { "label": "Fewer", "text": "Coarser ramp; fewer G-code lines." },
+    "more": { "label": "More", "text": "Smoother ramp; more G-code lines." }
+  },
+  "scarf_joint_flow_ratio": {
+    "text": "Multiplies the amount of material laid down in the scarf joint.",
+    "less": { "label": "Lower", "text": "Less material; can fix a bulge at the seam." },
+    "more": { "label": "Higher", "text": "More material; can fill a gap at the seam." }
+  },
+  "seam_slope_inner_walls": {
+    "text": "Also uses the scarf joint on the inner walls.",
+    "less": { "label": "Off", "text": "Only the walls chosen in the scarf type get it." },
+    "more": { "label": "On", "text": "Inner walls also get a scarf joint." }
+  },
+  "role_based_wipe_speed": {
+    "text": "The wipe is a short move over the part during retraction that cleans ooze off the nozzle. This chooses where its speed comes from.",
+    "less": { "label": "Off", "text": "Every wipe uses the Wipe speed setting." },
+    "more": { "label": "On", "text": "Each wipe uses the speed of the line just printed, e.g. the outer wall speed." }
+  },
+  "wipe_speed": {
+    "text": "Speed of the wipe move, used when role-based wipe speed is off. In %, it is relative to the travel speed."
+  },
+  "wipe_on_loops": {
+    "text": "Makes a small inward move before the nozzle leaves a closed loop, to hide the seam.",
+    "less": { "label": "Off", "text": "The nozzle leaves the loop right at the seam." },
+    "more": { "label": "On", "text": "A small inward move hides the end of the loop." }
+  },
+  "wipe_before_external_loop": {
+    "text": "For the Outer/Inner and Inner/Outer/Inner wall orders: the nozzle primes slightly inside the start of the outer wall.",
+    "less": { "label": "Off", "text": "Priming happens right at the start of the outer wall." },
+    "more": { "label": "On", "text": "Any blob from priming stays inside, hidden from the outer surface." }
+  },
+  "slice_closing_radius": {
+    "text": "Cracks in the model narrower than twice this value are closed during slicing.",
+    "less": { "label": "Smaller", "text": "Keeps fine detail; small cracks in a broken mesh may remain." },
+    "more": { "label": "Larger", "text": "Closes bigger cracks, at the cost of fine detail." }
+  },
+  "resolution": {
+    "text": "Outlines are simplified to this tolerance before the G-code is generated.",
+    "less": { "label": "Smaller", "text": "Finer curves; slower slicing and a bigger G-code file." },
+    "more": { "label": "Larger", "text": "Lighter G-code; fine curves may look faceted." }
+  },
+  "enable_arc_fitting": {
+    "text": "Replaces runs of short straight moves with arc commands (G2/G3), within the resolution tolerance.",
+    "less": { "label": "Off", "text": "Straight moves only. Recommended for Klipper, which turns arcs back into straight segments anyway." },
+    "more": { "label": "On", "text": "Smaller G-code with arcs, for firmware that handles them well." }
+  },
+  "xy_hole_compensation": {
+    "text": "Makes holes larger or smaller in X-Y by this amount. Use it when parts do not fit together.",
+    "less": { "label": "Negative", "text": "Holes come out smaller." },
+    "more": { "label": "Positive", "text": "Holes come out larger, e.g. for pins or screws that do not fit." }
+  },
+  "xy_contour_compensation": {
+    "text": "Makes the outer outline larger or smaller in X-Y by this amount. Use it when parts do not fit together.",
+    "less": { "label": "Negative", "text": "The part comes out smaller across." },
+    "more": { "label": "Positive", "text": "The part comes out larger across." }
+  },
+  "elefant_foot_compensation": {
+    "text": "Shrinks the first layer to cancel “elephant foot”: the base bulging outwards because the first layer is pressed onto the bed.",
+    "less": { "label": "Smaller", "text": "The base may bulge slightly outwards." },
+    "more": { "label": "Larger", "text": "Straighter base; too much leaves the bottom edge undersized." }
+  },
+  "elefant_foot_compensation_layers": {
+    "text": "Number of layers the compensation is spread over: the first layer shrinks the most, then less on each layer up to this one.",
+    "less": { "label": "Fewer", "text": "The whole correction happens at the very bottom." },
+    "more": { "label": "More", "text": "The correction fades out over more layers." }
+  },
+  "precise_z_height": {
+    "text": "Fine-tunes the heights of the last few layers so the part ends at exactly its designed height. Experimental.",
+    "less": { "label": "Off", "text": "The top may differ slightly from the design, since layers come in whole steps." },
+    "more": { "label": "On", "text": "The last layers are adjusted to reach the exact height." }
+  },
+  "hole_to_polyhole": {
+    "text": "Turns nearly round vertical holes into polygons sized from the nozzle and the hole diameter (polyholes).",
+    "less": { "label": "Off", "text": "Holes print as modelled; small round holes tend to come out undersized." },
+    "more": { "label": "On", "text": "Round holes become polyholes, which print closer to their nominal size." }
+  },
+  "hole_to_polyhole_threshold": {
+    "text": "How far points may stray from a perfect circle and still count as a round hole. In mm or % of the radius.",
+    "less": { "label": "Smaller", "text": "Only clean circles are converted." },
+    "more": { "label": "Larger", "text": "Rougher circles from coarse meshes are detected too." }
+  },
+  "hole_to_polyhole_twisted": {
+    "text": "Rotates the polyhole on each layer.",
+    "less": { "label": "Off", "text": "The polyhole corners stay in the same place on every layer." },
+    "more": { "label": "On", "text": "The polyhole is rotated layer by layer." }
+  },
+  "ironing_type": {
+    "text": "Ironing runs the hot nozzle over a flat surface again with very little flow, to smooth it. It adds print time.",
+    "options": [
+      ["no ironing", "no extra pass."],
+      ["top", "irons every top surface."],
+      ["topmost", "irons only the highest top surface of the part."],
+      ["solid", "irons every solid layer, including internal ones; the slowest."]
+    ]
+  },
+  "ironing_pattern": {
+    "text": "Path the nozzle follows while ironing.",
+    "options": [
+      ["rectilinear", "straight back-and-forth lines."],
+      ["concentric", "loops that follow the outline."]
+    ]
+  },
+  "ironing_flow": {
+    "text": "Material extruded while ironing, relative to a normal layer.",
+    "less": { "label": "Less", "text": "Small gaps in the surface may stay unfilled." },
+    "more": { "label": "More", "text": "Fills gaps; too much leaves excess material on the surface." },
+    "usual": [8, 15]
+  },
+  "ironing_spacing": {
+    "text": "Distance between the ironing lines.",
+    "less": { "label": "Closer", "text": "Smoother result; slower." },
+    "more": { "label": "Wider", "text": "Faster; lines may stay visible." }
+  },
+  "ironing_inset": {
+    "text": "Distance kept from the edges of the surface while ironing. 0 uses half the nozzle diameter.",
+    "less": { "label": "Smaller", "text": "Irons closer to the edges." },
+    "more": { "label": "Larger", "text": "Leaves a wider border without ironing." }
+  },
+  "ironing_angle": {
+    "text": "Direction of the ironing lines. A negative value keeps the default direction."
+  },
+  "wall_generator": {
+    "text": "How the walls are laid out.",
+    "options": [
+      ["classic", "walls of constant width; thin spots are filled with gap fill."],
+      ["arachne", "walls of variable width that adapt to thin and tapering areas."]
+    ]
+  },
+  "wall_transition_angle": {
+    "text": "(Arachne) In wedge shapes, the angle above which no extra centre wall is added when switching between an even and odd number of walls.",
+    "less": { "label": "Smaller", "text": "Fewer and shorter centre walls; may leave gaps or over-extrude." },
+    "more": { "label": "Larger", "text": "More centre walls fill the wedge shapes." }
+  },
+  "wall_transition_filter_deviation": {
+    "text": "(Arachne) Margin that stops walls from switching back and forth between one more and one fewer. In % of the nozzle diameter.",
+    "less": { "label": "Smaller", "text": "More exact widths, but more starts, stops and travel." },
+    "more": { "label": "Larger", "text": "Fewer transitions and less travel; widths vary more, risking under- or over-extrusion." }
+  },
+  "wall_transition_length": {
+    "text": "(Arachne) Space used to split or join walls where the part gets thinner. In % of the nozzle diameter."
+  },
+  "wall_distribution_count": {
+    "text": "(Arachne) Number of walls, counted from the centre, that share the width variation.",
+    "less": { "label": "Fewer", "text": "The outer walls keep a constant width; the variation stays in the centre." },
+    "more": { "label": "More", "text": "The variation is spread over more walls, closer to the outside." }
+  },
+  "initial_layer_min_bead_width": {
+    "text": "(Arachne) Minimum wall width on the first layer, in % of the nozzle diameter. About the nozzle size is recommended, for better adhesion."
+  },
+  "min_bead_width": {
+    "text": "(Arachne) Width of the wall that replaces features thinner than it (see Minimum feature size). In % of the nozzle diameter."
+  },
+  "min_feature_size": {
+    "text": "(Arachne) Features thinner than this are not printed; thicker ones are widened to the minimum wall width. In % of the nozzle diameter.",
+    "less": { "label": "Smaller", "text": "Thin details such as fins and small text are kept." },
+    "more": { "label": "Larger", "text": "More thin details are dropped." }
+  },
+  "min_length_factor": {
+    "text": "(Arachne) Removes short, open pieces of wall, which add print time. Top and bottom surfaces are not affected.",
+    "less": { "label": "Smaller", "text": "Keeps more short wall pieces." },
+    "more": { "label": "Larger", "text": "Removes more and longer pieces." }
+  },
+  "wall_sequence": {
+    "text": "Order in which the inner and outer walls are printed in each layer.",
+    "options": [
+      ["inner wall/outer wall", "best for overhangs: the outer wall leans on an inner one. The outer surface is slightly less clean."],
+      ["outer wall/inner wall", "cleaner, more accurate outer surface; weaker overhangs and less consistent seams."],
+      ["inner-outer-inner wall", "best outer finish and accuracy; needs at least 3 walls. Weaker overhangs."]
+    ]
+  },
+  "is_infill_first": {
+    "text": "Prints the infill before the walls in each layer.",
+    "less": { "label": "Off", "text": "Walls first, which works best in most cases." },
+    "more": { "label": "On", "text": "Can help extreme overhangs; the infill may push the walls out and show through the surface." }
+  },
+  "wall_direction": {
+    "text": "Direction the wall loops are printed, seen from above. Not used in spiral vase mode.",
+    "options": [
+      ["auto", "counter-clockwise, unless Reverse on even changes it."],
+      ["ccw", "always counter-clockwise."],
+      ["cw", "always clockwise."]
+    ]
+  },
+  "print_flow_ratio": {
+    "text": "Scales all the material extruded for this object; it multiplies the filament's flow ratio. Use small corrections.",
+    "less": { "label": "Lower", "text": "Fixes over-extrusion; too low leaves gaps and weak walls." },
+    "more": { "label": "Higher", "text": "Fills gaps; too high gives rough, bulging surfaces." },
+    "usual": [0.95, 1.05]
+  },
+  "top_solid_infill_flow_ratio": {
+    "text": "Amount of material in the top surface. Multiplied by the filament flow ratio and, if set, the object's.",
+    "less": { "label": "Lower", "text": "A slight reduction can give a smoother top; too low leaves gaps." },
+    "more": { "label": "Higher", "text": "Closes gaps in the top; too much leaves ridges." }
+  },
+  "bottom_solid_infill_flow_ratio": {
+    "text": "Amount of material in the bottom surface. Multiplied by the filament flow ratio and, if set, the object's.",
+    "less": { "label": "Lower", "text": "Less material on the bottom; too low leaves gaps." },
+    "more": { "label": "Higher", "text": "More material on the bottom; too much makes it rough." }
+  },
+  "only_one_wall_top": {
+    "text": "Uses a single wall on flat top surfaces, leaving more room for the top pattern.",
+    "less": { "label": "Off", "text": "Top surfaces get the normal number of walls." },
+    "more": { "label": "On", "text": "Flat tops get one wall; the top pattern covers more of the area." }
+  },
+  "min_width_top_surface": {
+    "text": "With one wall on top surfaces: areas narrower than this are not treated as top surface. In mm or % of the wall width."
+  },
+  "only_one_wall_first_layer": {
+    "text": "Uses a single wall on the first layer, leaving more room for the bottom pattern.",
+    "less": { "label": "Off", "text": "The first layer gets the normal number of walls." },
+    "more": { "label": "On", "text": "The first layer gets one wall; the bottom pattern covers more of the area." }
+  },
+  "reduce_crossing_wall": {
+    "text": "Travel moves go around the walls instead of crossing them.",
+    "less": { "label": "Off", "text": "Shorter travel; ooze can leave blobs where the nozzle crosses walls." },
+    "more": { "label": "On", "text": "Fewer blobs on the surface; longer travel moves." }
+  },
+  "max_travel_detour_distance": {
+    "text": "Longest detour allowed to avoid crossing walls; beyond it, the nozzle crosses. In mm or % of the direct path; 0 means no limit."
+  },
+  "small_area_infill_flow_compensation": {
+    "text": "(Beta) Lowers the flow of short infill lines in small areas, following the compensation model.",
+    "less": { "label": "Off", "text": "All infill uses the normal flow." },
+    "more": { "label": "On", "text": "Short infill lines get less material, to avoid excess in small areas." }
+  },
+  "small_area_infill_flow_compensation_model": {
+    "text": "Table of line length and flow factor pairs, one per line in the form “length, factor;”. Lines of that length get that share of the flow."
+  },
+  "bridge_flow": {
+    "text": "Amount of material in bridges, the lines printed over empty space. Multiplied by the filament flow ratio.",
+    "less": { "label": "Lower", "text": "Thinner lines that sag less; too low and the bridge may break." },
+    "more": { "label": "Higher", "text": "Thicker, sturdier lines that sag more." },
+    "usual": [0.8, 1]
+  },
+  "internal_bridge_flow": {
+    "text": "Amount of material in internal bridges, the first solid layer over sparse infill. Multiplied by the bridge flow ratio.",
+    "less": { "label": "Lower", "text": "Can improve the surface printed over sparse infill." },
+    "more": { "label": "Higher", "text": "Thicker internal bridge lines." }
+  },
+  "bridge_density": {
+    "text": "Spacing of the lines in external bridges. 100% is a solid bridge.",
+    "less": { "label": "Lower", "text": "Air between lines cools them faster, so bridges hold more reliably; the bridge is less solid." },
+    "more": { "label": "Higher", "text": "A solid bridge surface." }
+  },
+  "internal_bridge_density": {
+    "text": "Spacing of the lines in internal bridges. 100% is a solid bridge.",
+    "less": { "label": "Lower", "text": "Better cooling; can reduce pillowing on top surfaces." },
+    "more": { "label": "Higher", "text": "A solid internal bridge." }
+  },
+  "thick_bridges": {
+    "text": "Prints external bridges with thicker lines.",
+    "less": { "label": "Off", "text": "Better-looking bridges, reliable only over shorter spans." },
+    "more": { "label": "On", "text": "More reliable and can span longer distances, but may look worse." }
+  },
+  "thick_internal_bridges": {
+    "text": "Prints internal bridges with thicker lines. Usually recommended.",
+    "less": { "label": "Off", "text": "Thinner internal bridges; worth trying with large nozzles." },
+    "more": { "label": "On", "text": "Thicker, more reliable internal bridges." }
+  },
+  "enable_extra_bridge_layer": {
+    "text": "Prints a second bridge layer over bridges, so the solid layers above are better supported. Reduces pillowing on top surfaces.",
+    "options": [
+      ["disabled", "no second bridge layer."],
+      ["external_bridge_only", "second layer over external bridges only; the recommended minimum."],
+      ["internal_bridge_only", "second layer over internal bridges on sparse infill; counts toward the top shell layers."],
+      ["apply_to_all", "second layer over both external and internal bridges."]
+    ]
+  },
+  "dont_filter_internal_bridges": {
+    "text": "Decides where internal bridges are made under solid infill. Less filtering can reduce pillowing on sloped or curved tops.",
+    "options": [
+      ["disabled", "small internal bridges are skipped and solid infill goes straight onto sparse infill; fine in most cases."],
+      ["limited", "adds internal bridges on steep slopes while avoiding unnecessary ones."],
+      ["nofilter", "adds them under every possible internal overhang; often too many."]
+    ]
+  },
+  "counterbore_hole_bridging": {
+    "text": "Lets counterbored holes (a wide hole stepping into a narrow one) print without support.",
+    "options": [
+      ["none", "no bridge is made."],
+      ["partiallybridge", "only part of the unsupported area is bridged."],
+      ["sacrificiallayer", "a full bridge layer covers the hole; it has to be cut or drilled out afterwards."]
+    ]
+  },
+  "detect_overhang_wall": {
+    "text": "Measures how far each wall overhangs and prints it at the matching overhang speed; a 100% overhang uses the bridge speed.",
+    "less": { "label": "Off", "text": "Overhanging walls print at the normal wall speed." },
+    "more": { "label": "On", "text": "Overhangs are slowed according to how far they stick out." }
+  },
+  "make_overhang_printable": {
+    "text": "Changes the model's shape so steep overhangs can print without support.",
+    "less": { "label": "Off", "text": "The model keeps its shape." },
+    "more": { "label": "On", "text": "Steep overhangs are filled with cone-shaped material; the part's shape changes." }
+  },
+  "make_overhang_printable_angle": {
+    "text": "Steepest overhang kept after the change. 90° changes nothing; 0 turns every overhang into a cone.",
+    "less": { "label": "Smaller", "text": "More material added and more of the shape changed; easier to print." },
+    "more": { "label": "Larger", "text": "Closer to the original shape; steeper overhangs remain." }
+  },
+  "make_overhang_printable_hole_size": {
+    "text": "Holes in the model's base up to this area are kept; larger ones are filled with cone-shaped material. 0 fills all of them.",
+    "less": { "label": "Smaller", "text": "More holes get filled." },
+    "more": { "label": "Larger", "text": "Larger holes are kept open." }
+  },
+  "extra_perimeters_on_overhangs": {
+    "text": "Adds extra wall paths over steep overhangs and where bridges cannot be anchored.",
+    "less": { "label": "Off", "text": "No extra paths." },
+    "more": { "label": "On", "text": "Extra wall paths are added in those areas." }
+  },
+  "overhang_reverse": {
+    "text": "On even layers, prints walls that have a part over an overhang in the opposite direction.",
+    "less": { "label": "Off", "text": "All walls keep the same direction." },
+    "more": { "label": "On", "text": "Can greatly improve steep overhangs and reduce warping." }
+  },
+  "overhang_reverse_internal_only": {
+    "text": "Applies the reversal only to the inner walls.",
+    "less": { "label": "Off", "text": "The reversal also applies to the outer wall." },
+    "more": { "label": "On", "text": "Spreads stresses and reduces warping while keeping the outer wall clean; useful for ABS/ASA and TPU." }
+  },
+  "overhang_reverse_threshold": {
+    "text": "How far a wall must overhang before it is reversed, in mm or % of the wall width. 0 reverses on every even layer.",
+    "less": { "label": "Lower", "text": "More walls are reversed." },
+    "more": { "label": "Higher", "text": "Only larger overhangs are reversed." }
+  },
+  "alternate_extra_wall": {
+    "text": "Adds one extra wall on every other layer, so the infill is wedged between walls. Needs Ensure vertical shell thickness off.",
+    "less": { "label": "Off", "text": "Same number of walls on every layer." },
+    "more": { "label": "On", "text": "Stronger part; not recommended with lightning infill, which has little to anchor to." }
+  },
+  "detect_thin_wall": {
+    "text": "(Classic generator) Walls too thin for two lines are printed with a single line.",
+    "less": { "label": "Off", "text": "Thin walls follow the normal wall rules." },
+    "more": { "label": "On", "text": "Thin walls print as one line; it may not look perfect, since it is not a closed loop." }
+  },
+  "top_shell_layers": {
+    "text": "Number of solid layers at the top, counting the visible surface. Raised automatically if they add up to less than the top shell thickness.",
+    "less": { "label": "Fewer", "text": "Faster; the infill may show through or the top may sag." },
+    "more": { "label": "More", "text": "Smoother, well-closed top; more time and filament." }
+  },
+  "top_shell_thickness": {
+    "text": "Minimum thickness of the top shell; layers are added when needed, which matters with thin layers. 0 turns it off.",
+    "less": { "label": "Thinner", "text": "Faster; the top may show the infill or sag." },
+    "more": { "label": "Thicker", "text": "Better-closed top; more time and filament." },
+    "usual": [0.6, 1.2]
+  },
+  "top_surface_density": {
+    "text": "Density of the visible top layer. Meant for looks or function, not to fix over-extrusion.",
+    "less": { "label": "Lower", "text": "Textured top following the pattern; 0% prints only the walls on the top layer." },
+    "more": { "label": "100%", "text": "Fully solid, smooth top." }
+  },
+  "top_surface_pattern": {
+    "text": "Line pattern of the visible top surface.",
+    "options": [
+      ["monotonic", "lines laid in one consistent order and direction; an even, uniform surface."],
+      ["monotonicline", "like monotonic, but the lines are not joined at the edges."],
+      ["rectilinear", "plain back-and-forth lines; simple and fast."],
+      ["alignedrectilinear", "back-and-forth lines in the same direction on every layer."],
+      ["concentric", "loops that follow the outline of the area."],
+      ["hilbertcurve", "decorative path that folds back and forth in a fractal shape; slow."],
+      ["archimedeanchords", "decorative spiral pattern."],
+      ["octagramspiral", "decorative star-shaped spiral."]
+    ]
+  },
+  "bottom_shell_layers": {
+    "text": "Number of solid layers at the bottom, counting the surface on the bed. Raised automatically if they add up to less than the bottom shell thickness.",
+    "less": { "label": "Fewer", "text": "Faster; the bottom may show the infill or have gaps." },
+    "more": { "label": "More", "text": "Sturdier, well-closed bottom; more time and filament." }
+  },
+  "bottom_shell_thickness": {
+    "text": "Minimum thickness of the bottom shell; layers are added when needed. 0 turns it off and only the layer count is used.",
+    "less": { "label": "Thinner", "text": "Faster; the bottom may show the infill." },
+    "more": { "label": "Thicker", "text": "Better-closed bottom; more time and filament." }
+  },
+  "bottom_surface_density": {
+    "text": "Density of the bottom surface layer. Meant for looks or function, not to fix over-extrusion.",
+    "less": { "label": "Lower", "text": "Textured bottom; may hurt bed adhesion." },
+    "more": { "label": "100%", "text": "Solid bottom in full contact with the bed." }
+  },
+  "bottom_surface_pattern": {
+    "text": "Line pattern of the bottom surface (not of bridges).",
+    "options": [
+      ["monotonic", "lines laid in one consistent order and direction; an even, uniform surface."],
+      ["monotonicline", "like monotonic, but the lines are not joined at the edges."],
+      ["rectilinear", "plain back-and-forth lines; simple and fast."],
+      ["alignedrectilinear", "back-and-forth lines in the same direction on every layer."],
+      ["concentric", "loops that follow the outline of the area."],
+      ["hilbertcurve", "decorative path that folds back and forth in a fractal shape; slow."],
+      ["archimedeanchords", "decorative spiral pattern."],
+      ["octagramspiral", "decorative star-shaped spiral."]
+    ]
+  },
+  "top_bottom_infill_wall_overlap": {
+    "text": "How far the top and bottom solid infill reaches into the walls, in % of the sparse infill line width.",
+    "less": { "label": "Less", "text": "Pinholes can appear where the surface meets the walls." },
+    "more": { "label": "More", "text": "Better bond and fewer pinholes; too much can pile up material at the edges." }
+  },
+  "fill_multiline": {
+    "text": "Prints each infill line as several parallel lines (up to 5), for the patterns that support it."
+  },
+  "infill_direction": {
+    "text": "Angle of the sparse infill lines, or the main direction of the pattern."
+  },
+  "sparse_infill_rotate_template": {
+    "text": "Rotates the sparse infill layer by layer from a list of angles, e.g. 0,30,60,90; “+5” turns it 5° every layer. When set, Sparse infill direction is ignored."
+  },
+  "skin_infill_density": {
+    "text": "(Locked Zag) Density of the skin: the infill zone just under the outer surface, as deep as the skin infill depth.",
+    "less": { "label": "Lower", "text": "Lighter zone under the surface." },
+    "more": { "label": "Higher", "text": "Denser, stiffer zone under the surface; more material." }
+  },
+  "skeleton_infill_density": {
+    "text": "(Locked Zag) Density of the skeleton: the infill deeper inside, beyond the skin.",
+    "less": { "label": "Lower", "text": "Lighter core; less material." },
+    "more": { "label": "Higher", "text": "Denser core; more material." }
+  },
+  "infill_lock_depth": {
+    "text": "(Locked Zag) How far the skin and the skeleton overlap, locking them together."
+  },
+  "skin_infill_depth": {
+    "text": "(Locked Zag) Thickness of the skin zone under the surface."
+  },
+  "skin_infill_line_width": {
+    "text": "(Locked Zag) Line width of the skin paths."
+  },
+  "skeleton_infill_line_width": {
+    "text": "(Locked Zag) Line width of the skeleton paths."
+  },
+  "symmetric_infill_y_axis": {
+    "text": "(Zig Zag patterns) For a model with two halves mirrored about the Y axis: turn it on for one of them so both get mirrored infill textures.",
+    "less": { "label": "Off", "text": "Normal infill." },
+    "more": { "label": "On", "text": "The infill is mirrored about the Y axis." }
+  },
+  "infill_shift_step": {
+    "text": "(Cross Zag, Locked Zag) Small sideways shift of the infill on each layer, which creates a cross texture."
+  },
+  "lateral_lattice_angle_1": {
+    "text": "(Lateral Lattice) Tilt of the first set of lattice elements from vertical; 0 is vertical."
+  },
+  "lateral_lattice_angle_2": {
+    "text": "(Lateral Lattice) Tilt of the second set of lattice elements from vertical; 0 is vertical."
+  },
+  "infill_overhang_angle": {
+    "text": "(Lateral Honeycomb) Angle of the slanted infill lines; 60° gives a regular honeycomb."
+  },
+  "infill_anchor_max": {
+    "text": "Longest piece of inner wall used to join two neighbouring infill lines. In mm or % of the infill line width; 0 uses the old connection method."
+  },
+  "infill_anchor": {
+    "text": "Length of wall used to anchor an infill line that connects on only one side; never longer than the maximum anchor length. 0 turns these anchors off."
+  },
+  "internal_solid_infill_pattern": {
+    "text": "Pattern of the solid layers inside the part (not the visible top or bottom). Narrow areas use concentric when that detection is on.",
+    "options": [
+      ["monotonic", "lines laid in one consistent order and direction; an even, uniform surface."],
+      ["monotonicline", "like monotonic, but the lines are not joined at the edges."],
+      ["rectilinear", "plain back-and-forth lines; simple and fast."],
+      ["alignedrectilinear", "back-and-forth lines in the same direction on every layer."],
+      ["concentric", "loops that follow the outline of the area."],
+      ["hilbertcurve", "decorative path that folds back and forth in a fractal shape; slow."],
+      ["archimedeanchords", "decorative spiral pattern."],
+      ["octagramspiral", "decorative star-shaped spiral."]
+    ]
+  },
+  "solid_infill_direction": {
+    "text": "Angle of the solid infill lines, or the main direction of the pattern."
+  },
+  "solid_infill_rotate_template": {
+    "text": "Rotates the solid infill layer by layer from a list of angles, e.g. 0,90; the list repeats. Not every pattern can be rotated."
+  },
+  "gap_fill_target": {
+    "text": "Fills the narrow gaps left in solid areas. Gap fill between walls of the classic generator is not controlled here.",
+    "options": [
+      ["everywhere", "top, bottom and internal solid areas, for the most strength."],
+      ["topbottom", "only top and bottom surfaces: no pinholes on the faces, less risk of excess inside."],
+      ["nowhere", "no gap fill in solid areas."]
+    ]
+  },
+  "filter_out_gap_fill": {
+    "text": "Gap fill shorter than this length is skipped.",
+    "less": { "label": "Shorter", "text": "More tiny gaps are filled; more short moves." },
+    "more": { "label": "Longer", "text": "Fewer tiny fills; small holes may remain." }
+  },
+  "infill_wall_overlap": {
+    "text": "How far the sparse infill reaches into the walls, in % of its line width.",
+    "less": { "label": "Less", "text": "Weaker bond between infill and walls." },
+    "more": { "label": "More", "text": "Stronger bond; too much piles up material and roughens the top." },
+    "usual": [10, 15]
+  },
+  "align_infill_direction_to_model": {
+    "text": "Makes infill and surface directions follow the model's orientation on the plate.",
+    "less": { "label": "Off", "text": "Fill angles are fixed relative to the printer." },
+    "more": { "label": "On", "text": "Fill angles rotate together with the model." }
+  },
+  "extra_solid_infills": {
+    "text": "Inserts solid layers inside the sparse infill: N for every Nth layer, N#K for K layers every N, or a list such as 1,7,9."
+  },
+  "bridge_angle": {
+    "text": "Direction of external bridge lines. 0 lets the slicer choose; enter 180 for a 0° direction."
+  },
+  "internal_bridge_angle": {
+    "text": "Direction of internal bridge lines. 0 lets the slicer choose, which is recommended unless a model needs otherwise."
+  },
+  "minimum_sparse_infill_area": {
+    "text": "Sparse infill regions smaller than this area are printed solid.",
+    "less": { "label": "Smaller", "text": "Small areas stay sparse; less material." },
+    "more": { "label": "Larger", "text": "More small areas become solid; sturdier small features, more material." }
+  },
+  "infill_combination": {
+    "text": "Prints the sparse infill only every few layers, in taller layers, to save time. Walls keep the normal layer height.",
+    "less": { "label": "Off", "text": "Infill on every layer." },
+    "more": { "label": "On", "text": "Less print time; infill is printed in thicker layers." }
+  },
+  "infill_combination_max_layer_height": {
+    "text": "Maximum height of the combined infill, in mm or % of the nozzle; never more than the nozzle diameter. 0 or 100% uses the nozzle diameter.",
+    "less": { "label": "Lower", "text": "Stronger infill (about 80% is suggested); less time saved." },
+    "more": { "label": "Higher", "text": "The most time saved." }
+  },
+  "detect_narrow_internal_solid_infill": {
+    "text": "Finds narrow internal solid areas and fills them with the concentric pattern.",
+    "less": { "label": "Off", "text": "Narrow areas use the rectilinear pattern." },
+    "more": { "label": "On", "text": "Narrow areas use concentric, which prints them faster." }
+  },
+  "ensure_vertical_shell_thickness": {
+    "text": "Adds solid infill near sloped surfaces so the shell stays as thick as the top and bottom layer settings ask.",
+    "options": [
+      ["none", "no solid infill is added; use with care on sloped models."],
+      ["ensure_critical_only", "avoids adding solid infill for walls."],
+      ["ensure_moderate", "adds solid infill only on heavily sloped surfaces."],
+      ["ensure_all", "adds solid infill on all suitable sloped surfaces (default)."]
+    ]
+  },
+  "initial_layer_speed": {
+    "text": "Speed of the first layer, except its solid infill. A slow first layer sticks to the bed better.",
+    "less": { "label": "Slower", "text": "Better adhesion; more time." },
+    "more": { "label": "Faster", "text": "Saves time; more risk of the first layer not sticking." }
+  },
+  "initial_layer_infill_speed": {
+    "text": "Speed of the solid infill on the first layer.",
+    "less": { "label": "Slower", "text": "Better adhesion; more time." },
+    "more": { "label": "Faster", "text": "Saves time; more risk of the first layer not sticking." }
+  },
+  "initial_layer_travel_speed": {
+    "text": "Travel speed on the first layer, in mm/s or % of the travel speed."
+  },
+  "slow_down_layers": {
+    "text": "The first layers print slower, and the speed rises step by step over this many layers.",
+    "less": { "label": "Fewer", "text": "Full speed is reached sooner." },
+    "more": { "label": "More", "text": "A gentler start; a little more time." }
+  },
+  "outer_wall_speed": {
+    "text": "Speed of the visible outer wall. It is usually slower than the inner walls, for better quality.",
+    "less": { "label": "Slower", "text": "Cleaner surface; more time." },
+    "more": { "label": "Faster", "text": "Saves time; the surface finish may suffer." }
+  },
+  "inner_wall_speed": {
+    "text": "Speed of the inner walls, which are hidden inside the part.",
+    "less": { "label": "Slower", "text": "More time." },
+    "more": { "label": "Faster", "text": "Saves time; still capped by the filament's maximum volumetric speed." }
+  },
+  "small_perimeter_speed": {
+    "text": "Speed of small loops, usually holes, whose radius is up to the small perimeters threshold. In %, relative to the outer wall speed; 0 means 50% of it.",
+    "less": { "label": "Slower", "text": "Neater small holes and details." },
+    "more": { "label": "Faster", "text": "Saves time on small loops." }
+  },
+  "small_perimeter_threshold": {
+    "text": "Loops with a radius up to this value use the small perimeter speed. With 0, no loop is slowed down.",
+    "less": { "label": "Smaller", "text": "Fewer loops are slowed down." },
+    "more": { "label": "Larger", "text": "Bigger holes and loops are slowed down too." }
+  },
+  "sparse_infill_speed": {
+    "text": "Speed of the sparse infill inside the part.",
+    "less": { "label": "Slower", "text": "More time; can help if infill lines break or come out thin." },
+    "more": { "label": "Faster", "text": "Saves time; still capped by the filament's maximum volumetric speed." }
+  },
+  "internal_solid_infill_speed": {
+    "text": "Speed of the solid infill inside the part, not the top and bottom surfaces.",
+    "less": { "label": "Slower", "text": "More time." },
+    "more": { "label": "Faster", "text": "Saves time; still capped by the filament's maximum volumetric speed." }
+  },
+  "top_surface_speed": {
+    "text": "Speed of the visible solid top surface.",
+    "less": { "label": "Slower", "text": "Smoother top; more time." },
+    "more": { "label": "Faster", "text": "Saves time; the top finish may suffer." }
+  },
+  "gap_infill_speed": {
+    "text": "Speed of gap fill. Gaps have irregular widths and usually print better slowly.",
+    "less": { "label": "Slower", "text": "More even gap fill; more time." },
+    "more": { "label": "Faster", "text": "Saves time; gap fill may come out uneven." }
+  },
+  "ironing_speed": {
+    "text": "Speed of the ironing pass.",
+    "less": { "label": "Slower", "text": "Smoother result; more time." },
+    "more": { "label": "Faster", "text": "Less time; less smoothing." }
+  },
+  "support_speed": {
+    "text": "Speed of the supports.",
+    "less": { "label": "Slower", "text": "More reliable supports; more time." },
+    "more": { "label": "Faster", "text": "Saves time; supports may print less reliably." }
+  },
+  "support_interface_speed": {
+    "text": "Speed of the support interface: the dense layers that touch the part.",
+    "less": { "label": "Slower", "text": "Neater contact surface; more time." },
+    "more": { "label": "Faster", "text": "Saves time." }
+  },
+  "enable_overhang_speed": {
+    "text": "Slows down walls according to how far they overhang, using the overhang speeds below.",
+    "less": { "label": "Off", "text": "Overhangs print at normal speed; steep ones may curl or droop." },
+    "more": { "label": "On", "text": "Better overhangs; a little more time." }
+  },
+  "slowdown_for_curled_perimeters": {
+    "text": "Slows down more where walls may have curled upwards, such as overhangs at sharp corners. Generally recommended.",
+    "less": { "label": "Off", "text": "Only the overhang speeds apply; fine with strong cooling or slow printing." },
+    "more": { "label": "On", "text": "Less curling that builds up layer after layer; tune pressure advance if artifacts appear." }
+  },
+  "overhang_1_4_speed": {
+    "text": "Speed for walls overhanging 10–25% of their width. In mm/s or % of the wall speed; 0 keeps the normal speed."
+  },
+  "overhang_2_4_speed": {
+    "text": "Speed for walls overhanging 25–50% of their width. In mm/s or % of the wall speed; 0 keeps the normal speed."
+  },
+  "overhang_3_4_speed": {
+    "text": "Speed for walls overhanging 50–75% of their width. In mm/s or % of the wall speed; 0 keeps the normal speed."
+  },
+  "overhang_4_4_speed": {
+    "text": "Speed for walls overhanging 75–100% of their width. In mm/s or % of the wall speed; 0 keeps the normal speed."
+  },
+  "bridge_speed": {
+    "text": "Speed of visible bridges. Also used for nearly unsupported walls when curled-perimeter slowdown is off."
+  },
+  "internal_bridge_speed": {
+    "text": "Speed of internal bridges, in mm/s or % of the external bridge speed."
+  },
+  "travel_speed": {
+    "text": "Speed of moves without extrusion.",
+    "less": { "label": "Slower", "text": "More time; more ooze and stringing during moves." },
+    "more": { "label": "Faster", "text": "Less time and less stringing, within the printer's limits." }
+  },
+  "default_acceleration": {
+    "text": "Acceleration for printing and travel when no specific value applies (the first layer has its own).",
+    "less": { "label": "Lower", "text": "Smoother motion and less ringing; more time." },
+    "more": { "label": "Higher", "text": "Faster; more vibration and ringing on the surface." }
+  },
+  "outer_wall_acceleration": {
+    "text": "Acceleration of the visible outer wall.",
+    "less": { "label": "Lower", "text": "Cleaner outer surface with less ringing; more time." },
+    "more": { "label": "Higher", "text": "Faster; more ringing on the outer surface." }
+  },
+  "inner_wall_acceleration": {
+    "text": "Acceleration of the inner walls.",
+    "less": { "label": "Lower", "text": "Smoother motion; more time." },
+    "more": { "label": "Higher", "text": "Faster; more vibration." }
+  },
+  "bridge_acceleration": {
+    "text": "Acceleration of bridges, in mm/s² or % of the outer wall acceleration."
+  },
+  "sparse_infill_acceleration": {
+    "text": "Acceleration of the sparse infill, in mm/s² or % of the normal printing acceleration."
+  },
+  "internal_solid_infill_acceleration": {
+    "text": "Acceleration of the internal solid infill, in mm/s² or % of the normal printing acceleration."
+  },
+  "initial_layer_acceleration": {
+    "text": "Acceleration on the first layer.",
+    "less": { "label": "Lower", "text": "Can improve bed adhesion; more time." },
+    "more": { "label": "Higher", "text": "Faster first layer; lines may not stick as well." }
+  },
+  "top_surface_acceleration": {
+    "text": "Acceleration of the visible top surface.",
+    "less": { "label": "Lower", "text": "May improve the top surface; more time." },
+    "more": { "label": "Higher", "text": "Faster top; the finish may suffer." }
+  },
+  "travel_acceleration": {
+    "text": "Acceleration of moves without extrusion."
+  },
+  "accel_to_decel_enable": {
+    "text": "(Klipper) Lets the slicer set Klipper's max_accel_to_decel automatically.",
+    "less": { "label": "Off", "text": "The printer keeps its own value." },
+    "more": { "label": "On", "text": "It is set to the percentage below of each acceleration." }
+  },
+  "accel_to_decel_factor": {
+    "text": "(Klipper) max_accel_to_decel as a % of the acceleration in use."
+  },
+  "default_jerk": {
+    "text": "Jerk: the speed change allowed at a corner without slowing to a stop. 0 leaves jerk to the printer and disables the values below.",
+    "less": { "label": "Lower", "text": "Smoother corners and less ringing; more time." },
+    "more": { "label": "Higher", "text": "Faster through corners; more vibration." }
+  },
+  "outer_wall_jerk": {
+    "text": "Jerk of the visible outer wall. Used only when the default jerk is above 0.",
+    "less": { "label": "Lower", "text": "Cleaner corners on the outer surface; more time." },
+    "more": { "label": "Higher", "text": "Faster; more ringing near corners." }
+  },
+  "inner_wall_jerk": {
+    "text": "Jerk of the inner walls. Used only when the default jerk is above 0."
+  },
+  "infill_jerk": {
+    "text": "Jerk of the infill. Used only when the default jerk is above 0."
+  },
+  "top_surface_jerk": {
+    "text": "Jerk of the top surface. Used only when the default jerk is above 0."
+  },
+  "initial_layer_jerk": {
+    "text": "Jerk on the first layer. Used only when the default jerk is above 0."
+  },
+  "travel_jerk": {
+    "text": "Jerk of moves without extrusion. Used only when the default jerk is above 0."
+  },
+  "default_junction_deviation": {
+    "text": "(Marlin) Junction deviation, which replaces the classic jerk on newer Marlin firmware. 0 leaves the printer's value."
+  },
+  "max_volumetric_extrusion_rate_slope": {
+    "text": "Limits how fast the extrusion flow may change between fast and slow features, in mm³/s². 0 turns it off; any other value disables arc fitting.",
+    "less": { "label": "Lower", "text": "Gentler, slower transitions; suits printers without pressure advance." },
+    "more": { "label": "Higher", "text": "Quicker speed changes, with less smoothing." }
+  },
+  "max_volumetric_extrusion_rate_slope_segment_length": {
+    "text": "Length of the steps the flow changes are split into when smoothing.",
+    "less": { "label": "Shorter", "text": "Smoother transitions; much bigger G-code and more work for the printer." },
+    "more": { "label": "Longer", "text": "Fewer adjustments; raise it if the printer stutters." }
+  },
+  "extrusion_rate_smoothing_external_perimeter_only": {
+    "text": "Applies extrusion rate smoothing only to the outer walls and overhangs.",
+    "less": { "label": "Off", "text": "Smoothing applies to every feature." },
+    "more": { "label": "On", "text": "Fewer marks on visible overhangs without slowing hidden features." }
+  },
+  "support_type": {
+    "text": "Normal supports stand straight under the overhang; tree supports grow branches from fewer points. Auto types find the overhangs, manual types use only the areas you paint or mark.",
+    "options": [
+      ["normal(auto)", "normal supports under every overhang that needs them."],
+      ["tree(auto)", "tree supports under every overhang that needs them; less material and fewer contact points."],
+      ["normal(manual)", "normal supports only where you added support enforcers."],
+      ["tree(manual)", "tree supports only where you added support enforcers."]
+    ]
+  },
+  "support_style": {
+    "text": "Shape of the supports within the chosen type.",
+    "options": [
+      ["default", "grid for normal supports, organic for tree supports."],
+      ["grid", "(normal) projected into a regular grid; the most stable."],
+      ["snug", "(normal) follows the overhang closely; less material and fewer marks."],
+      ["organic", "(tree) smooth branches that merge a lot; saves material."],
+      ["tree_slim", "(tree) slim branches that merge a lot; saves material."],
+      ["tree_strong", "(tree) branches merge less aggressively than slim or organic; more material."],
+      ["tree_hybrid", "(tree) like normal supports under large flat overhangs, branches elsewhere."]
+    ]
+  },
+  "support_threshold_angle": {
+    "text": "Surfaces tilted less than this angle from horizontal get support. With 0, the threshold overlap is used instead.",
+    "less": { "label": "Smaller", "text": "Fewer supports; only near-flat overhangs are supported." },
+    "more": { "label": "Larger", "text": "Steeper overhangs are supported too; more material and marks." }
+  },
+  "support_threshold_overlap": {
+    "text": "Used when the threshold angle is 0: overhangs that overlap the layer below by less than this get support.",
+    "less": { "label": "Smaller", "text": "Steeper overhangs print without support." },
+    "more": { "label": "Larger", "text": "More overhangs get support." }
+  },
+  "raft_first_layer_density": {
+    "text": "Density of the first raft or support layer, the one on the bed."
+  },
+  "raft_first_layer_expansion": {
+    "text": "Extends the first raft or support layer outwards, to stick better to the bed.",
+    "less": { "label": "Smaller", "text": "Smaller footprint; less grip on the bed." },
+    "more": { "label": "Larger", "text": "Better grip; takes more room on the bed." }
+  },
+  "support_on_build_plate_only": {
+    "text": "Supports may only start on the bed, never on the model.",
+    "less": { "label": "Off", "text": "Supports can also start on the model's surface, leaving marks there." },
+    "more": { "label": "On", "text": "No marks on the model; overhangs above the model itself stay unsupported." }
+  },
+  "support_critical_regions_only": {
+    "text": "Supports only critical spots such as sharp tails and cantilevers.",
+    "less": { "label": "Off", "text": "Every overhang beyond the threshold gets support." },
+    "more": { "label": "On", "text": "Less support material; other overhangs must print on their own." }
+  },
+  "support_remove_small_overhang": {
+    "text": "Skips small overhangs that probably print fine without support.",
+    "less": { "label": "Off", "text": "Small overhangs get support too." },
+    "more": { "label": "On", "text": "Fewer small supports to remove." }
+  },
+  "raft_layers": {
+    "text": "Raises the part on this many support layers (a raft). Helps against warping, for example with ABS.",
+    "less": { "label": "Fewer", "text": "0 prints straight on the bed: better bottom finish, less material." },
+    "more": { "label": "More", "text": "Better adhesion and less warping; rougher bottom, more time and material." }
+  },
+  "raft_contact_distance": {
+    "text": "Vertical gap between the raft and the part. Ignored for soluble interfaces.",
+    "less": { "label": "Smaller", "text": "Better bottom surface; the raft is harder to remove." },
+    "more": { "label": "Larger", "text": "Easier to remove; rougher bottom surface." }
+  },
+  "support_filament": {
+    "text": "Filament used for the support base and the raft. “Default” uses the current filament."
+  },
+  "support_interface_filament": {
+    "text": "Filament used for the support interface, the layers that touch the part. A dedicated support filament here makes removal easier."
+  },
+  "support_interface_not_for_body": {
+    "text": "Keeps the interface filament for the interface only, whenever possible.",
+    "less": { "label": "Off", "text": "The interface filament may also be used for the support base." },
+    "more": { "label": "On", "text": "Saves the special interface filament." }
+  },
+  "support_ironing": {
+    "text": "Irons the top of the support interface so the surface under the part is smoother. The interface is then printed solid.",
+    "less": { "label": "Off", "text": "Normal support interface." },
+    "more": { "label": "On", "text": "Smoother surface under the supported area; more time." }
+  },
+  "support_ironing_pattern": {
+    "text": "Path the nozzle follows while ironing the support interface.",
+    "options": [
+      ["rectilinear", "straight back-and-forth lines."],
+      ["concentric", "loops that follow the outline."]
+    ]
+  },
+  "support_ironing_flow": {
+    "text": "Material extruded while ironing the support interface, relative to a normal interface layer.",
+    "less": { "label": "Less", "text": "Small gaps may stay unfilled." },
+    "more": { "label": "More", "text": "Fills gaps; too much leaves excess material." }
+  },
+  "support_ironing_spacing": {
+    "text": "Distance between the ironing lines on the support interface.",
+    "less": { "label": "Closer", "text": "Smoother; slower." },
+    "more": { "label": "Wider", "text": "Faster; less smoothing." }
+  },
+  "support_top_z_distance": {
+    "text": "Vertical gap between the top of the support and the part. 0 is meant for soluble supports.",
+    "less": { "label": "Smaller", "text": "Better surface under the overhang; the support is harder to remove." },
+    "more": { "label": "Larger", "text": "Easier to remove; the supported surface is rougher." }
+  },
+  "support_bottom_z_distance": {
+    "text": "Vertical gap between the part and supports standing on it.",
+    "less": { "label": "Smaller", "text": "Supports hold better; harder to remove from the part." },
+    "more": { "label": "Larger", "text": "Easier to remove; supports stand less firmly." }
+  },
+  "tree_support_wall_count": {
+    "text": "Number of walls around the supports, from 0 to 2. 0 means automatic."
+  },
+  "support_base_pattern": {
+    "text": "Line pattern inside the support body.",
+    "options": [
+      ["default", "the slicer chooses according to the support type."],
+      ["rectilinear", "parallel lines."],
+      ["rectilinear-grid", "lines in two directions at right angles."],
+      ["honeycomb", "hexagonal cells."],
+      ["lightning", "branching infill that uses little material."],
+      ["hollow", "no infill, walls only."]
+    ]
+  },
+  "support_base_pattern_spacing": {
+    "text": "Distance between the support lines.",
+    "less": { "label": "Smaller", "text": "Denser, sturdier support; harder to remove, more material." },
+    "more": { "label": "Larger", "text": "Lighter support, easier to remove; holds less." }
+  },
+  "support_angle": {
+    "text": "Rotates the support pattern in the horizontal plane."
+  },
+  "support_interface_top_layers": {
+    "text": "Number of dense layers at the top of the support, where it touches the part.",
+    "less": { "label": "Fewer", "text": "Easier removal; rougher supported surface." },
+    "more": { "label": "More", "text": "Smoother supported surface; harder to remove, more material." }
+  },
+  "support_interface_bottom_layers": {
+    "text": "Number of dense layers where the support stands on the part. −1 uses the same number as the top."
+  },
+  "support_interface_pattern": {
+    "text": "Line pattern of the support interface.",
+    "options": [
+      ["auto", "rectilinear, or concentric for soluble interfaces."],
+      ["rectilinear", "parallel lines."],
+      ["concentric", "loops that follow the outline."],
+      ["rectilinear_interlaced", "parallel lines whose direction alternates between interface layers."],
+      ["grid", "lines crossing in two directions."]
+    ]
+  },
+  "support_interface_spacing": {
+    "text": "Spacing of the top interface lines. 0 makes the interface solid.",
+    "less": { "label": "Smaller", "text": "Denser interface: smoother surface, harder removal." },
+    "more": { "label": "Larger", "text": "Easier removal; rougher surface." }
+  },
+  "support_bottom_interface_spacing": {
+    "text": "Spacing of the bottom interface lines. 0 makes it solid."
+  },
+  "support_expansion": {
+    "text": "Widens (+) or narrows (−) normal supports horizontally."
+  },
+  "support_object_xy_distance": {
+    "text": "Horizontal gap between the part and its support.",
+    "less": { "label": "Smaller", "text": "Side features are held better; supports may stick to the walls." },
+    "more": { "label": "Larger", "text": "Cleaner walls and easier removal; edges of overhangs are less supported." }
+  },
+  "support_object_first_layer_gap": {
+    "text": "Horizontal gap between the part and its support on the first layer."
+  },
+  "bridge_no_support": {
+    "text": "Leaves whole bridge areas without support, which would otherwise make the support very large. Short bridges usually print fine.",
+    "less": { "label": "Off", "text": "Bridge areas get support when needed." },
+    "more": { "label": "On", "text": "Smaller supports; long bridges may sag." }
+  },
+  "max_bridge_length": {
+    "text": "Bridges up to this length are left without support. 0 supports every bridge.",
+    "less": { "label": "Shorter", "text": "More bridges get support." },
+    "more": { "label": "Longer", "text": "Less support; longer bridges must hold on their own." }
+  },
+  "independent_support_layer_height": {
+    "text": "Lets supports use their own layer height, to fine-tune the Z gap and save time. Not available with the prime tower.",
+    "less": { "label": "Off", "text": "Supports use the same layers as the part." },
+    "more": { "label": "On", "text": "Supports can use their own layer height." }
+  },
+  "tree_support_tip_diameter": {
+    "text": "(Organic) Diameter of the branch tips where they touch the part.",
+    "less": { "label": "Smaller", "text": "Smaller marks on the part; less grip." },
+    "more": { "label": "Larger", "text": "Holds better; bigger marks." }
+  },
+  "tree_support_branch_distance": {
+    "text": "Distance between neighbouring tree support points.",
+    "less": { "label": "Smaller", "text": "Denser contact: holds better, harder to remove." },
+    "more": { "label": "Larger", "text": "Fewer contact points; easier to remove." }
+  },
+  "tree_support_branch_distance_organic": {
+    "text": "(Organic) Distance between neighbouring tree support points.",
+    "less": { "label": "Smaller", "text": "Denser contact: holds better, harder to remove." },
+    "more": { "label": "Larger", "text": "Fewer contact points; easier to remove." }
+  },
+  "tree_support_top_rate": {
+    "text": "(Organic) Density of the support at the branch tips. For a dense contact, top interface layers are recommended instead.",
+    "less": { "label": "Lower", "text": "Easier to remove; overhangs less well held." },
+    "more": { "label": "Higher", "text": "Better overhangs; harder to remove." }
+  },
+  "tree_support_branch_diameter": {
+    "text": "Starting diameter of the branches.",
+    "less": { "label": "Thinner", "text": "Less material; less stable branches." },
+    "more": { "label": "Thicker", "text": "Sturdier branches; more material." }
+  },
+  "tree_support_branch_diameter_organic": {
+    "text": "(Organic) Starting diameter of the branches.",
+    "less": { "label": "Thinner", "text": "Less material; less stable branches." },
+    "more": { "label": "Thicker", "text": "Sturdier branches; more material." }
+  },
+  "tree_support_branch_diameter_angle": {
+    "text": "(Organic) How quickly branches get thicker towards the bottom. 0 keeps the same thickness all the way.",
+    "less": { "label": "Smaller", "text": "Thinner branch bases; less material." },
+    "more": { "label": "Larger", "text": "Wider branch bases; a more stable support." }
+  },
+  "tree_support_branch_angle": {
+    "text": "Maximum angle the branches may lean from vertical.",
+    "less": { "label": "Smaller", "text": "More upright branches; they reach less far." },
+    "more": { "label": "Larger", "text": "Branches lean more and reach farther." }
+  },
+  "tree_support_branch_angle_organic": {
+    "text": "(Organic) Maximum angle the branches may lean from vertical.",
+    "less": { "label": "Smaller", "text": "More upright branches; they reach less far." },
+    "more": { "label": "Larger", "text": "Branches lean more and reach farther." }
+  },
+  "tree_support_angle_slow": {
+    "text": "(Organic) Branch angle preferred when the branches do not have to avoid the model.",
+    "less": { "label": "Smaller", "text": "More upright, more stable branches." },
+    "more": { "label": "Larger", "text": "Branches merge sooner." }
+  },
+  "tree_support_adaptive_layer_height": {
+    "text": "Calculates the tree support layer heights automatically, except for the first layer.",
+    "less": { "label": "Off", "text": "Tree supports use the normal layer heights." },
+    "more": { "label": "On", "text": "Tree support layer heights are calculated automatically." }
+  },
+  "tree_support_auto_brim": {
+    "text": "Calculates the width of the brim under tree supports automatically.",
+    "less": { "label": "Off", "text": "Uses the tree support brim width below." },
+    "more": { "label": "On", "text": "The brim width is calculated automatically." }
+  },
+  "tree_support_brim_width": {
+    "text": "Distance from a tree branch to its outermost brim line."
+  },
+  "enable_prime_tower": {
+    "text": "A tower beside the parts where the nozzle is purged and primed after each filament change.",
+    "less": { "label": "Off", "text": "No tower; leftover colour or ooze can show on the part after a change." },
+    "more": { "label": "On", "text": "Cleaner filament changes; uses filament, time and room on the plate." }
+  },
+  "prime_tower_width": {
+    "text": "Width of the prime tower."
+  },
+  "prime_volume": {
+    "text": "Volume of material primed on the tower at each filament change."
+  },
+  "prime_tower_brim_width": {
+    "text": "Width of the brim around the base of the prime tower, which helps it stay on the bed."
+  },
+  "wipe_tower_rotation_angle": {
+    "text": "Rotation of the tower relative to the X axis."
+  },
+  "wipe_tower_bridging": {
+    "text": "Longest distance between supports in the tower's sparse sections."
+  },
+  "wipe_tower_extra_spacing": {
+    "text": "Spacing of the purge lines on the tower, in % of the normal spacing."
+  },
+  "wipe_tower_extra_flow": {
+    "text": "Extra flow for the purge lines on the tower; they come out thicker and the spacing is adjusted automatically."
+  },
+  "wipe_tower_max_purge_speed": {
+    "text": "Top speed for purging and for the tower's sparse layers. A slower limit from the infill speed or the filament's flow is used if lower.",
+    "less": { "label": "Slower", "text": "Steadier tower; more time." },
+    "more": { "label": "Faster", "text": "Saves time; less stable tower and harder hits on any blobs." }
+  },
+  "wipe_tower_wall_type": {
+    "text": "Shape of the tower's outer wall.",
+    "options": [
+      ["rectangle", "plain rectangle of fixed width (default)."],
+      ["cone", "a cone with a fillet at the bottom that steadies the tower."],
+      ["rib", "adds four ribs to the wall for stability."]
+    ]
+  },
+  "wipe_tower_cone_angle": {
+    "text": "(Cone wall) Angle at the tip of the stabilising cone. Larger means a wider base."
+  },
+  "wipe_tower_extra_rib_length": {
+    "text": "(Rib wall) Lengthens (+) or shortens (−) the ribs; they never get smaller than the purge volume requires."
+  },
+  "wipe_tower_rib_width": {
+    "text": "(Rib wall) Width of the ribs."
+  },
+  "wipe_tower_fillet_wall": {
+    "text": "(Rib wall) Rounds the tower wall with a fillet.",
+    "less": { "label": "Off", "text": "Wall without fillet." },
+    "more": { "label": "On", "text": "Wall with a fillet." }
+  },
+  "wipe_tower_no_sparse_layers": {
+    "text": "(Beta) Skips the tower on layers without a filament change; on a change, the nozzle moves down to print it.",
+    "less": { "label": "Off", "text": "The tower is printed on every layer." },
+    "more": { "label": "On", "text": "Saves time and filament; you must make sure the nozzle does not hit the print." }
+  },
+  "single_extruder_multi_material_priming": {
+    "text": "Primes every extruder used in the print along the front edge of the bed at the start.",
+    "less": { "label": "Off", "text": "No priming lines for every extruder at the start." },
+    "more": { "label": "On", "text": "Each printing extruder is primed at the front of the bed first." }
+  },
+  "wall_filament": {
+    "text": "Filament used to print the walls."
+  },
+  "sparse_infill_filament": {
+    "text": "Filament used to print the sparse infill, for example a cheaper filament for what stays hidden."
+  },
+  "solid_infill_filament": {
+    "text": "Filament used to print the solid infill."
+  },
+  "wipe_tower_filament": {
+    "text": "Filament used for the walls of the prime tower. 0 uses any available one, preferring a non-soluble filament."
+  },
+  "ooze_prevention": {
+    "text": "Lowers the temperature of the extruders that are not in use, so they do not ooze. For printers with several nozzles; ignored on single-nozzle multi-material.",
+    "less": { "label": "Off", "text": "Idle extruders keep their temperature." },
+    "more": { "label": "On", "text": "Idle extruders cool by the temperature variation below." }
+  },
+  "standby_temperature_delta": {
+    "text": "Temperature change applied to an extruder while it is not in use. Ignored when the filament sets its own idle temperature."
+  },
+  "preheat_time": {
+    "text": "Seconds before a tool change at which the next tool starts heating, to cut the wait after the change."
+  },
+  "preheat_steps": {
+    "text": "Number of preheat commands inserted. Only useful for the Prusa XL; leave it at 1 for other printers."
+  },
+  "flush_into_infill": {
+    "text": "Purges after a filament change inside the parts' infill. Only works with the prime tower on.",
+    "less": { "label": "Off", "text": "All purging goes to the tower." },
+    "more": { "label": "On", "text": "Less waste and time; with translucent walls, the mixed colour can show." }
+  },
+  "flush_into_objects": {
+    "text": "Uses this object to purge the nozzle after filament changes. Only works with the prime tower on.",
+    "less": { "label": "Off", "text": "The object keeps its own colours." },
+    "more": { "label": "On", "text": "Saves filament and time; the object's colours get mixed." }
+  },
+  "flush_into_support": {
+    "text": "Purges after a filament change inside the supports. Only works with the prime tower on.",
+    "less": { "label": "Off", "text": "All purging goes to the tower." },
+    "more": { "label": "On", "text": "Less waste and time; supports come out in mixed colours." }
+  },
+  "interlocking_beam": {
+    "text": "Builds interlocking beams where different filaments touch, improving the bond between them, especially between different materials.",
+    "less": { "label": "Off", "text": "Filaments just touch at the boundary." },
+    "more": { "label": "On", "text": "Stronger bond between filaments." }
+  },
+  "interface_shells": {
+    "text": "Forces solid shells between touching materials or volumes. Useful with translucent materials or manual soluble supports.",
+    "less": { "label": "Off", "text": "No extra shells between volumes." },
+    "more": { "label": "On", "text": "Solid shells separate the volumes." }
+  },
+  "mmu_segmented_region_max_width": {
+    "text": "(Painted colours) Limits how far a painted region reaches into the part. 0 removes the limit."
+  },
+  "mmu_segmented_region_interlocking_depth": {
+    "text": "(Painted colours) Depth to which neighbouring painted regions interlock. Ignored if the maximum width is 0 or smaller than this."
+  },
+  "interlocking_beam_width": {
+    "text": "Width of the beams of the interlocking structure."
+  },
+  "interlocking_orientation": {
+    "text": "Direction of the interlocking beams."
+  },
+  "interlocking_beam_layer_count": {
+    "text": "Height of the interlocking beams, in layers.",
+    "less": { "label": "Fewer", "text": "Stronger, but more prone to defects." },
+    "more": { "label": "More", "text": "Less prone to defects." }
+  },
+  "interlocking_depth": {
+    "text": "How far from the boundary between filaments the interlocking structure goes, in cells.",
+    "less": { "label": "Fewer", "text": "Too few cells give a poor bond." },
+    "more": { "label": "More", "text": "The structure reaches deeper into the part." }
+  },
+  "interlocking_boundary_avoidance": {
+    "text": "Distance from the outside of the model where no interlocking structure is made, in cells."
+  },
+  "skirt_loops": {
+    "text": "Loops of the skirt: lines around the parts, not touching them, that prime the nozzle before the print. 0 turns the skirt off."
+  },
+  "skirt_type": {
+    "text": "Whether the skirt goes around everything or around each object.",
+    "options": [
+      ["combined", "one skirt around all objects."],
+      ["perobject", "a separate skirt around each object."]
+    ]
+  },
+  "min_skirt_length": {
+    "text": "Minimum length of filament the skirt must extrude, adding loops to reach it; useful when the printer has no prime line. 0 turns it off."
+  },
+  "skirt_distance": {
+    "text": "Distance from the skirt to the brim or to the part."
+  },
+  "skirt_start_angle": {
+    "text": "Where the skirt starts, as an angle from the object's centre. 0 is the right side; positive angles go counter-clockwise."
+  },
+  "skirt_speed": {
+    "text": "Speed of the skirt. 0 uses the layer's normal speed."
+  },
+  "skirt_height": {
+    "text": "Number of layers of the skirt; usually one."
+  },
+  "draft_shield": {
+    "text": "A draft shield is a skirt as tall as the parts, protecting ABS or ASA from drafts that cause warping. Mostly for printers without an enclosure.",
+    "options": [
+      ["disabled", "the skirt uses the skirt height."],
+      ["enabled", "the skirt rises as high as the tallest object. Keep it clear of the brim with the skirt distance."]
+    ]
+  },
+  "single_loop_draft_shield": {
+    "text": "After the first layer, limits the skirt or draft shield to a single loop.",
+    "less": { "label": "Off", "text": "The skirt keeps all its loops on every layer." },
+    "more": { "label": "On", "text": "Saves filament; the shield may warp or crack." }
+  },
+  "brim_width": {
+    "text": "Distance from the part to the outermost brim line.",
+    "less": { "label": "Narrower", "text": "Less material and easier cleanup; holds the part less." },
+    "more": { "label": "Wider", "text": "Holds better against warping and lifting; more material and cleanup." },
+    "usual": [3, 10]
+  },
+  "brim_object_gap": {
+    "text": "Gap between the innermost brim line and the part, which makes the brim easier to remove.",
+    "less": { "label": "Smaller", "text": "The brim holds the part better; harder to remove." },
+    "more": { "label": "Larger", "text": "Easier removal; too large and the brim no longer holds the part." }
+  },
+  "brim_ears_max_angle": {
+    "text": "(Mouse ear) Corners sharper than this angle get an ear. 0 makes no brim; about 180 puts brim everywhere except straight sections.",
+    "less": { "label": "Smaller", "text": "Ears only on the sharpest corners." },
+    "more": { "label": "Larger", "text": "Ears on more corners." }
+  },
+  "brim_ears_detection_length": {
+    "text": "(Mouse ear) The outline is simplified by this length before sharp corners are detected. 0 turns the simplification off."
+  },
+  "slicing_mode": {
+    "text": "How the model's closed shapes are interpreted when slicing.",
+    "options": [
+      ["regular", "normal slicing."],
+      ["even_odd", "for 3DLabPrint airplane models."],
+      ["close_holes", "closes all holes in the model."]
+    ]
+  },
+  "print_sequence": {
+    "text": "Whether all objects rise together or each is finished before the next one starts.",
+    "options": [
+      ["by layer", "all objects are printed layer by layer, together."],
+      ["by object", "each object is finished before the next; they need enough spacing so the print head clears finished ones."]
+    ]
+  },
+  "print_order": {
+    "text": "Order of the objects within each layer.",
+    "options": [
+      ["default", "the slicer chooses the order."],
+      ["as_obj_list", "the order of the object list."]
+    ]
+  },
+  "spiral_mode": {
+    "text": "Vase mode: prints a single outer wall that rises in a continuous spiral over solid bottom layers, with no seam.",
+    "less": { "label": "Off", "text": "Normal printing." },
+    "more": { "label": "On", "text": "No seam and a quick print; the part is hollow, one wall thick and open at the top." }
+  },
+  "spiral_mode_smooth": {
+    "text": "Also smooths the X and Y moves of the spiral, so even sloped walls show no seam.",
+    "less": { "label": "Off", "text": "Only the Z rise is smoothed." },
+    "more": { "label": "On", "text": "No visible seam even on sloped walls." }
+  },
+  "spiral_mode_max_xy_smoothing": {
+    "text": "Largest distance points may be moved in X-Y to smooth the spiral, in mm or % of the nozzle diameter."
+  },
+  "spiral_starting_flow_ratio": {
+    "text": "Flow at the start of the spiral (0 to 1). The flow normally ramps up from 0 over the first loop; raise this if the start is under-extruded."
+  },
+  "spiral_finishing_flow_ratio": {
+    "text": "Flow at the end of the spiral (0 to 1). The flow normally ramps down to 0 over the last loop; raise this if the end is under-extruded."
+  },
+  "timelapse_type": {
+    "text": "Timelapse video from the printer's camera, one photo per layer, on printers that support it.",
+    "options": [
+      ["0", "a photo is taken after each layer."],
+      ["1", "the head moves aside before each photo; needs the prime tower to wipe the nozzle."]
+    ]
+  },
+  "fuzzy_skin": {
+    "text": "Jitters the nozzle while printing walls, giving the surface a rough, textured look.",
+    "options": [
+      ["none", "smooth walls."],
+      ["external", "outer contour only."],
+      ["all", "outer contour and the walls of holes."],
+      ["allwalls", "every wall, including the inner ones."]
+    ]
+  },
+  "fuzzy_skin_mode": {
+    "text": "How the texture is made. Extrusion and Combined work only with the Arachne wall generator.",
+    "options": [
+      ["displacement", "classic: the nozzle moves sideways off the path."],
+      ["extrusion", "varies the amount of plastic instead; smooth pattern without nozzle shake."],
+      ["combined", "both; looks like displacement but leaves no pores between walls."]
+    ]
+  },
+  "fuzzy_skin_noise_type": {
+    "text": "Kind of random pattern used for the texture.",
+    "options": [
+      ["classic", "uniform random noise."],
+      ["perlin", "a more consistent texture."],
+      ["billow", "like Perlin, but clumpier."],
+      ["ridgedmulti", "sharp, jagged features; a marble-like look."],
+      ["voronoi", "a patchwork of cells, each shifted by a random amount."]
+    ]
+  },
+  "fuzzy_skin_point_distance": {
+    "text": "Average distance between the random points along the wall.",
+    "less": { "label": "Smaller", "text": "Finer, denser texture; bigger G-code." },
+    "more": { "label": "Larger", "text": "Coarser texture." }
+  },
+  "fuzzy_skin_thickness": {
+    "text": "How far the nozzle may move off the wall. Keep it below the outer wall line width.",
+    "less": { "label": "Smaller", "text": "Subtler texture." },
+    "more": { "label": "Larger", "text": "Rougher texture." }
+  },
+  "fuzzy_skin_scale": {
+    "text": "(Not used with Classic noise) Base size of the noise features, in mm.",
+    "less": { "label": "Smaller", "text": "Smaller features." },
+    "more": { "label": "Larger", "text": "Larger features." }
+  },
+  "fuzzy_skin_octaves": {
+    "text": "(Perlin, Billow, Ridged Multifractal) Number of noise layers stacked for detail.",
+    "less": { "label": "Fewer", "text": "Simpler noise; faster slicing." },
+    "more": { "label": "More", "text": "More detail in the noise; longer slicing." }
+  },
+  "fuzzy_skin_persistence": {
+    "text": "(Perlin, Billow) How much the finer noise layers count.",
+    "less": { "label": "Lower", "text": "Smoother noise." },
+    "more": { "label": "Higher", "text": "Rougher, more detailed noise." }
+  },
+  "fuzzy_skin_first_layer": {
+    "text": "Applies fuzzy skin on the first layer too.",
+    "less": { "label": "Off", "text": "The first layer stays smooth." },
+    "more": { "label": "On", "text": "The first layer also gets the texture." }
+  },
+  "reduce_infill_retraction": {
+    "text": "Skips retraction on travel moves that stay entirely inside infill areas, where any ooze cannot be seen.",
+    "less": { "label": "Off", "text": "Retracts on every travel move that needs it." },
+    "more": { "label": "On", "text": "Fewer retractions and less print time; slicing and G-code export get slower." }
+  },
+  "gcode_add_line_number": {
+    "text": "Adds a line number (Nx) at the start of each G-code line.",
+    "less": { "label": "Off", "text": "No line numbers." },
+    "more": { "label": "On", "text": "Every G-code line is numbered." }
+  },
+  "gcode_comments": {
+    "text": "Adds a comment explaining each G-code line.",
+    "less": { "label": "Off", "text": "Compact G-code." },
+    "more": { "label": "On", "text": "Easier to read, but a bigger file, which can slow printing from an SD card." }
+  },
+  "gcode_label_objects": {
+    "text": "Adds comments marking which object each move belongs to, for tools such as OctoPrint's Cancel Object plugin.",
+    "less": { "label": "Off", "text": "No object labels in the G-code." },
+    "more": { "label": "On", "text": "Objects are labelled; not compatible with single-extruder multi-material or flushing into objects or infill." }
+  },
+  "exclude_object": {
+    "text": "Adds commands that let the printer skip one object during the print, if its firmware supports it.",
+    "less": { "label": "Off", "text": "No exclude-object commands in the G-code." },
+    "more": { "label": "On", "text": "A failed object can be cancelled while the others keep printing." }
+  },
+  "filename_format": {
+    "text": "Template for the name of the exported file. Placeholders in braces, such as {input_filename_base} or {print_time}, are replaced with values."
+  },
+  "post_process": {
+    "text": "Scripts run on the G-code after export: absolute paths, separated by semicolons. Each script gets the G-code path as its first argument."
+  },
+  "notes": {
+    "text": "Your own notes about this profile. They are also written as comments in the G-code header."
   }
 }

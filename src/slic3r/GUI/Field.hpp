@@ -239,6 +239,8 @@ public:
     void			toggle(bool en);
 
 	virtual wxString	get_tooltip_text(const wxString& default_string);
+	// ui-next: the hint card when the option has a description, the plain tooltip otherwise.
+	void				set_tooltip_or_hint(wxWindow* win, const wxString& default_string);
 
     void				field_changed() { on_change_field(); }
 
