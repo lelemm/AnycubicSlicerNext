@@ -366,7 +366,13 @@ void BBLTopbar::balance_title_width()
     const int left_fixed  = FromDIP(8 + TOPBAR_BTN_SIZE + 8);
     int wanted = std::max(right_block - left_fixed, FromDIP(TOPBAR_TITLE_WIDTH));
     // ...but never more than what is left on this bar
-    wanted = std::max(min_title, std::min(wanted, bar_w - others - FromDIP(8)));
+    const int available = bar_w - others - FromDIP(8);
+    wanted = std::max(min_title, std::min(wanted, available));
+    // ui-next (integration): last resort on very narrow windows (e.g. Portuguese at 1200 px with the MCP
+    // indicator): let the file name give up its width so the window buttons never leave the bar.
+    // The name stays in the window title.
+    if (available < min_title)
+        wanted = std::max(FromDIP(1), available);
     if (wanted != cur_title) {
         m_title_item->SetMinSize(wxSize(wanted, -1));
         realize_bar();
