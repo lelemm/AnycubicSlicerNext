@@ -6,7 +6,8 @@
 // Vendor material. The cloud needs values that belong to Anycubic (an app id / app secret pair for the request
 // signature, an app-wide TLS client certificate + key for the cloud MQTT broker, and the CA whose public key
 // encrypts the MQTT password). None of it is in our repository. It is read at run time from a folder the user
-// chooses (app config "workbench_vendor_dir", or env ACNEXT_VENDOR_DIR):
+// chooses: env ACNEXT_VENDOR_DIR, else app config "workbench_vendor_dir", else <base>/.secrets/anycubic-cloud
+// (<base> = the folder holding resources/, i.e. the repository root or the install folder; git-ignored):
 //   cloud.json        {"app_id": "...", "app_secret": "...", "login_url": "<authorize URL with client_id,
 //                     redirect_uri=acnext://login>", optional "rest_base", "mqtt_broker", "device_type"}
 //   mqtt_client.crt   PEM client certificate      mqtt_client.key   PEM private key

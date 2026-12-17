@@ -2,6 +2,7 @@
 #include "MqttClient.hpp"
 #include "NetPolicy.hpp"
 
+#include "libslic3r/Utils.hpp"
 #include "slic3r/GUI/GUI_App.hpp"
 
 #include <boost/filesystem.hpp>
@@ -124,8 +125,21 @@ void CloudAccount::load()
     CloudVendor v;
     std::string reason;
     std::string dir = env_or("ACNEXT_VENDOR_DIR", "");
-    if (dir.empty() && wxGetApp().app_config)
+    // Loopback-only (test) mode uses only an explicit ACNEXT_VENDOR_DIR (the mock's invented material), never the
+    // user's configured or default folder with real vendor material.
+    if (dir.empty() && wxGetApp().app_config && !loopback_only())
         dir = wxGetApp().app_config->get("workbench_vendor_dir");
+    if (dir.empty() && !loopback_only()) {
+        // Default: <base>/.secrets/anycubic-cloud, where <base> is the folder that holds the app's resources/
+        // (the repository root in a build tree, the install folder otherwise). Git-ignored, never shipped.
+        boost::system::error_code ec;
+        fs::path res = fs::canonical(fs::path(Slic3r::resources_dir()), ec);
+        if (!ec) {
+            fs::path def = res.parent_path() / ".secrets" / "anycubic-cloud";
+            if (fs::is_directory(def, ec))
+                dir = def.string();
+        }
+    }
     if (dir.empty())
         reason = "no vendor folder configured";
     else {
