@@ -29,6 +29,10 @@
 #include "Widgets/Label.hpp"
 #include "wxExtensions.hpp"
 
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
+
 namespace Slic3r {
 namespace GUI {
 
@@ -253,6 +257,16 @@ public:
         // on XWayland under Hyprland it is never shown.
         Create(parent, wxBORDER_NONE);
         SetBackgroundStyle(wxBG_STYLE_PAINT);
+#ifdef __WXGTK__
+        // wxPopupWindow declares no window type. Compositors then treat it as a window that wants the
+        // keyboard focus (Hyprland does): the main window loses focus, the mouse "leaves" the setting, the
+        // card is closed, and it starts over. Declared as a tooltip it is shown without taking focus.
+        if (GtkWidget *w = static_cast<GtkWidget *>(GetHandle())) {
+            gtk_window_set_type_hint(GTK_WINDOW(w), GDK_WINDOW_TYPE_HINT_TOOLTIP);
+            gtk_window_set_accept_focus(GTK_WINDOW(w), FALSE);
+            gtk_window_set_focus_on_map(GTK_WINDOW(w), FALSE);
+        }
+#endif
         Bind(wxEVT_PAINT, &HintCard::on_paint, this);
         m_delay.Bind(wxEVT_TIMER, [this](wxTimerEvent &) { present(); });
         m_watch.Bind(wxEVT_TIMER, [this](wxTimerEvent &) {
