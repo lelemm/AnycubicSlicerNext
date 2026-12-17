@@ -10,6 +10,9 @@ BIN=$TREE/build/src/Release/orca-slicer
 PORT=13680
 TOKEN=e2e0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 DATA=$EV/datadir
+# The scenario opens a project named 3DBenchy (the window is found by that title). OrcaSlicer 2.5 ships the Benchy
+# only as a Draco mesh (3DBenchy.drc, opened as "Untitled"), so a 3MF project can be given with MCP_E2E_MODEL.
+MODEL=${MCP_E2E_MODEL:-$TREE/resources/handy_models/3DBenchy.3mf}
 EX=$EV/exchange
 mkdir -p "$EV" "$EX"
 app_pid() { pgrep -f "^/\S*orca-slicer --datadir $DATA" | head -1; }
@@ -32,7 +35,7 @@ EOF
 }
 
 start_app() {
-  nohup $B/run-app.sh "$N" "$BIN" "$DATA" "$TREE/resources/handy_models/3DBenchy.3mf" > "$EV/app-$1.log" 2>&1 &
+  nohup $B/run-app.sh "$N" "$BIN" "$DATA" "$MODEL" > "$EV/app-$1.log" 2>&1 &
   APP_PID=$!
 }
 wait_port() { for i in $(seq 1 120); do (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null && return 0; sleep 1; done; return 1; }

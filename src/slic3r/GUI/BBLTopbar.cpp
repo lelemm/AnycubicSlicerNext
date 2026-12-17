@@ -69,7 +69,7 @@ public:
     virtual void DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE;
     virtual void DrawPlainBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE { DrawBackground(dc, wnd, rect); }
     virtual void DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect) wxOVERRIDE;
-    virtual wxSize GetToolSize(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item) wxOVERRIDE;
+    virtual wxSize GetToolSize(wxReadOnlyDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item) wxOVERRIDE;
     virtual void DrawSeparator(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE {}
 };
 
@@ -119,7 +119,7 @@ void BBLTopbarArt::DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect)
     dc.DestroyClippingRegion();
 }
 
-wxSize BBLTopbarArt::GetToolSize(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item)
+wxSize BBLTopbarArt::GetToolSize(wxReadOnlyDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item)
 {
     BBLTopbar* bar = dynamic_cast<BBLTopbar*>(wnd);
     if (bar && bar->IsTabItem(item.GetId())) {

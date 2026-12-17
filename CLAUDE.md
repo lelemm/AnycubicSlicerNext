@@ -4,7 +4,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-AnycubicSlicerNextis an open-source 3D slicer application forked from OrcaSlicer , built using C++ with wxWidgets for the GUI and CMake as the build system. The project uses a modular architecture with separate libraries for core slicing functionality, GUI components, and platform-specific code.
+AnycubicSlicerNext is an open-source 3D slicer application forked from OrcaSlicer (this branch is based on OrcaSlicer 2.5.4), built using C++ with wxWidgets for the GUI and CMake as the build system. The project uses a modular architecture with separate libraries for core slicing functionality, GUI components, and platform-specific code.
+
+## OrcaSlicer 2.5.4 base (what changed from 2.3.1)
+
+- **Dependencies** (`deps/`) now also build CPython 3.12 (embedded for Python plug-ins, installed in
+  `<deps prefix>/libpython`), FFmpeg, Assimp, Draco, libdatachannel (WebRTC), SolveSpace (CAD) and wxInspector;
+  the slicer configure step downloads a pinned `uv` (checksum-verified). `CMAKE_PREFIX_PATH` must be the single
+  deps prefix: the bundled Python is looked up in `${CMAKE_PREFIX_PATH}/libpython`.
+- **Main tabs are named pages**: `Notebook::AddPage/InsertPage(id, ...)`, `FindPageByName`, `SelectPageByName`,
+  `GetSelectedPageName` with the ids `TAB_ID_*` (`MainFrame.hpp`). Pages are built lazily (`LazyPage<T>`), and
+  plug-ins can add pages. Do not address tabs by index.
+- **Top bar (ui-next)**: `BBLTopbar` is our single-row bar; its tabs mirror the notebook's pages (except Project and
+  Calibration, which are in the application menu) and are resynchronised on idle, so new pages appear by themselves.
+- **G-code preview** uses libvgcode (`m_viewer`, `libvgcode::EViewType`, `EOptionType`); the legend is
+  `GCodeViewer::render_legend`, the docked Preview column (ui-next) lives there and in `GCodeWindow::render`.
+- **Printer agents**: `src/slic3r/Utils/IPrinterAgent.hpp` (+ `ICloudServiceAgent.hpp`), selected per printer with
+  the `printer_agent` option; agents speak Bambu's MQTT JSON to the native Device tab. Python agents:
+  `src/slic3r/plugin/pluginTypes/printerAgent/`.
+- **Profiles**: check with `python3 scripts/orca_profile_tool.py check --vendor Anycubic` (setting/filament ids,
+  required keys, vendor index); `normalize`, `generate-id` and `update-index` fix most findings.
+- **Translations**: web pages may be translated through the `.po` catalogs too; our pages keep their own message files.
 
 ## Build Commands
 
