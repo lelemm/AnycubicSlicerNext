@@ -4897,6 +4897,16 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
                 wxGetApp().plater()->export_gcode(false);
             y += btn_h + 6.0f * m_scale;
         }
+        // ui-next print: a disabled "Print" says why (not signed in to the cloud, LAN only, a send running).
+        if (!mf->print_action_enabled() && !mf->print_action_hint().empty()) {
+            ImGui::SetCursorScreenPos(ImVec2(dk_left, y));
+            ImGui::PushTextWrapPos(dk_right);
+            ImGui::PushStyleColor(ImGuiCol_Text, pal.muted);
+            ImGui::TextUnformatted(into_u8(mf->print_action_hint()).c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopTextWrapPos();
+            y = ImGui::GetCursorScreenPos().y + 2.0f * m_scale;
+        }
         ImGui::SetCursorScreenPos(ImVec2(dk_left, y + 4.0f * m_scale));
     }
     if (docked) {

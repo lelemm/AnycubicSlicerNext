@@ -16350,3 +16350,15 @@ msgstr ""
 #, c-format
 msgid "%d more options in the list."
 msgstr ""
+
+# ui-next: print
+msgid ""
+"Sign in to your Anycubic account in the Device tab to print on a cloud "
+"printer. Sending to LAN printers is not available yet."
+msgstr ""
+
+msgid "A print job is being sent. Wait until it has been sent."
+msgstr ""
+
+msgid "G-code export failed. Please check your model and print settings"
+msgstr ""

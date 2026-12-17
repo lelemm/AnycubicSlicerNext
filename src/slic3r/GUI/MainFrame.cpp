@@ -72,6 +72,7 @@
 #endif // _WIN32
 #include <slic3r/GUI/CreatePresetsDialog.hpp>
 #include "Workbench/WorkbenchPanel.hpp"
+#include "Workbench/PrintAction.hpp"
 
 
 namespace Slic3r {
@@ -974,6 +975,16 @@ void MainFrame::update_title()
     return;
 }
 
+void MainFrame::refresh_print_action()
+{
+    if (!m_print_btn || m_print_select != eSendGcode)
+        return;
+    m_print_enable = get_enable_print_status();
+    m_print_btn->Enable(m_print_enable);
+    if (m_plater && m_plater->get_current_canvas3D())
+        m_plater->get_current_canvas3D()->set_as_dirty();
+}
+
 wxString MainFrame::print_action_label() const { return m_print_btn ? m_print_btn->GetLabel() : wxString(); }
 bool     MainFrame::print_action_enabled() const { return m_print_btn && m_print_btn->IsEnabled(); }
 void     MainFrame::run_print_action()
@@ -1552,8 +1563,12 @@ bool MainFrame::can_send_gcode() const
     if (m_plater && !m_plater->model().objects.empty())
     {
         auto cfg = wxGetApp().preset_bundle->printers.get_edited_preset().config;
-        if (const auto *print_host_opt = cfg.option<ConfigOptionString>("print_host"); print_host_opt)
-            return !print_host_opt->value.empty();
+        if (const auto *print_host_opt = cfg.option<ConfigOptionString>("print_host"); print_host_opt) {
+            if (!print_host_opt->value.empty())
+                return true;
+            // ui-next print: Anycubic printers without a print host print through the cloud (Device tab).
+            return Workbench::print_action_applies() && Workbench::print_action_ready();
+        }
     }
     return true;
 }
@@ -2064,6 +2079,12 @@ bool MainFrame::get_enable_print_status()
         enable = enable && !is_all_plates;
     }
 
+    // ui-next print: say why "Print" cannot be used for an Anycubic printer (not signed in, LAN only, send running).
+    m_print_hint.clear();
+    if (m_print_select == eSendGcode && Workbench::print_action_applies())
+        Workbench::print_action_ready(&m_print_hint);
+    if (m_print_btn)
+        m_print_btn->SetToolTip(m_print_hint);
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": m_print_select %1%, enable= %2% ")%m_print_select %enable;
 
     return enable;
