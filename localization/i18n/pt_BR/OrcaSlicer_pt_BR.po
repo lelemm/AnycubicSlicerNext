@@ -37086,3 +37086,20 @@ msgstr "Clique no nome para abrir a página no wiki."
 #, c-format
 msgid "%d more options in the list."
 msgstr "Mais %d opções na lista."
+
+# ui-next: print
+msgid ""
+"Sign in to your Anycubic account in the Device tab to print on a cloud "
+"printer. Sending to LAN printers is not available yet."
+msgstr ""
+"Entre na sua conta Anycubic na aba Dispositivo para imprimir numa "
+"impressora da nuvem. O envio para impressoras na rede local ainda não está "
+"disponível."
+
+msgid "A print job is being sent. Wait until it has been sent."
+msgstr "Uma tarefa de impressão está sendo enviada. Aguarde o envio terminar."
+
+msgid "G-code export failed. Please check your model and print settings"
+msgstr ""
+"A exportação do G-code falhou. Verifique o modelo e as configurações de "
+"impressão."

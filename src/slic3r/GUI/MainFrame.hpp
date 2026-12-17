@@ -381,6 +381,11 @@ public:
     bool     print_action_is_export_gcode() const { return m_print_select == eExportGcode; }
     void     run_print_action();
     bool     export_gcode_enabled() const { return can_export_gcode(); }
+    // ui-next print: why the print action is disabled (empty when enabled or not explained), and a refresh after the
+    // cloud sign-in changed.
+    wxString print_action_hint() const { return m_print_hint; }
+    void     refresh_print_action();
+    Workbench::WorkbenchPanel *workbench_panel() const { return m_workbench; }
 
     // for cali to update tab when save new preset
     void update_filament_tab_ui();
@@ -570,6 +575,7 @@ public:
     FilamentGroupPopup* m_filament_group_popup{ nullptr };
     mutable bool          m_slice_enable{ true };
     mutable bool          m_print_enable{ true };
+    wxString              m_print_hint; // ui-next print
     bool get_enable_slice_status();
     bool get_enable_print_status();
     //BBS

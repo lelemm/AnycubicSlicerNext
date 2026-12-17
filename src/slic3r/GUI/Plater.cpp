@@ -207,6 +207,7 @@
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignPanel.hpp"
 #endif
+#include "Workbench/PrintAction.hpp" // ui-next print
 #include "format.hpp"
 #include "3DScene.hpp"
 #include "GLCanvas3D.hpp"
@@ -3862,8 +3863,12 @@ void Sidebar::update_all_preset_comboboxes()
                                                       : MainFrame::PrintSelectType::eExportGcode;
         wxString url = from_u8(PrintHost::get_print_host_webui(&cfg));
         wxString apikey;
-        if(url.empty())
+        if(url.empty()) {
             url = file_url_from_path(boost::filesystem::path(resources_dir()) / "web/orca/missing_connection.html");
+            // ui-next print: Anycubic printers without a print host print through the cloud (Device tab).
+            if (Workbench::print_action_applies())
+                print_btn_type = MainFrame::PrintSelectType::eSendGcode;
+        }
         else {
             const auto host_type = cfg.option<ConfigOptionEnum<PrintHostType>>("host_type")->value;
             if (cfg.has("printhost_apikey") && (host_type != htSimplyPrint))
@@ -14102,6 +14107,11 @@ void Plater::priv::on_action_send_gcode(SimpleEvent&)
 {
     if (q != nullptr) {
         BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << ":received export gcode event\n" ;
+        // ui-next print: Anycubic printers without a print host -> send sheet in the Device tab (cloud).
+        if (Workbench::print_action_applies()) {
+            Workbench::run_print_action();
+            return;
+        }
         q->send_gcode_legacy();
     }
 }

@@ -30,6 +30,8 @@ class LocalHttpServer;
 class MqttClient;
 class SsdpSearch;
 class CloudAccount;
+class CloudPrint;
+struct CloudJob;
 struct HttpRequest;
 struct HttpResponse;
 using HttpResponderFn = std::function<void(HttpResponse)>;
@@ -61,6 +63,12 @@ public:
     std::shared_ptr<CloudAccount> account() { return m_account; }
     // UI actions the page can request ("login", "logout"); run by the panel on the UI thread.
     void set_ui_action_handler(std::function<void(const std::string &)> fn);
+
+    // ui-next print: a sliced plate to send to a cloud printer (UI thread). False while a send is running.
+    bool set_print_job(std::shared_ptr<CloudJob> job);
+    bool print_busy() const;
+    // Called (on any thread) after the cloud sign-in state changed or a send ended; the panel refreshes the Print button.
+    void set_login_observer(std::function<void()> fn);
 
     // Calls window.<callback registered under `slot`>(args...) in the page.
     void call_page(const std::string &slot, const nlohmann::json &args);
@@ -95,7 +103,7 @@ private:
     uint16_t                                 m_port{0};
     std::atomic<bool>                        m_running{false};
 
-    std::mutex                               m_mutex; // guards everything below
+    mutable std::mutex                       m_mutex; // guards everything below
     ScriptRunner                             m_runner;
     std::map<std::string, std::string>       m_callbacks; // slot -> "window.name"
     nlohmann::json                           m_store;
@@ -105,6 +113,8 @@ private:
     std::shared_ptr<SsdpSearch>              m_ssdp;
     std::shared_ptr<CloudAccount>            m_account;
     std::function<void(const std::string &)> m_ui_action;
+    std::function<void()>                    m_login_observer;
+    std::shared_ptr<CloudPrint>              m_print;
 };
 
 }}} // namespace Slic3r::GUI::Workbench

@@ -44,7 +44,7 @@ Page query parameters (development): `api=<bridge base>`, `language=en|pt_BR`, `
 In the browser console, `mock/helpers.js` (paste it, or let `drive.mjs` inject it) fakes what the host would push:
 `__mock.cloudConnect()`, `__mock.lanConnect('ks1')`, `__mock.lanAll('ks1', 'printing'|'paused'|'failed'|'idle')`,
 `__mock.ssdp(8770)`, `__mock.camera()`. Datasets: `curl 'http://127.0.0.1:8770/mock/use?name=loggedout'`
-(`''` default, `loggedout`, `lanonly`, `empty`, `k2`). Every bridge and cloud call is appended to `mock/api.log`.
+(`''` default, `loggedout`, `lanonly`, `empty`, `k2`, `printjob`). Every bridge and cloud call is appended to `mock/api.log`.
 
 Screenshots of every state and dialog (en/pt × light/dark × 1600x900/1280x720, external hosts blocked):
 

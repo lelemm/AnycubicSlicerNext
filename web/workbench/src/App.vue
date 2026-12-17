@@ -5,6 +5,7 @@ import PrinterView from './components/PrinterView.vue';
 import EmptyState from './components/EmptyState.vue';
 import Toasts from './components/Toasts.vue';
 import ErrorNotice from './components/ErrorNotice.vue';
+import { printJob } from './host/print';
 import { booted, selected, printerList } from './model/store';
 import { dialog, closeDialog } from './model/ui';
 import { t } from './i18n';
@@ -25,6 +26,7 @@ const DIALOGS: Record<string, ReturnType<typeof defineAsyncComponent>> = {
   axis: defineAsyncComponent(() => import('./dialogs/AxisDialog.vue')),
   skip: defineAsyncComponent(() => import('./dialogs/SkipDialog.vue')),
 };
+const PrintSheet = defineAsyncComponent(() => import('./dialogs/PrintSheet.vue'));
 const dlg = computed(() => (dialog.value ? DIALOGS[dialog.value.name] : null));
 </script>
 <template>
@@ -35,6 +37,7 @@ const dlg = computed(() => (dialog.value ? DIALOGS[dialog.value.name] : null));
     <EmptyState v-else-if="!printerList.length" />
     <div v-else class="empty mut">{{ t('list.pick') }}</div>
     <component :is="dlg" v-if="dlg && (selected || dialog?.name === 'add')" :p="selected" v-bind="dialog?.props" :mode="dialog?.name" @close="closeDialog" />
+    <PrintSheet v-if="booted && printJob" :key="printJob.id" :job="printJob" />
     <ErrorNotice />
     <Toasts />
   </div>

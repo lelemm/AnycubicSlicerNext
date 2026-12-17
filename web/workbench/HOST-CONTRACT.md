@@ -280,3 +280,25 @@ with back-off). Differences in detail, none of which the page depends on:
   means "no client exists for this identity" (CLOUD-NOTES.md E.2); the page treats both as "not connected".
 - A dropped connection is reported as event `(2, -1, msg)`; `(4, …)` is not sent. The page handles both the same way.
 - `mach_mqtt/create` always answers `0`.
+
+### 8.2 Print a sliced plate on a cloud printer (module `print`, this fork only)
+The slicer's **Print** button (Anycubic printer, no print host, signed in) exports the plate's G-code (and, with the
+existing Bambu-style export, a `.gcode.3mf`) to a temporary folder, hands the job to the host and switches to the
+Device tab. The page shows the send sheet; the upload and start run natively (`src/slic3r/GUI/Workbench/CloudPrint.cpp`),
+exactly as the official client (`.ux-review/official/PRINT-SEND-FLOW.md` §1 B–F). The page never sees the token.
+
+| Resource | Method | Body / reply |
+|---|---|---|
+| `print/job_call`, `print/progress_call` | POST | `{script}`; the host calls `window.<name>()` when a job arrives / `window.<name>(progress)` |
+| `print/job` | GET | `{job:{id, task_name, printer_model, filaments:[{index, color:[r,g,b], type}], has_3mf, size} \| null, busy, last}` |
+| `print/send` | POST | `{job_id, printer_id, task_name, use_3mf, settings:{auto_leveling, vibration_compensation, flow_calibration, camera_timelapse}, ams:[{paint_index, ams_index, paint_color, ams_color, material_type}]}` → `0`, or code −1 with `{msg}` (`busy`, `no job`, `not signed in`, `empty name`, `no printer`, `unmapped filament`) |
+| `print/discard` | POST | `{job_id}`: the sheet was closed; temporary files are removed |
+
+Progress: `{job_id, step: lock|upload|register|parse|start|done, state: running|error|done, percent?, msg?, failed_step?, task_id?}`.
+Sheet rules (`src/model/printSend.ts`): cloud printers only; blocked when offline, busy, model mismatch, ≥ 2 filaments
+without ACE slots, an unassigned filament, a `gcode_3mf_support` printer without a package, or an empty name. Options
+shown are those in `features` (time-lapse also needs a camera); they are remembered per printer (config key
+`print_task_settings`). ACE mapping only for ≥ 2 filaments: same type first, then nearest colour.
+Mock: `mock/native_mock.py` checks every request strictly and logs to `<work>/print.log`; `mock/scenes/printsheet.mjs`
+renders the sheet against `mock_server.py` (dataset `printjob`).
+
