@@ -85,6 +85,7 @@
 #include "../Utils/UndoRedo.hpp"
 #include "slic3r/Config/Snapshot.hpp"
 #include "Preferences.hpp"
+#include "MCP/McpHooks.hpp"
 #include "Tab.hpp"
 #include "SysInfoDialog.hpp"
 #include "UpdateDialogs.hpp"
@@ -808,6 +809,9 @@ void GUI_App::post_init()
     m_open_method = "double_click";
     bool switch_to_3d = false;
 
+    // ui-next MCP (track-f): start the MCP server if the user enabled it in Preferences.
+    MCP::apply_server_config();
+
     if (!this->init_params->input_files.empty()) {
 
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(", init with input files, size %1%, input_gcode %2%")
@@ -1105,6 +1109,7 @@ GUI_App::GUI_App()
 void GUI_App::shutdown()
 {
     BOOST_LOG_TRIVIAL(info) << "GUI_App::shutdown enter";
+    MCP::shutdown_server(); // ui-next MCP (track-f)
 
 	if (m_removable_drive_manager) {
 		removable_drive_manager()->shutdown();
@@ -2184,6 +2189,7 @@ bool GUI_App::OnInit()
 
 int GUI_App::OnExit()
 {
+    MCP::shutdown_server(); // ui-next MCP (track-f)
     stop_sync_user_preset();
 
     if (m_device_manager) {

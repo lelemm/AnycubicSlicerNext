@@ -16241,3 +16241,98 @@ msgstr ""
 msgid "Hide G-code window"
 msgstr ""
 
+
+# ui-next: track-f
+msgid "AI assistant activity"
+msgstr ""
+
+msgid "Changes made by AI assistants through the MCP connection. Changes to objects can be undone with Undo (Ctrl+Z); changed settings show a revert arrow in the settings tabs."
+msgstr ""
+
+msgid "Assistant"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+#, c-format
+msgid "AI assistant connection (MCP) is on: 127.0.0.1:%d. No assistant is active. Click to see the activity log."
+msgstr ""
+
+#, c-format
+msgid "An AI assistant is connected through MCP (%s). Click to see what it changed."
+msgstr ""
+
+msgid "unknown client"
+msgstr ""
+
+msgid "The AI assistant connection (MCP) is enabled but could not start:"
+msgstr ""
+
+msgid "Allow AI assistants to connect (MCP server)"
+msgstr ""
+
+msgid "Lets AI apps on this computer (for example Claude Desktop or Claude Code) read the project, change settings and objects, and slice. They cannot start prints or control printers. Only programs that know the access token below can connect."
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "Access token"
+msgstr ""
+
+msgid "New token"
+msgstr ""
+
+msgid "Create a new token; assistants configured with the old one can no longer connect."
+msgstr ""
+
+msgid "Copy configuration"
+msgstr ""
+
+msgid "Copies the connection settings (address and token) for MCP clients that connect over HTTP, such as Claude Code."
+msgstr ""
+
+msgid "Copy for Claude Desktop"
+msgstr ""
+
+msgid "Copies a configuration that starts the bundled bridge script (needs Python 3), for clients that only launch commands."
+msgstr ""
+
+msgid "Activity log"
+msgstr ""
+
+msgid "Exchange folders"
+msgstr ""
+
+msgid "Assistants can read and write files only inside these folders (models to import, exported meshes and G-code)."
+msgstr ""
+
+msgid "Add folder"
+msgstr ""
+
+msgid "Reset to default"
+msgstr ""
+
+#, c-format
+msgid "On: listening on 127.0.0.1:%d"
+msgstr ""
+
+msgid "Could not start:"
+msgstr ""
+
+
+msgid "New token created. Copy the configuration again into your AI apps."
+msgstr ""
+
+msgid "Copied. It contains the access token: paste it only into AI apps you trust."
+msgstr ""
+
+msgid "Choose a folder AI assistants may use"
+msgstr ""
+
+msgid "AI assistant (MCP)"
+msgstr ""
+
+msgid "AI"
+msgstr ""

@@ -19929,3 +19929,98 @@ msgstr "Fixar os painéis à direita"
 msgid "Hide G-code window"
 msgstr "Ocultar janela de G-code"
 
+
+# ui-next: track-f
+msgid "AI assistant activity"
+msgstr "Atividade do assistente de IA"
+
+msgid "Changes made by AI assistants through the MCP connection. Changes to objects can be undone with Undo (Ctrl+Z); changed settings show a revert arrow in the settings tabs."
+msgstr "Alterações feitas por assistentes de IA pela conexão MCP. Alterações em objetos podem ser desfeitas com Desfazer (Ctrl+Z); configurações alteradas mostram uma seta de reverter nas abas de configuração."
+
+msgid "Assistant"
+msgstr "Assistente"
+
+msgid "Result"
+msgstr "Resultado"
+
+#, c-format
+msgid "AI assistant connection (MCP) is on: 127.0.0.1:%d. No assistant is active. Click to see the activity log."
+msgstr "A conexão de assistente de IA (MCP) está ligada: 127.0.0.1:%d. Nenhum assistente ativo. Clique para ver o registro de atividade."
+
+#, c-format
+msgid "An AI assistant is connected through MCP (%s). Click to see what it changed."
+msgstr "Um assistente de IA está conectado via MCP (%s). Clique para ver o que ele alterou."
+
+msgid "unknown client"
+msgstr "cliente desconhecido"
+
+msgid "The AI assistant connection (MCP) is enabled but could not start:"
+msgstr "A conexão de assistente de IA (MCP) está ativada, mas não pôde iniciar:"
+
+msgid "Allow AI assistants to connect (MCP server)"
+msgstr "Permitir que assistentes de IA se conectem (servidor MCP)"
+
+msgid "Lets AI apps on this computer (for example Claude Desktop or Claude Code) read the project, change settings and objects, and slice. They cannot start prints or control printers. Only programs that know the access token below can connect."
+msgstr "Permite que apps de IA neste computador (por exemplo Claude Desktop ou Claude Code) leiam o projeto, alterem configurações e objetos e fatiem. Eles não podem iniciar impressões nem controlar impressoras. Só programas que conhecem o token de acesso abaixo podem se conectar."
+
+msgid "Port"
+msgstr "Porta"
+
+msgid "Access token"
+msgstr "Token de acesso"
+
+msgid "New token"
+msgstr "Novo token"
+
+msgid "Create a new token; assistants configured with the old one can no longer connect."
+msgstr "Cria um novo token; assistentes configurados com o antigo não conseguirão mais se conectar."
+
+msgid "Copy configuration"
+msgstr "Copiar configuração"
+
+msgid "Copies the connection settings (address and token) for MCP clients that connect over HTTP, such as Claude Code."
+msgstr "Copia os dados de conexão (endereço e token) para clientes MCP que se conectam por HTTP, como o Claude Code."
+
+msgid "Copy for Claude Desktop"
+msgstr "Copiar para o Claude Desktop"
+
+msgid "Copies a configuration that starts the bundled bridge script (needs Python 3), for clients that only launch commands."
+msgstr "Copia uma configuração que inicia o script de ponte incluído (requer Python 3), para clientes que só executam comandos."
+
+msgid "Activity log"
+msgstr "Registro de atividade"
+
+msgid "Exchange folders"
+msgstr "Pastas de troca"
+
+msgid "Assistants can read and write files only inside these folders (models to import, exported meshes and G-code)."
+msgstr "Assistentes só podem ler e gravar arquivos dentro destas pastas (modelos a importar, malhas exportadas e G-code)."
+
+msgid "Add folder"
+msgstr "Adicionar pasta"
+
+msgid "Reset to default"
+msgstr "Restaurar padrão"
+
+#, c-format
+msgid "On: listening on 127.0.0.1:%d"
+msgstr "Ligado: aguardando conexões em 127.0.0.1:%d"
+
+msgid "Could not start:"
+msgstr "Não foi possível iniciar:"
+
+
+msgid "New token created. Copy the configuration again into your AI apps."
+msgstr "Novo token criado. Copie a configuração de novo para seus apps de IA."
+
+msgid "Copied. It contains the access token: paste it only into AI apps you trust."
+msgstr "Copiado. Contém o token de acesso: cole apenas em apps de IA em que você confia."
+
+msgid "Choose a folder AI assistants may use"
+msgstr "Escolha uma pasta que os assistentes de IA podem usar"
+
+msgid "AI assistant (MCP)"
+msgstr "Assistente de IA (MCP)"
+
+msgid "AI"
+msgstr "IA"

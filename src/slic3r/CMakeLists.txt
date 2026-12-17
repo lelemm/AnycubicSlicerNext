@@ -214,6 +214,20 @@ set(SLIC3R_GUI_SOURCES
     GUI/HMSPanel.hpp
     GUI/HttpServer.cpp
     GUI/HttpServer.hpp
+    GUI/MCP/McpCore.cpp
+    GUI/MCP/McpCore.hpp
+    GUI/MCP/McpHooks.hpp
+    GUI/MCP/McpModel.cpp
+    GUI/MCP/McpModel.hpp
+    GUI/MCP/McpServer.cpp
+    GUI/MCP/McpServer.hpp
+    GUI/MCP/McpToolsProject.cpp
+    GUI/MCP/McpToolsScene.cpp
+    GUI/MCP/McpToolsSettings.cpp
+    GUI/MCP/McpToolsSlice.cpp
+    GUI/MCP/McpToolsUi.cpp
+    GUI/MCP/McpUi.cpp
+    GUI/MCP/McpUi.hpp
     GUI/I18N.cpp
     GUI/I18N.hpp
     GUI/IconManager.cpp

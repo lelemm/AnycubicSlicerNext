@@ -43,6 +43,8 @@
 // BBS
 #include "PartPlate.hpp"
 #include "Preferences.hpp"
+#include "MCP/McpHooks.hpp"
+#include "MCP/McpUi.hpp"
 #include "Widgets/ProgressDialog.hpp"
 #include "BindDialog.hpp"
 #include "../Utils/MacDarkMode.hpp"
@@ -887,6 +889,7 @@ void MainFrame::update_layout()
 void MainFrame::shutdown()
 {
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "MainFrame::shutdown enter";
+    MCP::shutdown_server(); // ui-next MCP (track-f): no client may touch the plater while it is torn down
     // BBS: backup
     Slic3r::set_backup_callback(nullptr);
 #ifdef _WIN32
@@ -1615,6 +1618,8 @@ wxBoxSizer* MainFrame::create_side_tools()
     m_print_option_btn->Enable();
     // sizer->Add(m_publish_btn, 0, wxLEFT | wxALIGN_CENTER_VERTICAL, FromDIP(1));
     // sizer->Add(FromDIP(15), 0, 0, 0, 0);
+    // ui-next MCP (track-f): AI assistant connection indicator (hidden while the MCP server is off).
+    sizer->Add(MCP::create_status_indicator(this), 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(8));
     sizer->Add(m_slice_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(2));
     sizer->Add(m_slice_btn       , 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(15));
     sizer->Add(m_print_option_btn, 0, wxRIGHT | wxALIGN_CENTER_VERTICAL, FromDIP(2));

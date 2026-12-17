@@ -2,6 +2,7 @@
 #include "OptionsGroup.hpp"
 #include "GUI_App.hpp"
 #include "MainFrame.hpp"
+#include "MCP/McpUi.hpp"
 #include "Plater.hpp"
 #include "MsgDialog.hpp"
 #include "I18N.hpp"
@@ -1346,6 +1347,10 @@ wxWindow* PreferencesDialog::create_general_page()
     sizer_page->Add(title_darkmode, 0, wxTOP | wxEXPAND, FromDIP(20));
     sizer_page->Add(item_darkmode, 0, wxEXPAND, FromDIP(3));
 #endif
+
+    // ui-next MCP (track-f)
+    sizer_page->Add(create_item_title(_L("AI assistant (MCP)"), page, _L("AI assistant (MCP)")), 0, wxTOP | wxEXPAND, FromDIP(20));
+    sizer_page->Add(MCP::create_preferences_section(page), 0, wxEXPAND, 0);
 
     sizer_page->Add(title_develop_mode, 0, wxTOP | wxEXPAND, FromDIP(20));
     sizer_page->Add(item_develop_mode, 0, wxTOP, FromDIP(3));
