@@ -30,16 +30,23 @@ export function modelMismatch(job: PrintJob, p: Printer): boolean {
   return (job.printer_model || '') !== (p.properties.modelName ?? p.model ?? '');
 }
 
-/** One loaded ACE slot. `amsIndex` is what the order carries: slot number − 1, counted over all boxes. */
+/** One loaded ACE slot. `amsIndex` is what the order carries: `4 * boxPosition + slotIndex`, 0-based, where
+ *  boxPosition is the box's place in the printer's box list — not its `id`, which is -1 on a real Kobra X — and
+ *  every listed box takes four numbers (official 0x181455190, PRINT-SEND-FLOW.md §11). `box` is that position. */
 export interface SlotChoice { key: string; box: number; index: number; amsIndex: number; type: string; color: [number, number, number] }
 export function loadedSlots(p: Printer): SlotChoice[] {
   const out: SlotChoice[] = [];
-  for (const b of p.boxes)
+  p.boxes.forEach((b, pos) => {
     for (const s of b.slots)
       if (s.status !== 4 && s.type && s.color)
-        out.push({ key: `${b.id}:${s.index}`, box: b.id, index: s.index, amsIndex: b.id * 4 + s.index, type: s.type, color: s.color });
+        out.push({ key: `${pos}:${s.index}`, box: pos, index: s.index, amsIndex: pos * 4 + s.index, type: s.type, color: s.color });
+  });
   return out;
 }
+
+/** With a multi-colour box connected the official dialog maps EVERY filament of the plate to a slot, also when
+ *  there is only one, and sends `ams_info` (§11). Without a box only a single-filament job can be sent. */
+export const needsMapping = (slots: SlotChoice[]) => slots.length > 0;
 
 const dist = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 /** Pre-match: same material type, then nearest colour. No slot of the type: unmatched (the user must pick). */
@@ -61,7 +68,7 @@ export function blockReason(job: PrintJob, p: Printer | null, name: string, mapp
   if (!p.loaded) return 'print.block.loading';
   if (modelMismatch(job, p)) return 'print.block.model';
   if (job.filaments.length >= 2 && !slots.length) return 'print.block.noAce';
-  if (job.filaments.length >= 2 && job.filaments.some((f) => !mapping[f.index])) return 'print.block.assign';
+  if (needsMapping(slots) && job.filaments.some((f) => !mapping[f.index])) return 'print.block.assign';
   if (printOptions(p).gcode3mf && !job.has_3mf) return 'print.block.no3mf';
   if (!name.trim()) return 'print.block.name';
   return null;
