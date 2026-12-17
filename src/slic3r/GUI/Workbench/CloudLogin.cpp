@@ -17,11 +17,51 @@
 #include <wx/sizer.h>
 #include <wx/webview.h>
 
+#include <cctype>
+#include <cstdio>
+
 namespace Slic3r { namespace GUI { namespace Workbench {
 
 using json = nlohmann::json;
 
 namespace {
+
+void fail(const std::string &why)
+{
+    BOOST_LOG_TRIVIAL(warning) << "Workbench login failed: " << why;
+    wxGetApp().CallAfter([] {
+        MessageDialog dlg(wxGetApp().mainframe, _L("Signing in to the Anycubic cloud failed."), _L("Sign in to Anycubic"), wxOK | wxICON_WARNING);
+        dlg.ShowModal();
+    });
+}
+
+// One signed cloud request. `method` is "GET" or "POST"; the signed XX-* headers come from the account.
+// On an envelope with code==1 it calls done(data); anything else fails. The official client sends
+// getoauthToken as a GET with Content-Type application/x-www-form-urlencoded and an empty body, and
+// loginWithAccessToken as a POST with Content-Type application/json; charset=UTF-8.
+void signed_request(std::shared_ptr<CloudAccount> account, const std::string &method, const std::string &path,
+                    const std::string &content_type, const json &body, std::function<void(const json &)> done)
+{
+    std::string url  = account->rest_base() + path;
+    auto        http = (method == "GET") ? Http::get(url) : Http::post(url);
+    for (auto &kv : account->request_headers())
+        http.header(kv.first, kv.second);
+    http.header("Content-Type", content_type);
+    if (method != "GET")
+        http.set_post_body(body.dump());
+    http.timeout_connect(10).timeout_max(30);
+    http.on_complete([done, path](std::string resp, unsigned http_status) {
+            json j = json::parse(resp, nullptr, false);
+            if (!j.is_object() || j.value("code", 0) != 1)
+                return fail(path + ": " + (j.is_object() && j.contains("msg") ? j["msg"].dump() : "unexpected reply") +
+                            " (http " + std::to_string(http_status) + ")");
+            done(j.contains("data") ? j["data"] : json());
+        })
+        .on_error([path](std::string, std::string err, unsigned status) {
+            fail(path + ": " + err + " (http " + std::to_string(status) + ")");
+        })
+        .perform();
+}
 
 class LoginDialog : public wxDialog
 {
@@ -71,34 +111,6 @@ private:
     wxWebView *m_view{nullptr};
 };
 
-void fail(const std::string &why)
-{
-    BOOST_LOG_TRIVIAL(warning) << "Workbench login failed: " << why;
-    wxGetApp().CallAfter([] {
-        MessageDialog dlg(wxGetApp().mainframe, _L("Signing in to the Anycubic cloud failed."), _L("Sign in to Anycubic"), wxOK | wxICON_WARNING);
-        dlg.ShowModal();
-    });
-}
-
-// POST <rest_base><path> with the signed headers; calls `done(data)` on success (code 1).
-void post_signed(std::shared_ptr<CloudAccount> account, const std::string &path, const json &body, std::function<void(const json &)> done)
-{
-    auto http = Http::post(account->rest_base() + path);
-    for (auto &kv : account->request_headers())
-        http.header(kv.first, kv.second);
-    http.header("Content-Type", "application/json").header("XX-LANGUAGE", "US");
-    http.set_post_body(body.dump());
-    http.timeout_connect(10).timeout_max(30);
-    http.on_complete([done, path](std::string resp, unsigned) {
-            json j = json::parse(resp, nullptr, false);
-            if (!j.is_object() || j.value("code", 0) != 1)
-                return fail(path + ": unexpected reply");
-            done(j.contains("data") ? j["data"] : json());
-        })
-        .on_error([path](std::string, std::string err, unsigned status) { fail(path + ": " + err + " (" + std::to_string(status) + ")"); })
-        .perform();
-}
-
 } // namespace
 
 void start_cloud_login(wxWindow *parent, std::shared_ptr<CloudAccount> account)
@@ -113,41 +125,37 @@ void start_cloud_login(wxWindow *parent, std::shared_ptr<CloudAccount> account)
             return;
         code = dlg.code;
     }
-    // Token exchange. The official client calls these two paths (CLOUD-NOTES.md B); the request and reply
-    // fields below are a GUESS and only verified against our mock cloud.
-    // 1. Code -> Casdoor tokens. Response data is an AccessTokenResponse (cloud_sdk_cpp.dll):
-    //    access_token, id_token, refresh_token, expires, scope, token_type. The request body is built by
-    //    reflection in the official SDK and could not be read; {"code": ...} is our best reading (unverified).
-    post_signed(account, "/v3/public/getoauthToken", json{{"code", code}}, [account](const json &d) {
+    // Percent-encode the code for the query string (Casdoor codes are URL-safe; encode defensively).
+    std::string enc;
+    for (unsigned char c : code) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') enc += char(c);
+        else { char b[4]; std::snprintf(b, sizeof(b), "%%%02X", c); enc += b; }
+    }
+    // 1. Code -> access token. GET /v3/public/getoauthToken?code=<code>, form-urlencoded, no body
+    //    (official CloudClient::accessToken, cloud_sdk_cpp.dll 0x180336bf0).
+    signed_request(account, "GET", "/v3/public/getoauthToken?code=" + enc, "application/x-www-form-urlencoded",
+                   json::object(), [account](const json &d) {
         std::string access = d.is_object() ? d.value("access_token", std::string()) : std::string();
         if (access.empty())
             return fail("getoauthToken: no access_token in the reply");
-        // 2. Casdoor access token -> Anycubic session. Body exactly as the official format string
-        //    {"device_type":"{}","access_token":"{}","pc_id":"{}"} (cloud_sdk_cpp.dll).
+        // 2. Access token -> Anycubic session. POST /v3/public/loginWithAccessToken, JSON body exactly as
+        //    the official format string {"device_type":"{}","access_token":"{}","pc_id":"{}"}.
         json body = json{{"device_type", account->device_type()}, {"access_token", access}, {"pc_id", account->pc_id()}};
-        post_signed(account, "/v3/public/loginWithAccessToken", body, [account](const json &d2) {
-            // The name of the session-token field is not confirmed: take the first present of these.
-            std::string token;
-            json        user = json::object();
-            if (d2.is_object()) {
-                for (const char *k : {"token", "login_token", "access_token"})
-                    if (d2.contains(k) && d2[k].is_string() && !d2[k].get<std::string>().empty()) {
-                        token = d2[k].get<std::string>();
-                        break;
-                    }
-                user = d2.contains("user") && d2["user"].is_object() ? d2["user"] : d2;
-            }
+        signed_request(account, "POST", "/v3/public/loginWithAccessToken", "application/json; charset=UTF-8", body,
+                       [account](const json &d2) {
+            // The final session token is data.token (official loginImpl callback reads data.token into XX-Token).
+            std::string token = d2.is_object() && d2.contains("token") && d2["token"].is_string()
+                                    ? d2["token"].get<std::string>() : std::string();
             if (token.empty())
                 return fail("loginWithAccessToken: no session token in the reply");
+            json user = d2.is_object() && d2.contains("user") && d2["user"].is_object() ? d2["user"] : json::object();
             // Keep only the public profile; never keep tokens in the user record handed to the page.
             json pub = json::object();
-            for (const char *k : {"id", "user_nickname", "user_email", "avatar", "casdoor_user_id", "nickname", "email", "name"})
+            for (const char *k : {"id", "user_nickname", "user_email", "avatar", "casdoor_user_id"})
                 if (user.contains(k))
                     pub[k] = user[k];
-            if (!pub.contains("nickname") && pub.contains("user_nickname"))
-                pub["nickname"] = pub["user_nickname"];
-            if (!pub.contains("email") && pub.contains("user_email"))
-                pub["email"] = pub["user_email"];
+            if (pub.contains("user_nickname")) pub["nickname"] = pub["user_nickname"];
+            if (pub.contains("user_email"))    pub["email"]    = pub["user_email"];
             wxGetApp().CallAfter([account, token, pub] { account->set_login(token, pub); });
         });
     });

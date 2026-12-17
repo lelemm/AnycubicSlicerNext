@@ -354,9 +354,10 @@ CLOUD = cloud_data()
 def check_signature(h):
     ts, nonce, sig = h.get("XX-Timestamp", ""), h.get("XX-Nonce", ""), h.get("XX-Signature", "")
     a, s = VENDOR["app_id"], VENDOR["app_secret"]
-    want = hashlib.md5((a + ts + "V3.0.0" + s + nonce + a).encode()).hexdigest().upper()
+    ver = "2.0.0.7"  # XX-Version of the official client; also hashed into the signature
+    want = hashlib.md5((a + ts + ver + s + nonce + a).encode()).hexdigest().upper()
     fresh = ts.isdigit() and abs(int(ts) - time.time() * 1000) < 300000
-    return sig == want and fresh and h.get("XX-Version") == "V3.0.0"
+    return sig == want and fresh and h.get("XX-Version") == ver
 
 LOGIN_PAGE = """<!doctype html><meta charset=utf-8><title>Mock sign-in</title>
 <body style="font:15px sans-serif;padding:40px;background:#f4f5f7"><div style="background:#fff;padding:28px;border-radius:10px;max-width:360px;margin:auto">
@@ -388,7 +389,8 @@ class CloudH(BaseHTTPRequestHandler):
         try: bj = json.loads(body) if body else {}
         except Exception: bj = {}
         if path == "/v3/public/getoauthToken":
-            ok = bj.get("code") == "MOCKCODE123"
+            # As the real server: a GET with the code in the query string only, no body.
+            ok = method == "GET" and q.get("code") == "MOCKCODE123" and not body
             return self.reply({"code": 1, "msg": "ok", "data": {"access_token": "mock-access", "id_token": "mock-id", "refresh_token": "mock-refresh", "expires": 7200, "scope": "read", "token_type": "Bearer"}} if ok else {"code": 10002, "msg": "bad code", "data": None})
         if path == "/v3/public/loginWithAccessToken":
             ok = bj.get("access_token") == "mock-access" and set(bj) == {"device_type", "access_token", "pc_id"} and bj.get("pc_id")

@@ -28,7 +28,7 @@ using json   = nlohmann::json;
 static const char *SECRET_SERVICE = "AnycubicSlicerNext/WorkbenchCloud";
 static const char *DEFAULT_REST   = "https://cloud-universe.anycubic.com/p/p/workbench/api";
 static const char *DEFAULT_BROKER = "mqtts://mqtt-universe.anycubic.com:8883";
-static const char *API_VERSION    = "V3.0.0";
+static const char *API_VERSION    = "2.0.0.7"; // official XX-Version (also hashed into XX-Signature)
 
 static std::string read_file(const fs::path &p)
 {
@@ -150,7 +150,9 @@ void CloudAccount::load()
             v.app_secret  = cfg.value("app_secret", std::string());
             v.rest_base   = cfg.value("rest_base", std::string(DEFAULT_REST));
             v.mqtt_broker = cfg.value("mqtt_broker", std::string(DEFAULT_BROKER));
-            v.device_type = cfg.value("device_type", std::string("pc"));
+            v.device_type = cfg.value("device_type", std::string());
+            if (v.device_type.empty())
+                v.device_type = "pcf"; // the slicer's XX-Device-Type; anything else fails the code exchange
             v.login_url   = cfg.value("login_url", std::string());
         }
         v.client_crt = read_file(d / "mqtt_client.crt");
@@ -256,6 +258,7 @@ std::map<std::string, std::string> CloudAccount::request_headers() const
     h["XX-Signature"] = sign(m_vendor.app_id, m_vendor.app_secret, ts, nonce);
     h["XX-Version"]   = API_VERSION;
     h["XX-IS-CN"]     = "0";
+    h["XX-LANGUAGE"]  = "US"; // global/overseas; CN/RU/DE otherwise (official 0x18126f060)
     if (!m_vendor.device_type.empty())
         h["XX-Device-Type"] = m_vendor.device_type;
     if (!m_token.empty())
@@ -334,7 +337,7 @@ std::string CloudAccount::pc_id() const
 std::string CloudAccount::device_type() const
 {
     std::lock_guard<std::mutex> lk(m_mutex);
-    return m_vendor.device_type.empty() ? std::string("pc") : m_vendor.device_type;
+    return m_vendor.device_type.empty() ? std::string("pcf") : m_vendor.device_type;
 }
 
 void CloudAccount::set_listener(std::function<void()> fn)

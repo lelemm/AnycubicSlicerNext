@@ -11,36 +11,42 @@ Raw evidence (masked) is kept outside the repository (`.ux-review/build/evidence
 |---|---|---|
 | REST signature headers (C) | `CloudAccount::request_headers()` adds `XX-Nonce/Timestamp/Signature/Version/IS-CN/Device-Type/Token` in our proxy (`/<token>/cloud/…`); the page never sees credentials (`account/headers` returns an empty set) | mock cloud only (signature checked there) |
 | K1/K2, MQTT client cert/key, CA | **not in the repository**: read at run time from a folder the user configures (`workbench_vendor_dir` in the app config, or `ACNEXT_VENDOR_DIR`), files `cloud.json`, `mqtt_client.crt`, `mqtt_client.key`, `mqtt_ca.crt` | mock (invented values) |
-| Login (B) | `account/login` opens a web dialog on `cloud.json` `login_url`; catches `acnext://login?code=`; `POST /v3/public/getoauthToken {code}` → `data.access_token`; then `POST /v3/public/loginWithAccessToken {"device_type":"pc","access_token":…,"pc_id":<install id>}` → session token + user record. See "Login, confirmed" below | mock only (exact body checked); a real sign-in has not been done |
+| Login (B) | `account/login` opens a web dialog on `cloud.json` `login_url`; catches `acnext://login?code=`; `GET /v3/public/getoauthToken?code=<code>` (no body) → `data.access_token`; then `POST /v3/public/loginWithAccessToken {"device_type":"pcf","access_token":…,"pc_id":<install id>}` → `data.token` + `data.user`. See "Login, confirmed" below | **real sign-in done** (overseas account, 2026-12-17) and mock |
 | Token storage | wxSecretStore (libsecret / Windows credential store / Keychain), service `AnycubicSlicerNext/WorkbenchCloud`; if no secret store, sign-in lasts until exit | not verified on a desktop with a keyring |
 | Cloud MQTT (D) | `cloud_mqtt/connect`: TLS with the client cert from the vendor folder, no server verification, keep-alive 60, clean session; `clientid = pcf_ + md5(token)`, `password = base64(RSA-PKCS1v1.5(token, CA public key))`, `username = user|pcf|<U>|md5(clientid+password+clientid)` with **U = `user_email` of the user record (guess)** | mock broker checks all three |
 | Send a sliced job (F) | **not implemented**: the LAN upload URL comes from the printer at run time (`urls.fileUploadurl`) and its body format/authentication are unknown; the cloud upload goes through Tencent COS with an unknown call order and order id. Nothing to test against honestly. | – |
 | Events | 500/0 connected, 500/≠0 failed, 501 lost, 502 SUBACK | mock |
 
-### Login, confirmed (round 3)
+### Login, confirmed (real sign-in, 2026-12-17)
 
-FACTS (no account needed to read them; none of them is a secret):
+Read in the official binaries and confirmed by a real sign-in with an overseas account. None of this is a secret.
 - `login_url` = `https://uc.makeronline.com/login/oauth/authorize?client_id=<public id>&response_type=code&redirect_uri=acnext://login&scope=read&state=ac_slicer_next&lang=en`
-  (Casdoor; overseas production; `resources/cloud/cloud_profile.ini` of the official app). Mainland uses scheme
-  `acnextcn` and host `cloud-platform.anycubicloud.com`; test environments use `uc-mo-itdev.anycubic.com`.
-- `device_type` = `pc`; REST base `https://cloud-universe.anycubic.com/p/p/workbench/api`; broker
-  `mqtts://mqtt-universe.anycubic.com:8883`.
-- `loginWithAccessToken` body is the format string `{"device_type":"{}","access_token":"{}","pc_id":"{}"}`
-  (`cloud_sdk_cpp.dll` 0x18064f680, used by 0x180337ad0).
-- The `getoauthToken` reply is parsed into `AccessTokenResponse` with fields `access_token`, `id_token`,
-  `refresh_token`, `expires`, `scope`, `token_type` (parser 0x180331840).
-- The user record of the login reply has `id, user_login, user_email, user_nickname, user_url, user_status,
-  user_type, avatar, avatar_store_type, mobile, mobile_country_id, sex, birthday, signature, task_count,
-  apply_designer_status, casdoor_user, casdoor_user_id, casdoor_user_token` (parser 0x1803341f0).
+  (Casdoor; `resources/cloud/cloud_profile.ini` of the official app). The official client also appends
+  `&sa_identity_anonymous_id=<pc_id>`; the sign-in works without it. The reply is
+  `acnext://login?code=<20 hex>&state=ac_slicer_next`. No PKCE: the `code_challenge`/`code_verifier` strings in
+  `AnycubicSlicer.dll` belong to the bundled SimplyPrint login.
+- **`XX-Device-Type` = `pcf`**, also the `device_type` of the `loginWithAccessToken` body
+  (`cloud_sdk_cpp.dll` 0x1800cc170). The server uses it to pick the account-provider application for the code
+  exchange: with `pc` (another Anycubic product) `getoauthToken` answers `{"code":0,"msg":"invalid_grant"}`.
+- `XX-Version` = `2.0.0.7` (set at start-up by `cloud_setVersionHeader`; `V3.0.0` is only the fallback). The same
+  string is hashed into `XX-Signature` = upper-case MD5 of `K1 + timestamp + version + K2 + nonce + K1`.
+  `XX-IS-CN: 0`, `XX-LANGUAGE: US` for overseas.
+- Step 1: `GET <rest_base>/v3/public/getoauthToken?code=<code>` with `Content-Type:
+  application/x-www-form-urlencoded`, no body, no other parameter (`CloudClient::accessToken`, 0x180336bf0).
+  The server reads the code from the query string only (a body answers `"code require"`). Reply `data` is an
+  `AccessTokenResponse`: `access_token`, `id_token`, `refresh_token`, `expires`, `scope`, `token_type`.
+- Step 2: `POST <rest_base>/v3/public/loginWithAccessToken`, `Content-Type: application/json; charset=UTF-8`, body
+  `{"device_type":"pcf","access_token":"<data.access_token>","pc_id":"<id>"}` (format string 0x18064f680).
+  Reply: `data.token` is the session token sent as `XX-Token` afterwards; `data.user` is the user record
+  (`id, user_login, user_email, user_nickname, avatar, casdoor_user_id, …`, parser 0x1803341f0).
+- REST base `https://cloud-universe.anycubic.com/p/p/workbench/api`, broker
+  `mqtts://mqtt-universe.anycubic.com:8883`. Mainland: host `cloud-platform.anycubicloud.com`, `XX-IS-CN: 1`.
+- Full evidence per fact (function and string addresses): `.ux-review/official/LOGIN-FLOW.md` (not in the repo).
 
-STILL UNVERIFIED (the user's first real sign-in will tell):
-- The `getoauthToken` request body. The SDK builds it by reflection (`CloudClient::accessToken(const char*)`);
-  we send `{"code":"<code>"}`.
-- The name of the session-token field in the `loginWithAccessToken` reply (the one used as `XX-Token`); we take
-  the first non-empty of `token`, `login_token`, `access_token`, and the user record from `data.user` or `data`.
+STILL UNVERIFIED:
 - `U` in the cloud MQTT user name (we use `user_email`), and the RSA padding (PKCS#1 v1.5 assumed).
-- If a step fails, the app shows "Signing in to the Anycubic cloud failed." and logs which step and why
-  (never the token).
+- If a step fails, the app shows "Signing in to the Anycubic cloud failed." and logs which step and the server's
+  message (never the token).
 
 ### Vendor folder default
 
@@ -49,8 +55,8 @@ holding `resources/`: repository root in a build tree, install folder otherwise;
 `ACNEXT_NET_LOOPBACK=1` only an explicit `ACNEXT_VENDOR_DIR` is used.
 
 What the user must decide/provide for the real cloud: whether to use Anycubic's app credentials at all (items 1–4 in
-the table at the end belong to Anycubic); if yes, put them into a vendor folder on their own machine. Then a real
-account is needed to confirm the guessed parts (token exchange fields, `U`, `XX-Device-Type`).
+the table at the end belong to Anycubic); if yes, put them into a vendor folder on their own machine. The token exchange
+and `XX-Device-Type` are confirmed by a real sign-in; `U` of the cloud MQTT user name still is not.
 
 ---
 
