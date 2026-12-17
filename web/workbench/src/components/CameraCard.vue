@@ -40,7 +40,9 @@ async function play() {
   state.value = 'connecting';
   const mod: any = await import('mpegts.js');
   const mpegts = mod.default || mod;
-  if (!mpegts.isSupported()) { fail(); return; }
+  // The printer stream is video-only: mpegts.isSupported() also requires AAC, which some WebKitGTK builds lack.
+  const ms = (window as any).MediaSource;
+  if (!(ms && ms.isTypeSupported && ms.isTypeSupported('video/mp4; codecs="avc1.42E01E"'))) { fail(); return; }
   try { mpegts.LoggingControl.applyConfig({ enableAll: false, enableError: true, enableWarn: true }); } catch { /* older API */ }
   timer = window.setTimeout(async () => {
     try {
