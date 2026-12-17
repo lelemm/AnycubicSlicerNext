@@ -381,6 +381,14 @@ class CloudH(BaseHTTPRequestHandler):
         if u.path.startswith("/login/"):
             log("cloud.log", f"LOGIN PAGE {u.path} client_id={q.get('client_id')} redirect_uri={q.get('redirect_uri')}")
             return self.reply(LOGIN_PAGE, ctype="text/html; charset=utf-8")
+        if u.path == "/mock/camera-mode":
+            for k in ("order", "sdk", "helper"):
+                if k in q: CAMERA_MODE[k] = q[k]
+            json.dump(CAMERA_MODE, open(os.path.join(WORK, "camera-mode.json"), "w"))
+            log("camera.log", f"MODE {json.dumps(CAMERA_MODE)}")
+            return self.reply(CAMERA_MODE)
+        if u.path == "/mock/agora-sdk.zip":
+            return self.agora_zip()
         if u.path == "/mock/print-mode":
             for k in ("put", "parse", "order"):
                 if k in q: PRINT_MODE[k] = q[k]
@@ -416,6 +424,8 @@ class CloudH(BaseHTTPRequestHandler):
             return self.reply({"code": 1, "msg": "ok", "data": {"token": CLOUD_TOKEN, "user": CLOUD_USER}} if ok else {"code": 10002, "msg": "bad", "data": None})
         if path != "/portal/index/reason" and tok != CLOUD_TOKEN:
             return self.reply({"code": 10001, "msg": "mock: token expired", "data": None})
+        if path == "/work/operation/sendOrder" and bj.get("order_id") == 1001:
+            return self.reply(camera_order(self.headers, body, bj))
         if path in PRINT_PATHS or (path == "/work/operation/sendOrder" and self.headers.get("Content-Type", "").startswith("application/x-www-form-urlencoded")):
             return self.reply(print_call(path, method, self.headers, body))
         if path == "/work/operation/sendOrder":
@@ -426,9 +436,74 @@ class CloudH(BaseHTTPRequestHandler):
             if resp is None: resp = CLOUD.get(f"{path}?{k}={v}")
         if resp is None: resp = CLOUD.get(f"{method} {path}", CLOUD.get(path, {"code": 1, "data": None, "msg": "mock-default"}))
         self.reply(resp)
+    def agora_zip(self):
+        log("camera.log", f"SDK download requested (mode sdk={CAMERA_MODE['sdk']}) ua={self.headers.get('User-Agent')}")
+        if CAMERA_MODE["sdk"] == "fail":
+            return self.reply({"code": 404}, 404)
+        data = MOCK_SDK_ZIP if CAMERA_MODE["sdk"] != "badsum" else MOCK_SDK_ZIP[:-1] + bytes([MOCK_SDK_ZIP[-1] ^ 1])
+        self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(data))); self.end_headers()
+        try:
+            for i in range(0, len(data), 65536):  # ~3 s, so the progress can be seen
+                self.wfile.write(data[i:i + 65536]); self.wfile.flush(); time.sleep(0.1)
+        except (BrokenPipeError, ConnectionResetError):
+            log("camera.log", "  SDK download aborted by the client"); return
+        log("camera.log", f"  SDK zip sent ({len(data)} bytes)")
     def do_GET(self): self.handle_any("GET")
     def do_POST(self): self.handle_any("POST")
     def do_DELETE(self): self.handle_any("DELETE")
+
+# ---------------------------------------------------------------- mock cloud: camera (order 1001, Agora session)
+# Order 1001 answers in the shape of the real service (checked on the user's account, 2026-12-17): data.shengwang with
+# appid, channel, client_uid, uid (the printer's publisher uid), rtc_token, encryption_mode AES_256_GCM2,
+# encryption_key, encryption_kdf_salt (base64 of 32 bytes), event_id. All values here are invented. Without
+# "shengwang_rtc_support": true the real server refuses ("Video service upgraded…"). The session handed out is written
+# to <work>/camera-session.json so the fake helper (fake_cloudcam.py) can check what the app passed on.
+# Modes (POST /mock/camera-mode?...): order=ok|refuse|offline|nortc, sdk=ok|fail|badsum, helper=ok|crash|novideo|printerleft.
+# The mock SDK zip (GET /mock/agora-sdk.zip) holds five placeholder files named like the SDK's libraries; its
+# SHA-256 and size are written to <work>/agora-sdk.sha256 / agora-sdk.size for ACNEXT_AGORA_SDK_SHA256 / _SIZE.
+CAMERA_MODE = {"order": "ok", "sdk": "ok", "helper": "ok"}
+json.dump(CAMERA_MODE, open(os.path.join(WORK, "camera-mode.json"), "w"))
+
+def make_mock_sdk_zip():
+    import io, random, zipfile
+    rnd = random.Random(1001)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("agora_sdk/include/IAgoraService.h", "// mock SDK: placeholder, not Agora's\n")
+        for name, size in (("libagora_rtc_sdk.so", 1200000), ("libagora-ffmpeg.so", 400000), ("libagora-fdkaac.so", 100000),
+                           ("libagora-soundtouch.so", 80000), ("libaosl.so", 60000), ("libagora_rtm_sdk.so", 50000)):
+            z.writestr("agora_sdk/" + name, rnd.randbytes(size))
+    data = buf.getvalue()
+    open(os.path.join(WORK, "agora-sdk.sha256"), "w").write(hashlib.sha256(data).hexdigest())
+    open(os.path.join(WORK, "agora-sdk.size"), "w").write(str(len(data)))
+    return data
+MOCK_SDK_ZIP = make_mock_sdk_zip()
+
+def camera_order(headers, body, bj):
+    pid = bj.get("printer_id")
+    pr = cloud_printer(str(pid)) if pid is not None else None
+    ct = headers.get("Content-Type", "")
+    log("camera.log", f"ORDER 1001 body={body} content_type={ct!r} mode={CAMERA_MODE['order']}")
+    if not ct.startswith("application/json"):
+        return {"code": 99001, "msg": "mock: order 1001 must be JSON", "data": None}
+    if list(bj.keys()) != ["order_id", "printer_id", "shengwang_rtc_support"] or not isinstance(pid, int):
+        log("camera.log", f"  REJECT: keys {list(bj.keys())}, printer_id type {type(pid).__name__}")
+        return {"code": 99001, "msg": "mock: unexpected order 1001 body", "data": None}
+    if bj.get("shengwang_rtc_support") is not True or CAMERA_MODE["order"] == "nortc":
+        return {"code": 10107, "msg": "Video service upgraded, please update the app to the latest version.", "data": None}
+    if pr is None:
+        return {"code": 10004, "msg": "Printer not found", "data": None}
+    if CAMERA_MODE["order"] == "offline" or int(pr.get("device_status", 1)) != 1:
+        return {"code": 10011, "msg": "The printer is offline.", "data": None}
+    if CAMERA_MODE["order"] == "refuse":
+        return {"code": 10012, "msg": "The printer is busy with another video session.", "data": None}
+    sw = {"appid": os.urandom(16).hex(), "channel": "mock-" + os.urandom(6).hex(), "client_uid": 100000 + int.from_bytes(os.urandom(2), "big"),
+          "uid": 200000 + int.from_bytes(os.urandom(2), "big"), "rtc_token": "007mock" + base64.b64encode(os.urandom(90)).decode(),
+          "encryption_mode": "AES_256_GCM2", "encryption_key": os.urandom(32).hex(),
+          "encryption_kdf_salt": base64.b64encode(os.urandom(32)).decode(), "event_id": os.urandom(8).hex()}
+    json.dump({k: str(v) for k, v in sw.items()}, open(os.path.join(WORK, "camera-session.json"), "w"))
+    log("camera.log", f"  OK: session issued for printer {pid} (values in camera-session.json)")
+    return {"code": 1, "msg": "success", "data": {"shengwang": sw, "token": None}}
 
 # ---------------------------------------------------------------- mock cloud: "Print" (PRINT-SEND-FLOW.md §1 B-F)
 # Every request of the send sequence is checked strictly against the official client's wire format and REJECTED
