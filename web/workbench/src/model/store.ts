@@ -1,13 +1,14 @@
 // Application state: login, the unified printer list (cloud + LAN), the selected printer,
 // and the single `send()` entry point for device commands.
 import { computed, reactive, ref } from 'vue';
-import { readLogin, registerStatusNotify, type LoginState } from '../host/bridge';
+import { host, readLogin, registerStatusNotify, type LoginState } from '../host/bridge';
 import { readLanList, writeLanList } from '../host/lanPair';
 import { cloud, cloudAvailable, initCloud, isOk } from '../host/cloud';
 import { CloudChannel, LanChannel, buildPayload, lanReportTopic, newMsgId, parseTopic, webTopic, type ReportEnvelope } from '../host/mqtt';
 import { COMMANDS, type CommandArgs, type CommandName } from '../host/commands';
 import { applyProject, applyReport, boxFrom, statusFromCloud, statusFromLan, toRgb } from './reports';
 import { emptyPrinter, type Printer } from './types';
+import { K2_MODELS } from './limits';
 
 export const login = ref<LoginState>({ loggedIn: false, user: null, token: null });
 export const booted = ref(false);
@@ -76,10 +77,30 @@ export function waitReport(p: Printer, type: string, actions?: string[], timeout
 /** Every report, for components that follow a running process (calibration, firmware, feeding). */
 export const reportListeners = new Set<(p: Printer, env: ReportEnvelope) => void>();
 
+/** Called whenever a printer goes offline: nothing may keep waiting for it. */
+export function onWentOffline(p: Printer) {
+  p.pending = null;
+  for (const w of [...waiters]) if (w.key === p.key) { waiters.delete(w); clearTimeout(w.timer); w.resolve(null); }
+}
+
+/** Mark a command as pending; it clears itself after `ms` if the printer never reacts. */
+export function setPending(p: Printer, kind: NonNullable<Printer['pending']>['kind'], ms = 10000) {
+  const since = Date.now();
+  p.pending = { kind, since };
+  setTimeout(() => { const live = printers.get(p.key); if (live?.pending?.since === since) live.pending = null; }, ms);
+}
+
 function onReport(source: 'cloud' | 'lan', topic: string, env: ReportEnvelope, lanUuid?: string) {
   const p = lanUuid ? printers.get('lan:' + lanUuid) : findByDevice(parseTopic(topic).deviceId);
   if (!p || p.source !== source) return;
+  const before = { status: p.status, state: p.job?.state ?? null };
   applyReport(p, env);
+  const after = { status: p.status, state: p.job?.state ?? null };
+  if (after.status === 'offline' && before.status !== 'offline') onWentOffline(p);
+  // The printer reacted (job state changed or the job ended): a pending pause/resume/stop is over.
+  else if (p.pending && p.pending.kind !== 'forceStop' && (after.state !== before.state || !p.job)) {
+    if (!(p.pending.kind === 'stop' && after.state === 'stopping')) p.pending = null;
+  }
   for (const w of [...waiters]) {
     if (w.key === p.key && w.type === env.type && (!w.actions || w.actions.includes(String(env.action)))) {
       waiters.delete(w); clearTimeout(w.timer); w.resolve(env);
@@ -117,7 +138,9 @@ export async function loadCloudHome(p: Printer, full = true) {
   const r = await cloud('GET', '/v5/printer/home', { printer_id: p.id });
   if (!isOk(r) || !r.data?.printer) return;
   const h = r.data.printer;
+  const wasOnline = p.status !== 'offline';
   p.status = statusFromCloud(h.device_status, h.is_printing);
+  if (wasOnline && p.status === 'offline') onWentOffline(p);
   p.cn = h.cn_code || p.cn;
   p.properties.is_queue_task = h.is_queue_task;
   if (Array.isArray(h.type_function_ids)) p.properties.type_function_ids = h.type_function_ids;
@@ -244,7 +267,7 @@ function connectLan(p: Printer) {
     if (!live) return;
     live.connected = up;
     live.properties.connecting = false;
-    if (!up) live.status = 'offline';
+    if (!up) { live.status = 'offline'; onWentOffline(live); }
     else {
       ch.subscribe(lanReportTopic(live.modelId, live.deviceId));
       if (live.status === 'offline') live.status = 'free';
@@ -271,14 +294,16 @@ export async function boot(language: string) {
   login.value = await readLogin();
   registerStatusNotify('status_notify', async () => {
     login.value = await readLogin();
-    if (login.value.loggedIn) loadCloudList(); else for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
+    if (login.value.loggedIn) { await startCloudChannel(); loadCloudList(); return; }
+    // Signed out: the host has closed the cloud MQTT connection; drop cloud printers, keep LAN ones.
+    cloudChannel = null; cloudLinked.value = false;
+    for (const k of [...printers.keys()]) if (k.startsWith('cloud:')) printers.delete(k);
+    if (selectedKey.value?.startsWith('cloud:')) { const first = printerList.value[0]; selectedKey.value = null; if (first) await select(first.key); }
   });
   await initCloud(language, () => { login.value = { loggedIn: false, user: null, token: null }; });
+  cloudOffered.value = cloudAvailable();
   if (login.value.loggedIn && cloudAvailable()) {
-    cloudChannel = new CloudChannel((topic, env) => onReport('cloud', topic, env), (up) => {
-      cloudLinked.value = up;
-    });
-    await cloudChannel.start();
+    await startCloudChannel();
     await loadCloudList();
   }
   if (cloudAvailable()) loadReasons();
@@ -287,6 +312,20 @@ export async function boot(language: string) {
   if (first && !selectedKey.value) await select(first.key);
   booted.value = true;
 }
+
+/** Cloud MQTT: started at boot when signed in, or after signing in from the host. */
+async function startCloudChannel() {
+  if (cloudChannel || !cloudAvailable()) return;
+  cloudChannel = new CloudChannel((topic, env) => onReport('cloud', topic, env), (up) => {
+    cloudLinked.value = up;
+  });
+  await cloudChannel.start();
+}
+
+/** Ask the host to open its sign-in dialog, or to sign out (only offered when the host provides the cloud). */
+export function accountAction(action: 'login' | 'logout') { host.post('account', action, {}).catch(() => undefined); }
+/** True when the host provides the cloud (set at boot). */
+export const cloudOffered = ref(false);
 
 export async function select(key: string) {
   selectedKey.value = key;
@@ -315,4 +354,60 @@ async function loadReasons() {
     const code = Number(e.reason ?? e.code);
     if (Number.isFinite(code)) reasons.set(code, { text: String(e.desc || e.desc_en || ''), url: String(e.help_url || '') });
   }
+}
+
+// ---------------------------------------------------------------- stopping a print
+export const K2_STOP_CONFIRM_MS = 15000;
+const K2_STOP_POLL_MS = 400;
+
+export function isK2(p: Printer) {
+  return K2_MODELS.includes(p.modelId) || /kobra\s*2/i.test(p.model);
+}
+
+/** The official client's test for "the normal stop worked" (TaskModuleV3.isK2NormalStopSucceeded):
+ *  the job is gone or ended, or the printer is (still) busy without reporting "stopping".
+ *  Note the last clause: if the printer sends no report at all, the official client treats the stop as done. */
+export function k2StopConfirmed(p: Printer): boolean {
+  const j = p.job;
+  if (!j) return true;
+  if (j.state === 'finished' || j.state === 'stopped' || j.state === 'failed') return true;
+  if (j.state === 'stopping') return false;
+  return p.status === 'busy';
+}
+
+export type StopOutcome = 'sent' | 'confirmed' | 'forced' | 'failed' | 'offline';
+
+/** End the running print. Kobra 2 on the cloud: order 4, then up to 15 s waiting for confirmation (polled
+ *  every 400 ms); if order 4 is refused or not confirmed, order 44 (forced stop) is sent exactly once. */
+export async function stopPrint(p: Printer): Promise<StopOutcome> {
+  const taskId = p.job?.taskId || '';
+  const k2 = p.source === 'cloud' && isK2(p);
+  setPending(p, 'stop', k2 ? K2_STOP_CONFIRM_MS + 15000 : 10000);
+  const r = await send(p, 'stop', taskId);
+  if (!k2) { if (!r.ok) p.pending = null; return r.ok ? 'sent' : 'failed'; }
+  let confirmed = false;
+  if (r.ok) {
+    const start = Date.now();
+    while (Date.now() - start < K2_STOP_CONFIRM_MS) {
+      if (p.status === 'offline') return 'offline';
+      if (k2StopConfirmed(p)) { confirmed = true; break; }
+      await new Promise((res) => setTimeout(res, K2_STOP_POLL_MS));
+    }
+  }
+  if (confirmed) { p.pending = null; return 'confirmed'; }
+  if (p.status === 'offline') return 'offline';
+  p.pending = { kind: 'forceStop', since: Date.now() };
+  const f = await send(p, 'forceStop', taskId);
+  if (f.ok) await loadCloudHome(p, false);
+  const since = p.pending?.since;
+  setTimeout(() => { if (p.pending?.since === since) p.pending = null; }, 2000);
+  return f.ok ? 'forced' : 'failed';
+}
+
+/** Pause / resume with a pending state that clears on the printer's reaction, offline, or after 10 s. */
+export async function pauseResume(p: Printer, resume: boolean): Promise<boolean> {
+  setPending(p, resume ? 'resume' : 'pause');
+  const r = await send(p, resume ? 'resume' : 'pause', p.job?.taskId || '');
+  if (!r.ok) p.pending = null;
+  return r.ok;
 }

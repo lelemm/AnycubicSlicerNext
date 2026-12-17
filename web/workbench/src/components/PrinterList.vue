@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from './Icon.vue';
-import { printerList, selectedKey, select, login } from '../model/store';
+import { printerList, selectedKey, select, login, accountAction, cloudOffered } from '../model/store';
 import { openDialog } from '../model/ui';
 import { t } from '../i18n';
 import type { Printer } from '../model/types';
@@ -35,7 +35,8 @@ function sub(p: Printer) {
     </div>
     <div class="ft mut row">
       <Icon name="user" size="s" />
-      <span class="one grow">{{ login.loggedIn ? (login.user?.nickname || login.user?.name || t('account.signedIn')) : t('account.signedOut') }}</span>
+      <span class="one grow">{{ login.loggedIn ? (login.user?.nickname || login.user?.name || t('account.signedIn')) : (cloudOffered ? t('account.notSignedIn') : t('account.signedOut')) }}</span>
+      <button v-if="cloudOffered" class="lnk" @click="accountAction(login.loggedIn ? 'logout' : 'login')">{{ login.loggedIn ? t('account.signOut') : t('account.signIn') }}</button>
     </div>
   </aside>
 </template>
@@ -58,4 +59,6 @@ function sub(p: Printer) {
 .dot.busy{background:var(--brand-soft);color:var(--brand)}
 .none{padding:8px 10px;margin:0}
 .ft{padding:12px 18px;border-top:1px solid var(--line);font-size:12px}
+.lnk{color:var(--brand);font-size:12px;font-weight:600;flex:none;white-space:nowrap}
+.lnk:hover{text-decoration:underline}
 </style>

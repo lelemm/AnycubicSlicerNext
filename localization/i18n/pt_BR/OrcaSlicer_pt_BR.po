@@ -20024,3 +20024,10 @@ msgstr "Assistente de IA (MCP)"
 
 msgid "AI"
 msgstr "IA"
+
+# ui-next: track-e
+msgid "Sign in to Anycubic"
+msgstr "Entrar na Anycubic"
+
+msgid "Signing in to the Anycubic cloud failed."
+msgstr "Não foi possível entrar na nuvem da Anycubic."

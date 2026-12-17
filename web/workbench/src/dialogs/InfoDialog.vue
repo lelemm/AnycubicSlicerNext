@@ -42,7 +42,7 @@ async function remove() {
 const changed = computed(() => name.value.trim() && name.value.trim() !== props.p.name);
 </script>
 <template>
-  <Modal :title="t('menu.info')" :width="520" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('menu.info')" :width="520" @close="emit('close')">
     <div class="field">
       <label for="nm">{{ t('info.name') }}</label>
       <div class="row"><input id="nm" class="input" v-model="name" maxlength="60" @keydown.enter="changed && rename()" />

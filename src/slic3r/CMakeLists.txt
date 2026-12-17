@@ -363,6 +363,22 @@ set(SLIC3R_GUI_SOURCES
     GUI/Printer/PrinterFileSystem.h
     GUI/PrinterWebView.cpp
     GUI/PrinterWebView.hpp
+    GUI/Workbench/NetPolicy.cpp
+    GUI/Workbench/NetPolicy.hpp
+    GUI/Workbench/MqttClient.cpp
+    GUI/Workbench/MqttClient.hpp
+    GUI/Workbench/SsdpSearch.cpp
+    GUI/Workbench/SsdpSearch.hpp
+    GUI/Workbench/LocalHttpServer.cpp
+    GUI/Workbench/LocalHttpServer.hpp
+    GUI/Workbench/CloudAccount.cpp
+    GUI/Workbench/CloudAccount.hpp
+    GUI/Workbench/CloudLogin.cpp
+    GUI/Workbench/CloudLogin.hpp
+    GUI/Workbench/WorkbenchHost.cpp
+    GUI/Workbench/WorkbenchHost.hpp
+    GUI/Workbench/WorkbenchPanel.cpp
+    GUI/Workbench/WorkbenchPanel.hpp
     GUI/PrintHostDialogs.cpp
     GUI/PrintHostDialogs.hpp
     GUI/PrintOptionsDialog.cpp

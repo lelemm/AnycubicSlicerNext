@@ -16335,4 +16335,10 @@ msgid "AI assistant (MCP)"
 msgstr ""
 
 msgid "AI"
+
+# ui-next: track-e
+msgid "Sign in to Anycubic"
+msgstr ""
+
+msgid "Signing in to the Anycubic cloud failed."
 msgstr ""

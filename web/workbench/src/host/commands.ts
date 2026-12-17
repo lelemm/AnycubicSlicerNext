@@ -47,6 +47,8 @@ export const COMMANDS = {
   // Cloud: the task card sends {order_id, printer_id, project_id:Number(taskId)} (project_id only if numeric).
   pause: def({ build: (taskId: string) => ({ cloud: jobOrder(2, taskId), lan: lan('print', 'pause', { taskid: `${taskId}` }) }) }),
   resume: def({ build: (taskId: string) => ({ cloud: jobOrder(3, taskId), lan: lan('print', 'resume', { taskid: `${taskId}` }) }) }),
+  /** Kobra 2 family, cloud only: forced stop, sent once when a normal stop (4) was refused or not confirmed within 15 s. */
+  forceStop: def({ destructive: true, build: (taskId: string): BuiltCommand => ({ cloud: jobOrder(44, taskId), lan: null }) }),
   stop: def({ destructive: true, build: (taskId: string) => ({ cloud: jobOrder(4, taskId), lan: lan('print', 'stop', { taskid: `${taskId}` }) }) }),
   /** Change settings of the running job (temperatures, fans, speed, camera light). Only the changed keys are sent. */
   printUpdate: def({

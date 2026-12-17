@@ -31,6 +31,10 @@ export async function cloud<T = any>(method: 'GET' | 'POST' | 'DELETE', path: st
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body || {});
   }
+  // Device orders get 45 s (as the official client), everything else 30 s; a hung request never blocks the UI.
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), path === '/work/operation/sendOrder' ? 45000 : 30000);
+  init.signal = ac.signal;
   try {
     const r = await fetch(url, init);
     const j = (await r.json()) as CloudReply<T>;
@@ -38,6 +42,8 @@ export async function cloud<T = any>(method: 'GET' | 'POST' | 'DELETE', path: st
     return j;
   } catch (e) {
     return { code: -1, msg: String(e), data: null as T };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

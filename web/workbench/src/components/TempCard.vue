@@ -18,7 +18,7 @@ const deg = (n: number | null) => (n == null ? '—' : Math.round(n) + '°');
   <section class="card">
     <div class="row" style="margin-bottom:4px">
       <span class="t2 grow">{{ t('temp.title') }}</span>
-      <button class="btn ghost sm" :disabled="!c.control" @click="openDialog('control')">{{ t('temp.adjust') }}<Icon name="right" size="s" /></button>
+      <button class="btn ghost sm adj" :disabled="!c.control" @click="openDialog('control')">{{ t('temp.adjust') }}<Icon name="right" size="s" /></button>
     </div>
     <div class="lst">
       <div v-for="r in rows" :key="r.key" class="trow">

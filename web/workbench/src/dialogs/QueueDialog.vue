@@ -35,7 +35,7 @@ async function remove() {
 const STATUS: Record<number, string> = { 0: 'queue.s.clear', 1: 'queue.s.printing', 2: 'queue.s.paused', 3: 'queue.s.free', 4: 'queue.s.offline' };
 </script>
 <template>
-  <Modal :title="t('menu.queue')" :width="560" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('menu.queue')" :width="560" @close="emit('close')">
     <div v-if="loading" class="empty"><div class="spin"></div></div>
     <div v-else-if="!list.length" class="mut empty">{{ t('queue.empty') }}</div>
     <div v-else class="lst">

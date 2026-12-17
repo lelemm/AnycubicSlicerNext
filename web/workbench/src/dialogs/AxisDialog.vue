@@ -35,7 +35,7 @@ const extrude = (dir: 0 | 1) => run(() => send(props.p, 'extrude', 1, dir));
 const dis = computed(() => !c.value.axis || pending.value);
 </script>
 <template>
-  <Modal :title="t('more.axis')" :width="520" @close="emit('close')">
+  <Modal :offline="p.status === 'offline'" :title="t('more.axis')" :width="520" @close="emit('close')">
     <p class="warn">{{ t('axis.warning') }}</p>
     <div class="row" style="margin:12px 0">
       <span class="grow">{{ t('axis.step') }}</span>

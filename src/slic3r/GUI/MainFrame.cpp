@@ -71,6 +71,7 @@
 #include <shellapi.h>
 #endif // _WIN32
 #include <slic3r/GUI/CreatePresetsDialog.hpp>
+#include "Workbench/WorkbenchPanel.hpp"
 
 
 namespace Slic3r {
@@ -1190,6 +1191,11 @@ void MainFrame::show_device(bool bBBLPrinter) {
             m_printer_view->Show(false);
             m_tabpanel->RemovePage(idx);
         }
+        if (m_workbench && (idx = m_tabpanel->FindPage(m_workbench)) != wxNOT_FOUND) { // ui-next track-e
+            m_workbench->Show(false);
+            m_tabpanel->RemovePage(idx);
+            m_workbench->on_removed();
+        }
 
         // Create/insert monitor page
         if (!m_monitor) {
@@ -1224,8 +1230,37 @@ void MainFrame::show_device(bool bBBLPrinter) {
 #endif // _MSW_DARK_MODE
 
     } else {
-        if (m_tabpanel->FindPage(m_printer_view) != wxNOT_FOUND)
+        // ui-next track-e: Anycubic printers without a print host get our Workbench page instead of the print host view.
+        const bool workbench = Workbench::use_workbench_for_selected_printer();
+        if (workbench && !m_workbench)
+            m_workbench = new Workbench::WorkbenchPanel(m_tabpanel);
+        wxWindow *device_page = workbench ? static_cast<wxWindow *>(m_workbench) : static_cast<wxWindow *>(m_printer_view);
+        wxWindow *other_page  = workbench ? static_cast<wxWindow *>(m_printer_view) : static_cast<wxWindow *>(m_workbench);
+        if (device_page != nullptr && m_tabpanel->FindPage(device_page) != wxNOT_FOUND)
             return;
+        if (other_page != nullptr && (idx = m_tabpanel->FindPage(other_page)) != wxNOT_FOUND) {
+            other_page->Show(false);
+            m_tabpanel->RemovePage(idx);
+            if (other_page == m_workbench)
+                m_workbench->on_removed();
+        }
+        if (workbench) {
+            if ((idx = m_tabpanel->FindPage(m_calibration)) != wxNOT_FOUND) {
+                m_calibration->Show(false);
+                m_tabpanel->RemovePage(idx);
+            }
+            if ((idx = m_tabpanel->FindPage(m_multi_machine)) != wxNOT_FOUND) {
+                m_multi_machine->Show(false);
+                m_tabpanel->RemovePage(idx);
+            }
+            if ((idx = m_tabpanel->FindPage(m_monitor)) != wxNOT_FOUND) {
+                m_monitor->Show(false);
+                m_tabpanel->RemovePage(idx);
+            }
+            m_workbench->Show(false);
+            m_tabpanel->InsertPage(tpMonitor, m_workbench, _L("Device"), std::string("tab_monitor_active"), std::string("tab_monitor_active"));
+            return;
+        }
 
         if ((idx = m_tabpanel->FindPage(m_calibration)) != wxNOT_FOUND) {
             m_calibration->Show(false);

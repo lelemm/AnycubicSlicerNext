@@ -192,7 +192,8 @@ export function applyReport(p: Printer, env: ReportEnvelope): void {
     case 'print': {
       if (d) applyProject(p, d, env.state);
       const okCode = env.code === undefined || env.code === 200 || env.code === 0;
-      if (p.job && ENDED.includes(p.job.state) && okCode) { p.job = null; }
+      // A finished/stopped report ends the job and frees the printer (the official LAN handler sets is_printing 0 too).
+      if (p.job && ENDED.includes(p.job.state) && okCode) { p.job = null; if (p.status === 'busy') p.status = 'free'; }
       if (p.job && p.status !== 'offline') p.status = 'busy';
       break;
     }

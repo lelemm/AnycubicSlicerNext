@@ -35,7 +35,7 @@ export default async function (p) {
     await B({ select: 'Workshop' }); await cloudBasics(p, 'ks1-demo-key-01', 20025, true);
     await p.clickText('Adjust') || await p.clickText('Ajustar'); await p.sleep(500); await shot('20-control-printing');
     await esc();
-    await B({ select: 'Kobra 3 (LAN)' }); await p.clickSel('.card .btn.ghost.sm'); await p.sleep(500); await shot('20b-control-idle');
+    await B({ select: 'Kobra 3 (LAN)' }); await p.clickSel('.btn.adj'); await p.sleep(500); await shot('20b-control-idle');
   }
   if (want('21-stop')) { await B({ select: 'Workshop' }); await p.clickSel('.job .btn.danger'); await p.sleep(400); await shot('21-stop-confirm'); }
   if (want('22-slot')) { await B({ select: 'Kobra 3 (LAN)' }); await p.clickSel('.spool', 1); await p.sleep(500); await shot('22-slot-settings'); }
