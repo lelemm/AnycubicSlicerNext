@@ -126,6 +126,16 @@ if (NOT WIN32 AND NOT APPLE)
 endif ()
 
 target_link_libraries(OrcaSlicer libslic3r cereal::cereal)
+
+# ui-next camera: the cloud camera helper, a separate program next to the slicer binary (see
+# slic3r/GUI/Workbench/cloudcam/README.md). Built only when ACNEXT_AGORA_SDK_DIR points at Agora's SDK headers.
+if (SLIC3R_GUI AND UNIX AND NOT APPLE)
+    set(ACNEXT_CLOUDCAM_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+    add_subdirectory(slic3r/GUI/Workbench/cloudcam)
+    if (ACNEXT_CLOUDCAM_BUILT)
+        add_dependencies(OrcaSlicer acnext-cloudcam)
+    endif ()
+endif ()
 # target_include_directories(OrcaSlicer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/slic3r)
 if (APPLE)
 #    add_compile_options(-stdlib=libc++)

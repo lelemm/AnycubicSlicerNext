@@ -40,6 +40,10 @@ echo -n "[9/9] Generating Linux app..."
         echo "Error: @SLIC3R_APP_CMD@ binary not found in any configuration directory"
         exit 1
     fi
+    # ui-next camera: the cloud camera helper, when it was built (it contains no Agora code; see its README)
+    for h in src/Release/acnext-cloudcam src/acnext-cloudcam; do
+        if [ -f "$h" ]; then cp -f "$h" package/bin/acnext-cloudcam; break; fi
+    done
     # remove unneeded po from resources
     ## find package/resources/localization -name "*.po" -type f -delete ## FIXME: DD - do we need this?
 
