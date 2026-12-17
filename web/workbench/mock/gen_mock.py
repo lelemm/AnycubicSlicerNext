@@ -66,4 +66,10 @@ kc["/v5/printer/list"] = {"code": 1, "msg": "ok", "data": {"printers": k2p + kc[
 k2["delays"] = {"/work/operation/sendOrder?printer_id=70007": 1.5}  # lets the printer's "stopping" report land before the reply
 kc["/work/operation/sendOrder?printer_id=70008"] = {"code": 0, "msg": "mock: order refused", "data": None}
 json.dump(k2, open(os.path.join(HERE, "mock_data_k2.json"), "w"), indent=1)
+# printjob: the slicer handed over a sliced two-filament plate (send sheet). The page-only mock does not send.
+pj = copy.deepcopy(data)
+pj["api"]["GET print/job"] = {"code": 0, "data": {"busy": False, "last": {}, "job": {"id": "mockjob1", "task_name": "TwoColour_Cube",
+    "printer_model": "Anycubic Kobra 3", "has_3mf": True, "size": 2167240,
+    "filaments": [{"index": 0, "color": [26, 26, 26], "type": "PLA"}, {"index": 1, "color": [242, 122, 46], "type": "PETG"}]}}}
+json.dump(pj, open(os.path.join(HERE, "mock_data_printjob.json"), "w"), indent=1)
 print("written")
