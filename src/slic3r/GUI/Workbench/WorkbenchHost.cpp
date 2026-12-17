@@ -18,6 +18,7 @@
 #include <openssl/rand.h>
 
 #include <random>
+#include <cstdio>
 #include <regex>
 #include <sstream>
 
@@ -90,6 +91,12 @@ bool WorkbenchHost::start()
     load_store();
     m_account->load();
     m_token = random_hex(16);
+    // Tests only: a fixed token so the endpoint can be exercised with curl. Honoured only in loopback-only mode.
+    if (loopback_only()) {
+        std::string t = env_or("ACNEXT_WORKBENCH_TEST_TOKEN", "");
+        if (t.size() == 32 && t.find_first_not_of("0123456789abcdef") == std::string::npos)
+            m_token = t;
+    }
     m_io    = std::make_shared<asio::io_context>();
     m_work  = std::make_unique<asio::executor_work_guard<asio::io_context::executor_type>>(m_io->get_executor());
     std::weak_ptr<WorkbenchHost> weak = shared_from_this();
@@ -363,8 +370,27 @@ void WorkbenchHost::handle_http(const HttpRequest &req, HttpResponderFn respond)
     handle_static(rest.empty() ? "index.html" : rest, respond);
 }
 
+// Diagnostics (ACNEXT_WEBVIEW_CONSOLE=1): a small script added to index.html posts the page's console messages and
+// errors to app/log, which writes them to the app log with the session token masked.
+static const char *DIAG_JS = R"JS((function(){
+  var api=new URLSearchParams(location.search).get('api'); if(!api) return;
+  var post=function(l,a){try{fetch(api+'app/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({level:l,text:
+    Array.prototype.map.call(a,function(x){try{return typeof x==='string'?x:(x&&x.stack)||JSON.stringify(x)}catch(e){return String(x)}}).join(' ')})});}catch(e){}};
+  ['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){post(l,arguments);return o.apply(console,arguments)}});
+  window.addEventListener('error',function(e){post('error',[e.message+' @'+e.filename+':'+e.lineno])});
+  window.addEventListener('unhandledrejection',function(e){var r=e.reason;post('error',['unhandled rejection: '+(r&&(r.stack||r.message)||r)])});
+  var ms=window.MediaSource; post('info',['diagnostics on; MSE '+(!!ms)+'; H.264 in MSE '+(!!ms&&ms.isTypeSupported('video/mp4; codecs="avc1.42E01E"'))]);
+})();)JS";
+
 void WorkbenchHost::handle_static(const std::string &rel, HttpResponderFn respond)
 {
+    const bool diag = !env_or("ACNEXT_WEBVIEW_CONSOLE", "").empty();
+    if (diag && rel == "__diag.js") {
+        HttpResponse r;
+        r.content_type = "text/javascript; charset=utf-8";
+        r.body         = DIAG_JS;
+        return respond(std::move(r));
+    }
     for (auto &part : fs::path(rel))
         if (part == ".." || part == ".")
             return respond(text_response(404, "not found"));
@@ -383,6 +409,11 @@ void WorkbenchHost::handle_static(const std::string &rel, HttpResponderFn respon
     auto         it = types.find(boost::algorithm::to_lower_copy(p.extension().string()));
     r.content_type  = it == types.end() ? "application/octet-stream" : it->second;
     r.body          = ss.str();
+    if (diag && rel == "index.html") {
+        auto pos = r.body.find("<script");
+        if (pos != std::string::npos)
+            r.body.insert(pos, "<script src=\"./__diag.js\"></script>\n");
+    }
     // The page may only talk to ourselves, the LAN (pairing, camera) and nothing else is loaded from outside.
     r.headers.emplace_back("Content-Security-Policy",
                            "default-src 'self'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http:; "
@@ -465,6 +496,15 @@ json WorkbenchHost::api_app(const std::string &res, const json &args, int &code)
         else
             m_store.erase(key);
         save_store_locked();
+        return 0;
+    }
+    if (res == "log") {
+        // Page console, only in diagnostics mode; the session token is masked before anything is written.
+        if (env_or("ACNEXT_WEBVIEW_CONSOLE", "").empty())
+            return 0;
+        std::string line = mask("Workbench page console [" + arg_str(args, "level") + "] " + arg_str(args, "text").substr(0, 2000));
+        BOOST_LOG_TRIVIAL(warning) << line;
+        std::fprintf(stderr, "%s\n", line.c_str());
         return 0;
     }
     code = -1;
