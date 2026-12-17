@@ -75,6 +75,14 @@ WorkbenchPanel::WorkbenchPanel(wxWindow *parent)
                 h->account()->logout();
         });
     });
+    // ui-next print: the Print button depends on the cloud sign-in and on a running send.
+    m_host->set_login_observer([alive] {
+        wxTheApp->CallAfter([alive] {
+            auto a = alive.lock();
+            if (a && *a && wxGetApp().mainframe)
+                wxGetApp().mainframe->refresh_print_action();
+        });
+    });
     m_host->set_script_runner([alive, browser](const std::string &script) {
         // Called on the network thread: run the script on the UI thread, if the panel still exists.
         wxTheApp->CallAfter([alive, browser, script] {

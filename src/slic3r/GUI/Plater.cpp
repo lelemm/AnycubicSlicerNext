@@ -76,6 +76,7 @@
 #include "GUI_Factories.hpp"
 #include "wxExtensions.hpp"
 #include "MainFrame.hpp"
+#include "Workbench/PrintAction.hpp" // ui-next print
 #include "format.hpp"
 #include "3DScene.hpp"
 #include "GLCanvas3D.hpp"
@@ -1282,8 +1283,12 @@ void Sidebar::update_all_preset_comboboxes()
         auto print_btn_type = MainFrame::PrintSelectType::eExportGcode;
         wxString url = cfg.opt_string("print_host_webui").empty() ? cfg.opt_string("print_host") : cfg.opt_string("print_host_webui");
         wxString apikey;
-        if(url.empty())
+        if(url.empty()) {
             url = wxString::Format("file://%s/web/orca/missing_connection.html", from_u8(resources_dir()));
+            // ui-next print: Anycubic printers without a print host print through the cloud (Device tab).
+            if (Workbench::print_action_applies())
+                print_btn_type = MainFrame::PrintSelectType::eSendGcode;
+        }
         else {
             if (!url.Lower().starts_with("http"))
                 url = wxString::Format("http://%s", url);
@@ -7470,6 +7475,11 @@ void Plater::priv::on_action_send_gcode(SimpleEvent&)
 {
     if (q != nullptr) {
         BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << ":received export gcode event\n" ;
+        // ui-next print: Anycubic printers without a print host -> send sheet in the Device tab (cloud).
+        if (Workbench::print_action_applies()) {
+            Workbench::run_print_action();
+            return;
+        }
         q->send_gcode_legacy();
     }
 }

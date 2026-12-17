@@ -1,5 +1,6 @@
 #include "WorkbenchHost.hpp"
 #include "CloudAccount.hpp"
+#include "CloudPrint.hpp"
 #include "LocalHttpServer.hpp"
 #include "MqttClient.hpp"
 #include "NetPolicy.hpp"
@@ -113,10 +114,35 @@ bool WorkbenchHost::start()
     m_port = m_server->start();
     if (m_port == 0)
         return false;
+    // ui-next print: the native cloud send (progress and new jobs go to the page's registered callbacks).
+    m_print = std::make_shared<CloudPrint>(m_account,
+        [weak](const json &j) {
+            auto self = weak.lock();
+            if (!self)
+                return;
+            self->call_page("print_progress", json::array({j}));
+            if (j.value("state", std::string()) != "running") { // a send ended: the Print button may be enabled again
+                std::function<void()> obs;
+                {
+                    std::lock_guard<std::mutex> lk(self->m_mutex);
+                    obs = self->m_login_observer;
+                }
+                if (obs)
+                    obs();
+            }
+        },
+        [weak] { if (auto self = weak.lock()) self->call_page("print_job", json::array()); });
     m_account->set_listener([weak] {
         auto self = weak.lock();
         if (!self)
             return;
+        std::function<void()> obs;
+        {
+            std::lock_guard<std::mutex> lk(self->m_mutex);
+            obs = self->m_login_observer;
+        }
+        if (obs)
+            obs();
         json r = self->m_account->logged_reply();
         self->call_page("status_notify", json::array({r.value("status", 0), r.value("user_info", std::string())}));
         if (!self->m_account->logged_in()) {
@@ -178,11 +204,18 @@ void WorkbenchHost::shutdown()
     m_io->stop();
     if (m_thread.joinable())
         m_thread.join();
+    std::shared_ptr<CloudPrint> print;
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        print = std::move(m_print);
+    }
+    print.reset(); // stops and joins a running send (outside the lock: its progress callback takes the lock)
     std::lock_guard<std::mutex> lk(m_mutex);
     m_mach.clear();
     m_cloud.reset();
     m_ssdp.reset();
     m_server.reset();
+    m_login_observer = nullptr;
     BOOST_LOG_TRIVIAL(info) << "Workbench host stopped";
 }
 
@@ -206,6 +239,32 @@ void WorkbenchHost::set_ui_action_handler(std::function<void(const std::string &
 {
     std::lock_guard<std::mutex> lk(m_mutex);
     m_ui_action = std::move(fn);
+}
+
+void WorkbenchHost::set_login_observer(std::function<void()> fn)
+{
+    std::lock_guard<std::mutex> lk(m_mutex);
+    m_login_observer = std::move(fn);
+}
+
+bool WorkbenchHost::set_print_job(std::shared_ptr<CloudJob> job)
+{
+    std::shared_ptr<CloudPrint> p;
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        p = m_print;
+    }
+    return p && p->set_job(std::move(job));
+}
+
+bool WorkbenchHost::print_busy() const
+{
+    std::shared_ptr<CloudPrint> p;
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        p = m_print;
+    }
+    return p && p->busy();
 }
 
 void WorkbenchHost::set_script_runner(ScriptRunner fn)
@@ -452,6 +511,24 @@ void WorkbenchHost::handle_api(const std::string &module, const std::string &res
         data = api_ssdp(resource, args, code);
     else if (module == "account")
         data = api_account(resource, args, code);
+    else if (module == "print") {
+        // ui-next print: send a sliced plate to a cloud printer (CloudPrint.hpp). The page never sees the token.
+        if (resource == "job_call")
+            data = register_callback("print_job", args) ? 0 : -1;
+        else if (resource == "progress_call")
+            data = register_callback("print_progress", args) ? 0 : -1;
+        else {
+            std::shared_ptr<CloudPrint> p;
+            {
+                std::lock_guard<std::mutex> lk(m_mutex);
+                p = m_print;
+            }
+            if (p)
+                data = p->api(resource, args, code);
+            else
+                code = -1;
+        }
+    }
     else {
         code = -1;
         BOOST_LOG_TRIVIAL(info) << "Workbench: unknown host module " << module << "/" << resource;

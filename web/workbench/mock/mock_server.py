@@ -17,7 +17,7 @@ SERVE_DIR = os.path.abspath(sys.argv[1])
 PORT = int(sys.argv[2])
 DATA = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "mock_data.json")
 LOG = os.path.join(HERE, "api.log")
-MODULES = {"app", "account", "downloader", "mach_mqtt", "cloud_mqtt", "ssdp"}
+MODULES = {"app", "account", "downloader", "mach_mqtt", "cloud_mqtt", "ssdp", "print"}
 CONFIG_OVERRIDES = {}
 LOCK = threading.Lock()
 PAIR_TOKEN = "0123456789abcdefFEDCBA9876543210"  # fake: first 16 sign, last 16 = AES key

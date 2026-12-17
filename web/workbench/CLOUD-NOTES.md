@@ -14,7 +14,7 @@ Raw evidence (masked) is kept outside the repository (`.ux-review/build/evidence
 | Login (B) | `account/login` opens a web dialog on `cloud.json` `login_url`; catches `acnext://login?code=`; `GET /v3/public/getoauthToken?code=<code>` (no body) → `data.access_token`; then `POST /v3/public/loginWithAccessToken {"device_type":"pcf","access_token":…,"pc_id":<install id>}` → `data.token` + `data.user`. See "Login, confirmed" below | **real sign-in done** (overseas account, 2026-12-17) and mock |
 | Token storage | wxSecretStore (libsecret / Windows credential store / Keychain), service `AnycubicSlicerNext/WorkbenchCloud`; if no secret store, sign-in lasts until exit | not verified on a desktop with a keyring |
 | Cloud MQTT (D) | `cloud_mqtt/connect`: TLS with the client cert from the vendor folder, no server verification, keep-alive 60, clean session; `clientid = pcf_ + md5(token)`, `password = base64(RSA-PKCS1v1.5(token, CA public key))`, `username = user|pcf|<U>|md5(clientid+password+clientid)` with **U = `user_email` of the user record (guess)** | mock broker checks all three |
-| Send a sliced job (F) | **not implemented**: the LAN upload URL comes from the printer at run time (`urls.fileUploadurl`) and its body format/authentication are unknown; the cloud upload goes through Tencent COS with an unknown call order and order id. Nothing to test against honestly. | – |
+| Send a sliced job (F) | **cloud**: `CloudPrint.cpp` — lockStorageSpace → PUT presigned URL → newUploadFile → getUploadStatus (≤ 4 queries, 1.5 s) → sendOrder order 1, as `.ux-review/official/PRINT-SEND-FLOW.md`; **LAN**: not implemented (upload format unknown) | strict mock only (`mock/native_mock.py`, `print.log`); never sent to the real cloud |
 | Events | 500/0 connected, 500/≠0 failed, 501 lost, 502 SUBACK | mock |
 
 ### Login, confirmed (real sign-in, 2026-12-17)
@@ -367,6 +367,12 @@ Legend: **FACT** = read directly in the binary/bundle at the cited place. **GUES
 - Start: `/work/operation/sendOrder` (same call the page uses), `/v3/printer/sendFile`,
   `/v2/device/getPrintOption`, farm: `/farm/printer/createBulkTask`, `/farm/device/createBulkTask`,
   `/farm/file/info`. UI text: "Task sent successfully, redirecting to the Workbench".
+
+**FACT (2.0.0.7, read later — PRINT-SEND-FLOW.md, not in the repo)** — the cloud send uses no Tencent COS credentials:
+lock storage space (`is_temp_file:1`) → one plain PUT to `data.preSignUrl` (no Content-Type, no XX-* headers) →
+`/v2/profile/newUploadFile` with the upper-case MD5 → `getUploadStatus` (form `id=`) up to 3 retries → `sendOrder`
+form-urlencoded, keys sorted, `order_id=1`, `data` JSON with `task_settings`, `ams_info` for multi-material jobs. This
+replaces the cloud GUESS below; our implementation follows it (`CloudPrint.cpp`).
 
 **GUESS**
 - LAN sequence: (1) MQTT connected and `info` report received → take `urls.fileUploadurl`; (2) HTTP POST the
