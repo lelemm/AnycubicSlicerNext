@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Shown where the camera would be when there is no camera stream (cloud printers, printers without camera):
+// Shown where the camera would be when the printer reports no camera:
 // the printer picture and one line saying why there is no video.
 import { computed } from 'vue';
 import Icon from './Icon.vue';
@@ -12,7 +12,7 @@ const pic = computed(() => printerPicture(props.p.model));
 <template>
   <section class="card pc">
     <div class="pic"><img v-if="pic" :src="pic" alt="" :class="{ off: p.status === 'offline' }" /><Icon v-else name="printer" size="xl" /></div>
-    <div class="mut row note"><Icon name="camoff" size="s" />{{ p.source === 'cloud' ? t('cam.cloudOnly') : p.status === 'offline' && !p.loaded ? t('cam.offline') : t('cam.none') }}</div>
+    <div class="mut row note"><Icon name="camoff" size="s" />{{ p.status === 'offline' && !p.loaded ? t('cam.offline') : t('cam.none') }}</div>
   </section>
 </template>
 <style scoped>

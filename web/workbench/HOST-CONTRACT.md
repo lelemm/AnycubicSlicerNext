@@ -302,3 +302,27 @@ shown are those in `features` (time-lapse also needs a camera); they are remembe
 Mock: `mock/native_mock.py` checks every request strictly and logs to `<work>/print.log`; `mock/scenes/printsheet.mjs`
 renders the sheet against `mock_server.py` (dataset `printjob`).
 
+
+### 8.3 Cloud camera (module `camera` and route `cloudcam/`, this fork only)
+
+Cloud video of Anycubic printers is Agora RTC. WebKitGTK has no WebRTC, so the host plays it with a separate helper
+program built on Agora's native Linux SDK (`src/slic3r/GUI/Workbench/cloudcam/README.md`; licence: the SDK is
+downloaded on first use after the user agreed, never shipped or linked). The page never sees the Agora session.
+
+| Resource | Method | Arguments → reply |
+|---|---|---|
+| `camera/cloud_state` | GET | → `{helper: bool, sdk: {state: ready\|missing\|downloading\|failed, version, size, host, percent, error?}}` |
+| `camera/sdk_install` | POST | `{}` → `0`; starts the SDK download (poll `cloud_state`) |
+| `camera/cloud_open` | POST | `{printer_id}` → `{stream: "cloudcam/<id>", id}`; or code −1 with `{reason, msg?, sdk?}`, reason one of `signin`, `helper-missing`, `sdk-missing` (with `sdk`), `network`, `order` (`msg` = the cloud's message), `unsupported` |
+| `camera/cloud_status` | GET | `{id}` → `{state: ready\|starting\|playing\|ended\|failed, reason}`; reasons of a failed helper: `no-video`, `printer-left`, `token-expired`, `connect`, `encryption`, `sdk-load`, `sdk-init`, `session`, `crashed`, `helper-missing` |
+| `camera/cloud_close` | POST | `{id}` → `0`; stops the helper (closing the stream does the same) |
+| `GET /<token>/cloudcam/<id>` | | one-time live FLV (`video/x-flv`, chunked) from the helper; ends when the helper ends |
+
+`cloud_open` sends order 1001 natively: `POST /work/operation/sendOrder` JSON
+`{"order_id":1001,"printer_id":<id>,"shengwang_rtc_support":true}` → `data.shengwang {appid, channel, client_uid,
+uid (printer), rtc_token, encryption_mode, encryption_key, encryption_kdf_salt, event_id}`. No stop order exists:
+the printer stops publishing ~30 s after its last viewer left. The page plays the stream with the LAN camera's
+mpegts.js settings and first checks `MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028"')` (a GStreamer
+H.264 decoder is needed). Mock: `mock/native_mock.py` answers order 1001 in the real shape and serves a mock SDK zip
+(modes: `POST /mock/camera-mode?order=ok|refuse|offline|nortc&sdk=ok|fail|badsum&helper=ok|crash|novideo|printerleft`);
+`mock/fake_cloudcam.py` stands in for the helper (`ACNEXT_CLOUDCAM_HELPER`, loopback mode only).

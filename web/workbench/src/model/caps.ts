@@ -48,7 +48,7 @@ export function caps(p: Printer) {
     assist: online && assistOptions(p).length > 0,
     assistVisible: assistOptions(p).length > 0,
     axis: p.source === 'lan' && online && isIdle(p),
-    camera: p.source === 'lan' && p.hasCamera,
+    camera: p.hasCamera, // LAN: HTTP-FLV from the printer; cloud: Agora through the host's helper (CameraCard)
     firmware: p.source === 'cloud',
     queue: p.source === 'cloud' && Number(p.properties.is_queue_task) === 1,
     speed: online && isPrinting(p) && !!job && job.speedMode != null && job.speedMode !== 0,
