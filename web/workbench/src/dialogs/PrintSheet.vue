@@ -6,7 +6,7 @@ import Modal from '../components/Modal.vue';
 import { configRead, configWrite } from '../host/bridge';
 import { discardPrint, printJob, printProgress, sendPrint, type PrintJob, type PrintStep } from '../host/print';
 import { login, printerList, select, selected, toast } from '../model/store';
-import { OPTION_KEYS, blockReason, defaultOptions, loadedSlots, prematch, printOptions, type OptionKey } from '../model/printSend';
+import { OPTION_KEYS, blockReason, defaultOptions, loadedSlots, needsMapping, prematch, printOptions, type OptionKey } from '../model/printSend';
 import { rgbHex } from '../model/materials';
 import { t } from '../i18n';
 
@@ -24,7 +24,7 @@ const sending = computed(() => printProgress.value?.job_id === props.job.id && p
 const failed = computed(() => (printProgress.value?.job_id === props.job.id && printProgress.value.state === 'error' ? printProgress.value : null));
 const available = computed(() => (printer.value ? printOptions(printer.value) : null));
 const slots = computed(() => (printer.value ? loadedSlots(printer.value) : []));
-const multi = computed(() => props.job.filaments.length >= 2);
+const mapped = computed(() => needsMapping(slots.value)); // a box is connected: every filament gets a slot (§11)
 const block = computed(() => (login.value.loggedIn ? blockReason(props.job, printer.value, name.value, mapping, slots.value) : 'print.block.signIn'));
 
 onMounted(async () => {
@@ -79,8 +79,8 @@ async function start() {
   for (const r of optionRows.value) settings[r.key] = isOn(r.key, r.disabled) ? 1 : 0;
   memory[p.id] = { ...opts };
   configWrite(MEMORY_KEY, JSON.stringify(memory));
-  // §8: ams_info only for a multi-material job (a single-colour job carries no mapping).
-  const ams = multi.value ? props.job.filaments.map((f) => {
+  // §11: with a box connected every filament is mapped and ams_info is sent, also for a single filament.
+  const ams = mapped.value ? props.job.filaments.map((f) => {
     const s = slots.value.find((x) => x.key === mapping[f.index])!;
     return { paint_index: f.index, ams_index: s.amsIndex, paint_color: [...f.color], ams_color: [...s.color], material_type: f.type };
   }) : [];
@@ -120,7 +120,7 @@ const statusText = (st: string) => t('status.' + st);
       <input id="ps-name" v-model="name" class="input" maxlength="120" :disabled="sending" />
     </div>
 
-    <div v-if="multi && slots.length" class="sec">
+    <div v-if="mapped" class="sec">
       <div class="lbl">{{ t('print.material') }}</div>
       <div v-for="f in job.filaments" :key="f.index" class="maprow">
         <span class="chip" :style="{ background: rgbHex(f.color) }"></span>
