@@ -31,6 +31,7 @@ class MqttClient;
 class SsdpSearch;
 class CloudAccount;
 class CloudPrint;
+class CloudCamera;
 struct CloudJob;
 struct HttpRequest;
 struct HttpResponse;
@@ -115,6 +116,7 @@ private:
     std::function<void(const std::string &)> m_ui_action;
     std::function<void()>                    m_login_observer;
     std::shared_ptr<CloudPrint>              m_print;
+    std::shared_ptr<CloudCamera>             m_camera; // ui-next camera: cloud video through the helper
 };
 
 }}} // namespace Slic3r::GUI::Workbench

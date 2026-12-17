@@ -6,6 +6,7 @@
 #include <boost/log/trivial.hpp>
 
 #include <array>
+#include <cstdio>
 #include <atomic>
 #include <sstream>
 #include <optional>
@@ -62,6 +63,12 @@ public:
     Session(tcp::socket s, std::shared_ptr<HttpHandler> h, std::shared_ptr<asio::io_context> io)
         : m_stream(std::move(s)), m_handler(std::move(h)), m_io(std::move(io))
     {}
+    ~Session()
+    {
+        // The io context stopped while streaming from a local producer: still tell its owner.
+        if (m_source && !m_source_done && m_source->on_close)
+            m_source->on_close();
+    }
     void start() { read(); }
 
 private:
@@ -109,6 +116,8 @@ private:
     {
         if (resp.pipe)
             return start_pipe(resp.pipe);
+        if (resp.source)
+            return start_source(resp.source);
         auto res = std::make_shared<http::response<http::string_body>>(http::status(resp.status), m_version);
         res->set(http::field::server, "acnext-workbench");
         res->set(http::field::content_type, resp.content_type);
@@ -253,6 +262,93 @@ private:
         });
     }
 
+    // ---- streaming from a local producer (pipe) ------------------------------------------------------------------
+    void start_source(std::shared_ptr<HttpSource> src)
+    {
+        m_source = src;
+#ifdef _WIN32
+        HttpResponse r;
+        r.status       = 501;
+        r.content_type = "text/plain";
+        r.body         = "not available";
+        m_keep_alive   = false;
+        m_source_done  = true;
+        if (src->on_close)
+            src->on_close();
+        m_source.reset();
+        write(std::move(r));
+#else
+        m_stream.expires_never();
+        m_src   = std::make_shared<asio::posix::stream_descriptor>(*m_io, src->fd); // owns the fd from here
+        src->fd = -1;
+        auto out = std::make_shared<std::string>("HTTP/1.1 200 OK\r\nContent-Type: " + src->content_type +
+                                                 "\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: sandbox\r\n"
+                                                 "Cache-Control: no-store\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n");
+        auto self = shared_from_this();
+        asio::async_write(m_stream.socket(), asio::buffer(*out), [self, out](beast::error_code ec, size_t) {
+            if (ec)
+                return self->source_end();
+            self->watch_client();
+            self->source_relay();
+        });
+#endif
+    }
+#ifndef _WIN32
+    // The client sends nothing after its request: end of file or an error means it went away.
+    void watch_client()
+    {
+        auto self = shared_from_this();
+        m_stream.socket().async_read_some(asio::buffer(m_client_buf), [self](beast::error_code ec, size_t) {
+            if (ec)
+                return self->source_end();
+            self->watch_client();
+        });
+    }
+    void source_relay()
+    {
+        if (m_source_done)
+            return;
+        auto self = shared_from_this();
+        m_src->async_read_some(asio::buffer(m_chunk), [self](beast::error_code, size_t n) {
+            if (self->m_source_done)
+                return;
+            if (n == 0) { // producer finished (or failed): end the chunked body
+                auto fin = std::make_shared<std::string>("0\r\n\r\n");
+                asio::async_write(self->m_stream.socket(), asio::buffer(*fin), [self, fin](beast::error_code, size_t) { self->source_end(); });
+                return;
+            }
+            char hex[20];
+            std::snprintf(hex, sizeof hex, "%zx\r\n", n);
+            auto out = std::make_shared<std::string>(hex);
+            out->append(self->m_chunk.data(), n);
+            out->append("\r\n");
+            asio::async_write(self->m_stream.socket(), asio::buffer(*out), [self, out](beast::error_code wec, size_t) {
+                if (wec)
+                    return self->source_end();
+                self->source_relay();
+            });
+        });
+    }
+#endif
+    void source_end()
+    {
+        if (m_source_done)
+            return;
+        m_source_done = true;
+        beast::error_code ec;
+#ifndef _WIN32
+        if (m_src)
+            m_src->close(ec);
+#endif
+        m_stream.socket().shutdown(tcp::socket::shutdown_both, ec);
+        m_stream.socket().close(ec);
+        std::function<void()> cb;
+        if (m_source)
+            cb = std::move(m_source->on_close);
+        if (cb)
+            cb();
+    }
+
     void close()
     {
         beast::error_code ec;
@@ -271,6 +367,12 @@ private:
     asio::streambuf                                                m_upbuf;
     std::array<char, 16384>                                        m_chunk{};
     bool                                                           m_pipe_started{false};
+    std::shared_ptr<HttpSource>                                    m_source;
+    bool                                                           m_source_done{false};
+#ifndef _WIN32
+    std::shared_ptr<asio::posix::stream_descriptor>                m_src;
+#endif
+    std::array<char, 256>                                          m_client_buf{};
     unsigned                                                       m_version{11};
 };
 

@@ -373,6 +373,14 @@ std::string random_id()
 
 } // namespace
 
+json cloud_post_json(CloudAccount &account, const std::string &path, const std::string &body, long &http, std::string &error)
+{
+    Reply r = rest_post(account, path, CT_JSON, body);
+    http    = r.http;
+    error   = r.error;
+    return r.j.is_object() ? r.j : json();
+}
+
 // ---- CloudPrint ------------------------------------------------------------------------------------------------------
 
 CloudPrint::CloudPrint(std::shared_ptr<CloudAccount> account, std::function<void(const json &)> progress, std::function<void()> job_changed)

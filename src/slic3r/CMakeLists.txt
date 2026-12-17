@@ -373,6 +373,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/Workbench/LocalHttpServer.hpp
     GUI/Workbench/CloudAccount.cpp
     GUI/Workbench/CloudAccount.hpp
+    GUI/Workbench/CloudCamera.cpp
+    GUI/Workbench/CloudCamera.hpp
     GUI/Workbench/CloudLogin.cpp
     GUI/Workbench/CloudLogin.hpp
     GUI/Workbench/CloudPrint.cpp
