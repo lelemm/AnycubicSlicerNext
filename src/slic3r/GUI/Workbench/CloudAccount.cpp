@@ -150,7 +150,7 @@ void CloudAccount::load()
             v.app_secret  = cfg.value("app_secret", std::string());
             v.rest_base   = cfg.value("rest_base", std::string(DEFAULT_REST));
             v.mqtt_broker = cfg.value("mqtt_broker", std::string(DEFAULT_BROKER));
-            v.device_type = cfg.value("device_type", std::string());
+            v.device_type = cfg.value("device_type", std::string("pc"));
             v.login_url   = cfg.value("login_url", std::string());
         }
         v.client_crt = read_file(d / "mqtt_client.crt");
@@ -275,7 +275,7 @@ bool CloudAccount::mqtt_options(MqttOptions &opt, std::string &why) const
         return false;
     }
     // User part of the MQTT user name: GUESS (CLOUD-NOTES.md D) — the account e-mail, else its id.
-    std::string user = m_user.value("email", std::string());
+    std::string user = m_user.value("user_email", m_user.value("email", std::string()));
     if (user.empty() && m_user.contains("id"))
         user = m_user["id"].is_string() ? m_user["id"].get<std::string>() : m_user["id"].dump();
     if (!mqtt_credentials(user, m_token, m_vendor.ca_crt, opt.client_id, opt.username, opt.password)) {
@@ -319,6 +319,22 @@ void CloudAccount::logout()
     if (store.IsOk())
         store.Delete(SECRET_SERVICE);
     notify();
+}
+
+void CloudAccount::set_pc_id(const std::string &id)
+{
+    std::lock_guard<std::mutex> lk(m_mutex);
+    m_pc_id = id;
+}
+std::string CloudAccount::pc_id() const
+{
+    std::lock_guard<std::mutex> lk(m_mutex);
+    return m_pc_id;
+}
+std::string CloudAccount::device_type() const
+{
+    std::lock_guard<std::mutex> lk(m_mutex);
+    return m_vendor.device_type.empty() ? std::string("pc") : m_vendor.device_type;
 }
 
 void CloudAccount::set_listener(std::function<void()> fn)

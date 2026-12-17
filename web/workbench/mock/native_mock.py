@@ -327,7 +327,7 @@ class Ssdp(asyncio.DatagramProtocol):
 
 # ---------------------------------------------------------------- mock cloud
 CLOUD_TOKEN = "mock-cloud-token-" + os.urandom(6).hex()
-CLOUD_USER = {"id": 900001, "nickname": "Mock User", "email": "mock.user@example.invalid", "avatar": ""}
+CLOUD_USER = {"id": 900001, "user_nickname": "Mock User", "user_email": "mock.user@example.invalid", "avatar": "", "casdoor_user_id": "mock-casdoor-1"}
 API_PREFIX = "/p/p/workbench/api"
 
 def make_vendor():
@@ -388,9 +388,12 @@ class CloudH(BaseHTTPRequestHandler):
         try: bj = json.loads(body) if body else {}
         except Exception: bj = {}
         if path == "/v3/public/getoauthToken":
-            return self.reply({"code": 1, "msg": "ok", "data": {"access_token": "mock-access"}} if bj.get("code") == "MOCKCODE123" else {"code": 10002, "msg": "bad code", "data": None})
+            ok = bj.get("code") == "MOCKCODE123"
+            return self.reply({"code": 1, "msg": "ok", "data": {"access_token": "mock-access", "id_token": "mock-id", "refresh_token": "mock-refresh", "expires": 7200, "scope": "read", "token_type": "Bearer"}} if ok else {"code": 10002, "msg": "bad code", "data": None})
         if path == "/v3/public/loginWithAccessToken":
-            return self.reply({"code": 1, "msg": "ok", "data": {"token": CLOUD_TOKEN, "user": CLOUD_USER}} if bj.get("access_token") == "mock-access" else {"code": 10002, "msg": "bad", "data": None})
+            ok = bj.get("access_token") == "mock-access" and set(bj) == {"device_type", "access_token", "pc_id"} and bj.get("pc_id")
+            log("cloud.log", f"  loginWithAccessToken body keys={sorted(bj)} device_type={bj.get('device_type')} pc_id_present={bool(bj.get('pc_id'))} ok={bool(ok)}")
+            return self.reply({"code": 1, "msg": "ok", "data": {"token": CLOUD_TOKEN, "user": CLOUD_USER}} if ok else {"code": 10002, "msg": "bad", "data": None})
         if path != "/portal/index/reason" and tok != CLOUD_TOKEN:
             return self.reply({"code": 10001, "msg": "mock: token expired", "data": None})
         if path == "/work/operation/sendOrder":
@@ -414,7 +417,7 @@ def cloud_auth(cid, user, pw):
     except Exception as e:
         log("cloud-broker.log", f"AUTH password not decryptable: {e!r}"); return False
     want_cid = "pcf_" + md5(tok)
-    want_user = f"user|pcf|{CLOUD_USER['email']}|" + md5(cid + pw + cid)
+    want_user = f"user|pcf|{CLOUD_USER['user_email']}|" + md5(cid + pw + cid)
     ok = tok == CLOUD_TOKEN and cid == want_cid and user == want_user
     log("cloud-broker.log", f"AUTH token_ok={tok == CLOUD_TOKEN} clientid_ok={cid == want_cid} username_ok={user == want_user}")
     return ok

@@ -90,6 +90,10 @@ bool WorkbenchHost::start()
         return true;
     load_store();
     m_account->load();
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_account->set_pc_id(m_store.value("pc_device_id", std::string()));
+    }
     m_token = random_hex(16);
     // Tests only: a fixed token so the endpoint can be exercised with curl. Honoured only in loopback-only mode.
     if (loopback_only()) {

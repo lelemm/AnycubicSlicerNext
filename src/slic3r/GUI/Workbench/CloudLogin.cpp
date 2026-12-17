@@ -35,7 +35,8 @@ public:
         if (m_view) {
             sizer->Add(m_view, 1, wxEXPAND);
             m_view->Bind(wxEVT_WEBVIEW_NAVIGATING, &LoginDialog::on_navigating, this);
-            m_view->Bind(wxEVT_WEBVIEW_NEWWINDOW, [](wxWebViewEvent &) {});
+            // Pop-ups of the provider (e.g. third-party sign-in) open in the same view.
+            m_view->Bind(wxEVT_WEBVIEW_NEWWINDOW, [this](wxWebViewEvent &e) { m_view->LoadURL(e.GetURL()); });
             m_view->LoadURL(wxString::FromUTF8(url));
         }
         SetSizer(sizer);
@@ -114,16 +115,40 @@ void start_cloud_login(wxWindow *parent, std::shared_ptr<CloudAccount> account)
     }
     // Token exchange. The official client calls these two paths (CLOUD-NOTES.md B); the request and reply
     // fields below are a GUESS and only verified against our mock cloud.
-    post_signed(account, "/v3/public/getoauthToken", json{{"code", code}, {"redirect_uri", "acnext://login"}}, [account](const json &d) {
+    // 1. Code -> Casdoor tokens. Response data is an AccessTokenResponse (cloud_sdk_cpp.dll):
+    //    access_token, id_token, refresh_token, expires, scope, token_type. The request body is built by
+    //    reflection in the official SDK and could not be read; {"code": ...} is our best reading (unverified).
+    post_signed(account, "/v3/public/getoauthToken", json{{"code", code}}, [account](const json &d) {
         std::string access = d.is_object() ? d.value("access_token", std::string()) : std::string();
         if (access.empty())
-            return fail("getoauthToken: no access_token");
-        post_signed(account, "/v3/public/loginWithAccessToken", json{{"access_token", access}}, [account](const json &d2) {
-            std::string token = d2.is_object() ? d2.value("token", std::string()) : std::string();
-            json        user  = d2.is_object() && d2.contains("user") ? d2["user"] : json::object();
+            return fail("getoauthToken: no access_token in the reply");
+        // 2. Casdoor access token -> Anycubic session. Body exactly as the official format string
+        //    {"device_type":"{}","access_token":"{}","pc_id":"{}"} (cloud_sdk_cpp.dll).
+        json body = json{{"device_type", account->device_type()}, {"access_token", access}, {"pc_id", account->pc_id()}};
+        post_signed(account, "/v3/public/loginWithAccessToken", body, [account](const json &d2) {
+            // The name of the session-token field is not confirmed: take the first present of these.
+            std::string token;
+            json        user = json::object();
+            if (d2.is_object()) {
+                for (const char *k : {"token", "login_token", "access_token"})
+                    if (d2.contains(k) && d2[k].is_string() && !d2[k].get<std::string>().empty()) {
+                        token = d2[k].get<std::string>();
+                        break;
+                    }
+                user = d2.contains("user") && d2["user"].is_object() ? d2["user"] : d2;
+            }
             if (token.empty())
-                return fail("loginWithAccessToken: no token");
-            wxGetApp().CallAfter([account, token, user] { account->set_login(token, user); });
+                return fail("loginWithAccessToken: no session token in the reply");
+            // Keep only the public profile; never keep tokens in the user record handed to the page.
+            json pub = json::object();
+            for (const char *k : {"id", "user_nickname", "user_email", "avatar", "casdoor_user_id", "nickname", "email", "name"})
+                if (user.contains(k))
+                    pub[k] = user[k];
+            if (!pub.contains("nickname") && pub.contains("user_nickname"))
+                pub["nickname"] = pub["user_nickname"];
+            if (!pub.contains("email") && pub.contains("user_email"))
+                pub["email"] = pub["user_email"];
+            wxGetApp().CallAfter([account, token, pub] { account->set_login(token, pub); });
         });
     });
 }

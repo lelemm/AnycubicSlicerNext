@@ -65,6 +65,12 @@ public:
     // UI thread.
     void logout();
 
+    // Stable per-install id sent as pc_id at sign-in (the Workbench's pc_device_id).
+    void        set_pc_id(const std::string &id);
+    std::string pc_id() const;
+    // XX-Device-Type / device_type at sign-in: cloud.json "device_type", default "pc" (as the official client).
+    std::string device_type() const;
+
     // Called (on any thread) when the login state changes.
     void set_listener(std::function<void()> fn);
 
@@ -80,6 +86,7 @@ private:
     CloudVendor           m_vendor;
     std::string           m_reason;
     std::string           m_token;
+    std::string           m_pc_id;
     nlohmann::json        m_user;
     std::function<void()> m_listener;
 };
