@@ -13,13 +13,22 @@
 #include "Notebook.hpp"
 #include "Tab.hpp"
 #include "Widgets/Label.hpp"
+#ifdef __WXGTK__
+#include "LinuxDisplayBackend.hpp"
+#endif
+#include "libslic3r/AppConfig.hpp"
 
 #include <boost/log/trivial.hpp>
+
+#ifdef __WXGTK__
+#include <gtk/gtk.h>
+#endif
 
 #define TOPBAR_ICON_SIZE  18
 #define TOPBAR_TITLE_WIDTH  240
 
 using namespace Slic3r;
+using namespace Slic3r::GUI;
 
 enum CUSTOM_ID
 {
@@ -34,8 +43,8 @@ enum CUSTOM_ID
     ID_SEARCH,
     ID_TOOL_BAR = 3200,
     ID_AMS_NOTEBOOK,
-    ID_TAB_BASE = 3300, // + notebook page index
-    ID_TAB_LAST = 3330,
+    ID_TAB_BASE = 3300, // + index in m_tabs
+    ID_TAB_LAST = 3340,
 };
 
 #define TOPBAR_HEIGHT       40
@@ -132,7 +141,7 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
     const int  radius   = wnd->FromDIP(6);
 
     if (bar && bar->IsTabItem(item.GetId())) {
-        const bool active = bar->GetActiveTab() == item.GetId() - ID_TAB_BASE;
+        const bool active = !bar->GetActiveTab().empty() && bar->GetActiveTab() == bar->TabName(item.GetId());
         if (active || hover) {
             dc.SetPen(*wxTRANSPARENT_PEN);
             dc.SetBrush(wxBrush(active ? topbar_active() : topbar_hover()));
@@ -146,7 +155,9 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
         return;
     }
 
-    const wxBitmap& bmp = disabled ? item.GetDisabledBitmap() : item.GetBitmap();
+    // ORCA resolves the item bitmap with the DPI context used for painting (the item's own window pointer
+    // was set before the final DPI was known).
+    const wxBitmap bmp = item.GetCurrentBitmapFor(wnd);
     if (hover) {
         dc.SetPen(*wxTRANSPARENT_PEN);
         dc.SetBrush(wxBrush(item.GetId() == wxID_CLOSE_FRAME ? wxColour("#E81123") : topbar_hover()));
@@ -206,26 +217,24 @@ void BBLTopbar::Init(wxFrame* parent)
     m_frame = parent;
     m_skip_popup_app_menu = false;
     m_calib_menu = new wxMenu();
+#ifdef __linux__
+    // upstream option: window buttons at the left edge (GNOME-like desktops configured that way)
+    m_window_btns_on_left = wxGetApp().app_config->get("window_buttons_on_left") == "true";
+#endif
 
     wxInitAllImageHandlers();
     SetBackgroundColour(BgColour());
 
-    this->AddSpacer(FromDIP(8));
-
-    // Application menu: one menu with everything that used to be split between "File",
-    // the hamburger menu and the calibration menu.
-    m_app_menu_item = this->AddTool(ID_LOGO, "", topbar_logo_bitmap(this));
-    m_app_menu_item->SetShortHelp(_L("Menu"));
-
-    this->AddSpacer(FromDIP(8));
-    m_title_item = this->AddLabel(ID_TITLE, "", FromDIP(TOPBAR_TITLE_WIDTH));
-
-    // FinishLayout() adds the tabs, the search button, the side tools and the window buttons.
     m_toolbar_h = FromDIP(TOPBAR_HEIGHT);
+    m_title_width = FromDIP(TOPBAR_TITLE_WIDTH);
 
     int client_w = parent->GetClientSize().GetWidth();
     this->SetSize(client_w, m_toolbar_h);
     this->SetMinSize(wxSize(-1, m_toolbar_h));
+
+    // Application menu (logo), title and window buttons; FinishLayout() adds the tabs, the search button
+    // and the side tools.
+    rebuild();
 
     this->Bind(wxEVT_MOTION, &BBLTopbar::OnMouseMotion, this);
     this->Bind(wxEVT_MOUSE_CAPTURE_LOST, &BBLTopbar::OnMouseCaptureLost, this);
@@ -239,27 +248,90 @@ void BBLTopbar::Init(wxFrame* parent)
     this->Bind(wxEVT_LEFT_DCLICK, &BBLTopbar::OnMouseLeftDClock, this);
     this->Bind(wxEVT_LEFT_DOWN, &BBLTopbar::OnMouseLeftDown, this);
     this->Bind(wxEVT_LEFT_UP, &BBLTopbar::OnMouseLeftUp, this);
+    this->Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent& event) {
+        m_last_mouse_position = wxDefaultPosition;
+        event.Skip();
+    });
 }
 
-void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, wxBoxSizer* side_tools)
+void BBLTopbar::add_window_buttons()
 {
-    this->AddStretchSpacer(1);
-
-    for (const auto& tab : tabs) {
-        int id = ID_TAB_BASE + tab.first;
-        if (id > ID_TAB_LAST)
-            continue;
-        this->AddTool(id, tab.second, wxNullBitmap, wxEmptyString, wxITEM_NORMAL);
-        m_tab_ids.push_back(id);
+    if (m_window_btns_on_left) {
+        this->AddTool(wxID_CLOSE_FRAME, "", create_scaled_bitmap("topbar_ui_close", this, TOPBAR_ICON_SIZE));
         this->AddSpacer(FromDIP(2));
+        maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", wxNullBitmap);
+        this->AddSpacer(FromDIP(2));
+        this->AddTool(wxID_ICONIZE_FRAME, "", create_scaled_bitmap("topbar_ui_min", this, TOPBAR_ICON_SIZE));
+    } else {
+        this->AddTool(wxID_ICONIZE_FRAME, "", create_scaled_bitmap("topbar_ui_min", this, TOPBAR_ICON_SIZE));
+        this->AddSpacer(FromDIP(2));
+        maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", wxNullBitmap);
+        this->AddSpacer(FromDIP(2));
+        this->AddTool(wxID_CLOSE_FRAME, "", create_scaled_bitmap("topbar_ui_close", this, TOPBAR_ICON_SIZE));
+    }
+}
+
+// Lays the whole bar out again from m_tabs / m_side_tools_holder. wxAuiToolBar cannot insert items, and the
+// notebook's pages change at run time (Device for the selected printer, plug-in tabs, Design), so the tab
+// row is rebuilt when they do.
+void BBLTopbar::rebuild()
+{
+    const wxString title_label = m_title_item ? m_title_item->GetLabel() : m_title_full;
+    if (m_title_item)
+        m_title_width = m_title_item->GetMinSize().GetWidth();
+    // wxAuiToolBar keeps raw pointers to the hovered / pressed item; Clear() deletes the items.
+    SetHoverItem(nullptr);
+    SetPressedItem(nullptr);
+    m_actionItem = nullptr;
+    m_tipItem    = nullptr;
+    Clear(); // items only: the side tools holder is a child window and survives
+    m_app_menu_item = m_title_item = m_search_item = maximize_btn = nullptr;
+
+    if (m_window_btns_on_left) {
+        this->AddSpacer(FromDIP(6));
+        add_window_buttons();
+        this->AddSpacer(FromDIP(12));
+    } else
+        this->AddSpacer(FromDIP(8));
+
+    // Application menu: one menu with everything that used to be split between "File",
+    // the hamburger menu and the calibration menu.
+    m_app_menu_item = this->AddTool(ID_LOGO, "", topbar_logo_bitmap(this));
+    m_app_menu_item->SetShortHelp(_L("Menu"));
+
+    this->AddSpacer(FromDIP(8));
+    m_title_item = this->AddLabel(ID_TITLE, title_label, m_title_width > 0 ? m_title_width : FromDIP(TOPBAR_TITLE_WIDTH));
+    m_title_item->SetShortHelp(m_title_full);
+
+    this->AddStretchSpacer(1);
+    if (m_layout_finished) {
+        for (size_t i = 0; i < m_tabs.size() && ID_TAB_BASE + int(i) <= ID_TAB_LAST; ++i) {
+            this->AddTool(ID_TAB_BASE + int(i), m_tabs[i].second, wxNullBitmap, wxEmptyString, wxITEM_NORMAL);
+            this->AddSpacer(FromDIP(2));
+        }
+        this->AddStretchSpacer(1);
+
+        m_search_item = this->AddTool(ID_SEARCH, "", create_scaled_bitmap("topbar_ui_search", this, TOPBAR_ICON_SIZE));
+        m_search_item->SetShortHelp(_L("Search in settings") + " (" + _L("Ctrl+") + "F)");
+        this->AddSpacer(FromDIP(8));
+
+        if (m_side_tools_holder)
+            this->AddControl(m_side_tools_holder);
+        this->AddSpacer(FromDIP(4));
     }
 
-    this->AddStretchSpacer(1);
+    if (!m_window_btns_on_left) {
+        add_window_buttons();
+        this->AddSpacer(FromDIP(6));
+    }
 
-    m_search_item = this->AddTool(ID_SEARCH, "", create_scaled_bitmap("topbar_ui_search", this, TOPBAR_ICON_SIZE));
-    m_search_item->SetShortHelp(_L("Search in settings") + " (" + _L("Ctrl+") + "F)");
-    this->AddSpacer(FromDIP(8));
+    load_bitmaps();
+    realize_bar();
+    balance_title_width();
+}
 
+void BBLTopbar::FinishLayout(wxBoxSizer* side_tools)
+{
     if (side_tools) {
         // wxAuiToolBar only hosts wxControls; the slice / print buttons are plain windows, so they
         // go into one container control that keeps their original sizer.
@@ -268,33 +340,30 @@ void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, 
         for (size_t idx = 0; idx < side_tools->GetItemCount(); idx++) {
             if (wxWindow* item_win = side_tools->GetItem(idx)->GetWindow())
                 item_win->Reparent(m_side_tools_holder);
+            else if (wxSizer* item_sizer = side_tools->GetItem(idx)->GetSizer()) {
+                for (size_t j = 0; j < item_sizer->GetItemCount(); j++)
+                    if (wxWindow* w = item_sizer->GetItem(j)->GetWindow())
+                        w->Reparent(m_side_tools_holder);
+            }
         }
         m_side_tools_holder->SetSizer(side_tools);
         side_tools->Layout();
         m_side_tools_applied = side_tools->CalcMin();
         m_side_tools_holder->SetMinSize(m_side_tools_applied);
         m_side_tools_holder->Fit();
-        this->AddControl(m_side_tools_holder);
     }
-
-    this->AddSpacer(FromDIP(4));
-    this->AddTool(wxID_ICONIZE_FRAME, "", create_scaled_bitmap("topbar_ui_min", this, TOPBAR_ICON_SIZE));
-    this->AddSpacer(FromDIP(2));
-    maximize_btn = this->AddTool(wxID_MAXIMIZE_FRAME, "", wxNullBitmap);
-    this->AddSpacer(FromDIP(2));
-    this->AddTool(wxID_CLOSE_FRAME, "", create_scaled_bitmap("topbar_ui_close", this, TOPBAR_ICON_SIZE));
-    this->AddSpacer(FromDIP(6));
-
-    load_bitmaps();
-    realize_bar();
-    balance_title_width();
+    m_layout_finished = true;
+    m_tabs = notebook_tabs();
+    rebuild();
     this->SetSize(m_frame->GetClientSize().GetWidth(), m_toolbar_h);
 
     Bind(wxEVT_SIZE, &BBLTopbar::OnBarResized, this);
 
-    // The slice / print buttons change their labels (and widths) with the slicing state; keep the toolbar in sync.
     Bind(wxEVT_IDLE, [this](wxIdleEvent& e) {
         e.Skip();
+        // The notebook's pages change with the selected printer, plug-ins and features: keep the tabs in sync.
+        sync_tabs();
+        // The slice / print buttons change their labels (and widths) with the slicing state; keep the toolbar in sync.
         if (!m_side_tools_holder || !m_side_tools_holder->GetSizer())
             return;
         // When the buttons are hidden (Home / Project pages) the sizer reports 0: keep the last size then,
@@ -313,6 +382,47 @@ void BBLTopbar::FinishLayout(const std::vector<std::pair<int, wxString>>& tabs, 
             Refresh();
         }
     });
+}
+
+std::vector<std::pair<wxString, wxString>> BBLTopbar::notebook_tabs() const
+{
+    std::vector<std::pair<wxString, wxString>> tabs;
+    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
+    if (!main_frame || !main_frame->m_tabpanel || !wxGetApp().is_editor())
+        return tabs;
+    Notebook* book = main_frame->m_tabpanel;
+    for (size_t i = 0; i < book->GetPageCount(); ++i) {
+        const wxString name = book->GetPageName(i);
+        // Project and Calibration are opened from the application menu
+        if (name.empty() || name == TAB_ID_PROJECT || name == TAB_ID_CALIBRATION)
+            continue;
+        // Home is an icon-only tab in the notebook
+        wxString label = name == TAB_ID_HOME ? _L("Home") : book->GetPageLabel(i);
+        if (label.empty())
+            label = name;
+        tabs.emplace_back(name, label);
+    }
+    return tabs;
+}
+
+void BBLTopbar::sync_tabs()
+{
+    if (!m_layout_finished)
+        return;
+    MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
+    if (main_frame && main_frame->m_tabpanel) {
+        const wxString sel = main_frame->m_tabpanel->GetSelectedPageName();
+        if (sel != m_active_tab) {
+            m_active_tab = sel;
+            Refresh();
+        }
+    }
+    auto tabs = notebook_tabs();
+    if (tabs != m_tabs) {
+        m_tabs = std::move(tabs);
+        rebuild();
+        Refresh();
+    }
 }
 
 // Realize() sets the bar's minimum width to its content; keep only the height so the bar never
@@ -382,27 +492,28 @@ void BBLTopbar::balance_title_width()
 
 bool BBLTopbar::IsTabItem(int tool_id) const
 {
-    return std::find(m_tab_ids.begin(), m_tab_ids.end(), tool_id) != m_tab_ids.end();
+    return tool_id >= ID_TAB_BASE && tool_id < ID_TAB_BASE + int(m_tabs.size());
+}
+
+const wxString& BBLTopbar::TabName(int tool_id) const
+{
+    static const wxString none;
+    return IsTabItem(tool_id) ? m_tabs[size_t(tool_id - ID_TAB_BASE)].first : none;
 }
 
 bool BBLTopbar::IsTitleItem(int tool_id) const { return tool_id == ID_TITLE; }
 
-void BBLTopbar::SetActiveTab(int page)
-{
-    if (m_active_tab == page)
-        return;
-    m_active_tab = page;
-    Refresh();
-}
-
 void BBLTopbar::OnTabItem(wxAuiToolBarEvent& evt)
 {
     MainFrame* main_frame = dynamic_cast<MainFrame*>(m_frame);
-    if (!main_frame || !main_frame->m_tabpanel)
+    if (!main_frame || !main_frame->m_tabpanel || !IsTabItem(evt.GetId()))
         return;
-    // Same path as the old tab buttons, so the "preview only" checks still apply.
+    const int page = main_frame->m_tabpanel->FindPageByName(TabName(evt.GetId()));
+    if (page == wxNOT_FOUND)
+        return;
+    // Same path as the notebook's own tab buttons, so the "preview only" checks still apply.
     wxCommandEvent sel_evt(wxCUSTOMEVT_NOTEBOOK_SEL_CHANGED);
-    sel_evt.SetId(evt.GetId() - ID_TAB_BASE);
+    sel_evt.SetId(page);
     wxPostEvent(main_frame->m_tabpanel, sel_evt);
 }
 
@@ -412,10 +523,10 @@ void BBLTopbar::OnSearchItem(wxAuiToolBarEvent& evt)
     if (!main_frame || !main_frame->plater())
         return;
     // The settings search lives in the Prepare view; switch there first if needed.
-    if (main_frame->m_tabpanel->GetSelection() != MainFrame::tp3DEditor)
-        main_frame->select_tab(size_t(MainFrame::tp3DEditor));
+    if (main_frame->m_tabpanel->GetSelectedPageName() != TAB_ID_PREPARE)
+        main_frame->select_tab(wxString(TAB_ID_PREPARE));
     main_frame->CallAfter([main_frame]() {
-        if (main_frame->plater() && main_frame->m_tabpanel->GetSelection() == MainFrame::tp3DEditor)
+        if (main_frame->plater() && main_frame->m_tabpanel->GetSelectedPageName() == TAB_ID_PREPARE)
             if (Tab* tab = wxGetApp().get_tab(Preset::TYPE_PRINT))
                 tab->start_search();
     });
@@ -456,8 +567,10 @@ void BBLTopbar::SetTitle(wxString title)
     if (m_title_dirty)
         title.Remove(0, 1);
     m_title_full = title;
-    m_title_item->SetLabel(title);
-    m_title_item->SetShortHelp(title);
+    if (m_title_item) {
+        m_title_item->SetLabel(title);
+        m_title_item->SetShortHelp(title);
+    }
     this->Refresh();
 }
 
@@ -497,6 +610,17 @@ void BBLTopbar::OnIconize(wxAuiToolBarEvent& event)
 
 void BBLTopbar::OnFullScreen(wxAuiToolBarEvent& event)
 {
+#ifdef __WXGTK__
+    GtkWindow* gtk_window = GTK_WINDOW(m_frame->m_widget);
+    if (gtk_window_is_maximized(gtk_window)) {
+        gtk_window_unmaximize(gtk_window);
+    }
+    else {
+        m_normalRect = m_frame->GetRect();
+        gtk_window_maximize(gtk_window);
+    }
+    return;
+#endif
     if (m_frame->IsMaximized()) {
         m_frame->Restore();
     }
@@ -513,17 +637,13 @@ void BBLTopbar::OnCloseFrame(wxAuiToolBarEvent& event)
 
 void BBLTopbar::OnMouseLeftDClock(wxMouseEvent& mouse)
 {
-    wxPoint mouse_pos = ::wxGetMousePosition();
+    m_last_mouse_position = mouse.GetPosition();
+    wxAuiToolBarItem* item = this->FindToolByPosition(mouse.GetX(), mouse.GetY());
     // check whether mouse is not on any tool item
-    if (this->FindToolByCurrentPosition() != NULL &&
-        this->FindToolByCurrentPosition() != m_title_item) {
+    if (item != NULL && item != m_title_item) {
         mouse.Skip();
         return;
     }
-#ifdef __W1XMSW__
-    ::PostMessage((HWND) m_frame->GetHandle(), WM_NCLBUTTONDBLCLK, HTCAPTION, MAKELPARAM(mouse_pos.x, mouse_pos.y));
-    return;
-#endif //  __WXMSW__
 
     wxAuiToolBarEvent evt;
     OnFullScreen(evt);
@@ -549,27 +669,35 @@ void BBLTopbar::OnAppMenuItem(wxAuiToolBarEvent& evt)
 
 void BBLTopbar::OnMouseLeftDown(wxMouseEvent& event)
 {
-    wxPoint mouse_pos = ::wxGetMousePosition();
+    m_last_mouse_position = event.GetPosition();
+    // Event-relative coordinates converted to screen: wxGetMousePosition() returns (0,0) on Wayland.
+    wxPoint mouse_pos = this->ClientToScreen(event.GetPosition());
     wxPoint frame_pos = m_frame->GetScreenPosition();
+    wxAuiToolBarItem* item = this->FindToolByPosition(event.GetX(), event.GetY());
     m_delta = mouse_pos - frame_pos;
 
-    if (FindToolByCurrentPosition() == NULL 
-        || this->FindToolByCurrentPosition() == m_title_item)
+    if (item == NULL || item == m_title_item)
     {
-        CaptureMouse();
 #ifdef __WXMSW__
+        CaptureMouse();
         ReleaseMouse();
         ::PostMessage((HWND) m_frame->GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(mouse_pos.x, mouse_pos.y));
         return;
-#endif //  __WXMSW__
+#elif defined(__WXGTK__)
+        // window-manager drag: smoother, and the only way to move a window on Wayland
+        gtk_window_begin_move_drag(GTK_WINDOW(m_frame->m_widget), 1, mouse_pos.x, mouse_pos.y, gtk_get_current_event_time());
+        return;
+#else
+        CaptureMouse();
+#endif
     }
-    
+
     event.Skip();
 }
 
 void BBLTopbar::OnMouseLeftUp(wxMouseEvent& event)
 {
-    wxPoint mouse_pos = ::wxGetMousePosition();
+    m_last_mouse_position = event.GetPosition();
     if (HasCapture())
     {
         ReleaseMouse();
@@ -580,11 +708,10 @@ void BBLTopbar::OnMouseLeftUp(wxMouseEvent& event)
 
 void BBLTopbar::OnMouseMotion(wxMouseEvent& event)
 {
-    wxPoint mouse_pos = ::wxGetMousePosition();
+    m_last_mouse_position = event.GetPosition();
+    wxPoint mouse_pos = this->ClientToScreen(event.GetPosition());
 
     if (!HasCapture()) {
-        //m_frame->OnMouseMotion(event);
-
         event.Skip();
         return;
     }
@@ -620,7 +747,37 @@ void BBLTopbar::OnMenuClose(wxMenuEvent& event)
 
 wxAuiToolBarItem* BBLTopbar::FindToolByCurrentPosition()
 {
+    if (m_last_mouse_position != wxDefaultPosition && GetClientRect().Contains(m_last_mouse_position))
+        return this->FindToolByPosition(m_last_mouse_position.x, m_last_mouse_position.y);
+
+#ifdef __WXGTK__
+    if (Slic3r::GUI::is_running_on_wayland())
+        return nullptr;
+#endif
+
     wxPoint mouse_pos = ::wxGetMousePosition();
     wxPoint client_pos = this->ScreenToClient(mouse_pos);
     return this->FindToolByPosition(client_pos.x, client_pos.y);
 }
+
+#ifdef __WXMSW__
+#include <windowsx.h>
+
+WXLRESULT BBLTopbar::MSWWindowProc(WXUINT nMsg, WXWPARAM wParam, WXLPARAM lParam)
+{
+    switch (nMsg) {
+    case WM_NCHITTEST: {
+        m_last_mouse_position = ScreenToClient({GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+
+        wxAuiToolBarItem* item = this->FindToolByCurrentPosition();
+        if (item != NULL && item != m_title_item)
+            break;
+
+        // Pass the event to the main window if the mouse is on the bar and not on any of the buttons
+        return HTTRANSPARENT;
+    }
+    }
+
+    return wxAuiToolBar::MSWWindowProc(nMsg, wParam, lParam);
+}
+#endif

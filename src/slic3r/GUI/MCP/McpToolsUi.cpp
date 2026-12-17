@@ -21,26 +21,27 @@ namespace Slic3r { namespace GUI { namespace MCP {
 json project_summary_json();                                                     // McpToolsProject.cpp
 json slice_report(int plate_idx, const std::set<std::string> &include, int, int); // McpToolsSlice.cpp
 
-static const std::vector<std::pair<std::string, int>> &tab_names()
+// MCP tab name -> notebook page name (2.5: pages are addressed by name; Prepare and Preview share the plater)
+static const std::vector<std::pair<std::string, std::string>> &tab_names()
 {
-    static const std::vector<std::pair<std::string, int>> tabs = {
-        {"home", MainFrame::tpHome}, {"prepare", MainFrame::tp3DEditor}, {"preview", MainFrame::tpPreview}, {"device", MainFrame::tpMonitor}, {"project", MainFrame::tpProject}};
+    static const std::vector<std::pair<std::string, std::string>> tabs = {
+        {"home", TAB_ID_HOME}, {"prepare", TAB_ID_PREPARE}, {"preview", TAB_ID_PREVIEW}, {"device", TAB_ID_MONITOR}, {"project", TAB_ID_PROJECT}};
     return tabs;
 }
 
 // Shows a main tab the way the top bar does (notebook selection; its page-change handler switches the
 // 3D editor / preview canvases).
-static void show_tab(int pos)
+static void show_tab(const std::string &page)
 {
     MainFrame *mf = wxGetApp().mainframe;
-    if (mf && mf->m_tabpanel && mf->m_tabpanel->GetSelection() != pos) mf->m_tabpanel->SetSelection(pos);
+    if (mf && mf->m_tabpanel && mf->m_tabpanel->GetSelectedPageName() != page) mf->m_tabpanel->SelectPageByName(page);
 }
 
 // Undo/redo and camera moves work only in the 3D editor (as in the app): switch there first and let the
 // page change be processed before the next UI call.
 static void ensure_editor_shown()
 {
-    run_on_ui([]() { show_tab(MainFrame::tp3DEditor); });
+    run_on_ui([]() { show_tab(TAB_ID_PREPARE); });
     run_on_ui([]() {
         if (!plater().is_view3D_shown()) plater().select_view_3D("3D");
     });
@@ -61,10 +62,10 @@ static ToolOutput get_ui_state(const json &, CallContext &)
     o.structured = run_on_ui([]() {
         json      r;
         MainFrame *mf  = wxGetApp().mainframe;
-        int        sel = mf && mf->m_tabpanel ? mf->m_tabpanel->GetSelection() : -1;
+        wxString   sel = mf && mf->m_tabpanel ? mf->m_tabpanel->GetSelectedPageName() : wxString();
         r["tab"]       = "other";
         for (auto &t : tab_names())
-            if (t.second == sel) r["tab"] = t.first;
+            if (sel == t.second) r["tab"] = t.first;
         Selection &s   = plater().get_view3D_canvas3D()->get_selection();
         json       ids = json::array();
         Model     &m   = plater().model();
@@ -81,10 +82,10 @@ static ToolOutput get_ui_state(const json &, CallContext &)
 static ToolOutput switch_tab(const json &args, CallContext &)
 {
     const std::string name = arg_string(args, "tab");
-    int               pos  = -1;
+    std::string       pos;
     for (auto &t : tab_names())
         if (t.first == name) pos = t.second;
-    if (pos < 0) throw ToolError("Unknown tab '" + name + "'. Use home, prepare, preview, device or project.");
+    if (pos.empty()) throw ToolError("Unknown tab '" + name + "'. Use home, prepare, preview, device or project.");
     ToolOutput o;
     o.structured = run_on_ui([&]() {
         show_tab(pos);

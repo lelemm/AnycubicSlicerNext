@@ -21,6 +21,10 @@
   (function () {
     var target = new URLSearchParams(location.search).get("target") || "1";
     G.on("userguide_profile_load_finish", function () { G.go(target); });
+    /* 2.5: the app waits for this before it reports the profiles as loaded (a call into a page that has
+       not run its scripts yet would be lost). Fallback: open the target page after 3 minutes anyway. */
+    G.send("userguide_loading_page_ready");
+    setTimeout(function () { G.go(target); }, 180 * 1000);
   })();
 </script>
 </body>

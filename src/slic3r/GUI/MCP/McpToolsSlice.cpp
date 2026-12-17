@@ -247,7 +247,7 @@ static ToolOutput slice(const json &args, CallContext &ctx)
         p.exit_gizmo();
         p.update(true, true);
         wxPostEvent(&p, SimpleEvent(all ? EVT_GLTOOLBAR_SLICE_ALL : EVT_GLTOOLBAR_SLICE_PLATE));
-        if (MainFrame *mf = wxGetApp().mainframe; mf && mf->m_tabpanel) mf->m_tabpanel->SetSelection(MainFrame::tpPreview);
+        if (MainFrame *mf = wxGetApp().mainframe; mf && mf->m_tabpanel) mf->m_tabpanel->SelectPageByName(TAB_ID_PREVIEW);
         return t;
     });
 
