@@ -9,6 +9,7 @@ import { COMMANDS, type CommandArgs, type CommandName } from '../host/commands';
 import { applyProject, applyReport, boxFrom, statusFromCloud, statusFromLan, toRgb } from './reports';
 import { emptyPrinter, type Printer } from './types';
 import { K2_MODELS } from './limits';
+import { initPrint } from '../host/print';
 
 export const login = ref<LoginState>({ loggedIn: false, user: null, token: null });
 export const booted = ref(false);
@@ -123,6 +124,7 @@ async function loadCloudList() {
     p.modelId = String(c.model_id || c.machine_type || '');
     p.name = String(c.name || '');
     p.model = String(c.model_name || c.model || '');
+    p.properties.modelName = String(c.model_name ?? ''); // exact record value, for the print model check
     p.status = statusFromCloud(c.device_status, c.is_printing);
     if (c.img) p.properties.img = c.img;
     printers.set(key, p);
@@ -145,7 +147,9 @@ export async function loadCloudHome(p: Printer, full = true) {
   p.properties.is_queue_task = h.is_queue_task;
   if (Array.isArray(h.type_function_ids)) p.properties.type_function_ids = h.type_function_ids;
   p.hasCamera = Number(h.has_camera) === 1 || Number(h.features?.camera_support) === 1;
-  if (h.features) p.features = { ...h.features };
+  // `features` is an object here; the official SDK parser also reads a [{name, value}] list.
+  if (Array.isArray(h.features)) p.features = Object.fromEntries(h.features.filter((f: any) => f && f.name).map((f: any) => [String(f.name), Number(f.value)]));
+  else if (h.features) p.features = { ...h.features };
   p.properties.versionRaw = h.version || null;
   p.properties.boxVersionsRaw = h.material_shelves?.multi_color_box_version || [];
   if (h.version) p.firmware = {
@@ -311,6 +315,8 @@ export async function boot(language: string) {
   const first = printerList.value[0];
   if (first && !selectedKey.value) await select(first.key);
   booted.value = true;
+  // A sliced plate the user clicked "Print" for (the host may hand it over before this page was loaded).
+  await initPrint();
 }
 
 /** Cloud MQTT: started at boot when signed in, or after signing in from the host. */
