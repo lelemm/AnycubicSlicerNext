@@ -17,7 +17,10 @@ EX=$EV/exchange
 mkdir -p "$EV" "$EX"
 app_pid() { pgrep -f "^/\S*orca-slicer --datadir $DATA" | head -1; }
 kill_app() { pkill -9 -f "^(bwrap|/\S*orca-slicer) .*--datadir $DATA" 2>/dev/null; }
-kill_app 2>/dev/null; rm -rf "$DATA"; cp -r $B/data-seed "$DATA"
+# MCP_E2E_SEED: data folder to start from (default: the shared seed). A seed last written by OrcaSlicer < 2.4 makes
+# 2.5 show a modal "Profile syncing change" notice at every start, which swallows the test's key presses.
+SEED=${MCP_E2E_SEED:-$B/data-seed}
+kill_app 2>/dev/null; rm -rf "$DATA"; cp -r "$SEED" "$DATA"
 
 setconf() { # enabled(true/false)
   "$PY" - "$DATA/OrcaSlicer.conf" "$1" "$PORT" "$TOKEN" "$EX" <<'EOF'
