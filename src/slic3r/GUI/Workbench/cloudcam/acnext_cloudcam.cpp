@@ -18,7 +18,8 @@
 //   exit    0 stopped by the host or the reader went away; 2 session; 3 sdk-load; 4 sdk-init; 5 connect;
 //           6 no-video; 7 printer-left; 8 encryption; 9 token-expired.
 //   files   everything the SDK writes (agora-sdk.log capped by --log-kb, agora_cache.db, agoradns.dat, …) goes to
-//           --data, which is also the working directory.
+//           --data, which is also the working directory. The SDK's API log (agoraapi.log, with channel and uids) is
+//           deleted at start and at exit.
 //
 // Recipe (tested against a real printer, .ux-review/spike-camera/REPORT.md): join as broadcaster (the printer ignores
 // audience members), enable the channel encryption before connecting, subscribe the printer's video as encoded
@@ -36,6 +37,7 @@
 #include <thread>
 #include <vector>
 
+#include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -343,6 +345,18 @@ void wipe(std::string &s) { std::fill(s.begin(), s.end(), '\0'); s.clear(); }
 
 void on_signal(int) { g_stop = true; }
 
+// The SDK's API-call log (agoraapi.log*) records the channel name and the uids (the token it masks itself). It is
+// not needed to run, so it is removed when the helper starts and when it ends.
+void remove_api_logs()
+{
+    if (DIR *d = ::opendir(".")) {
+        while (dirent *e = ::readdir(d))
+            if (std::strncmp(e->d_name, "agoraapi", 8) == 0)
+                ::unlink(e->d_name);
+        ::closedir(d);
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -378,6 +392,7 @@ int main(int argc, char **argv)
         say("FAIL session (data folder not usable)");
         return 2;
     }
+    remove_api_logs();
 
     std::string appid, channel, token, our_uid, mode, key, salt64;
     bool ok = read_line(appid) && read_line(channel) && read_line(token) && read_line(our_uid) && read_line(g_printer) &&
@@ -527,6 +542,7 @@ int main(int argc, char **argv)
     uobs.track = nullptr;
     conn       = nullptr;
     service->release();
+    remove_api_logs();
     if (g_out >= 0)
         ::close(g_out);
     {

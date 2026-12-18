@@ -38,7 +38,7 @@ fetches, from Agora's own server:
 | Size | 33,717,514 bytes (32.2 MiB) |
 | SHA-256 | `8622349762f67fe8c75785ba77eba1a222de9da78ccbf03ca5d1b3963b393c85` (checked; any other content is refused) |
 | Unpacked | `libagora_rtc_sdk.so`, `libagora-ffmpeg.so`, `libagora-fdkaac.so`, `libagora-soundtouch.so`, `libaosl.so` (47.7 MB) into `<datadir>/workbench/agora/4.4.33.3/` |
-| SDK files at run time | `<datadir>/workbench/agora/run/` (log capped at 512 KB, `agora_cache.db`, `agoradns.dat`, …) |
+| SDK files at run time | `<datadir>/workbench/agora/run/` (`agora-sdk.log` capped at 512 KB, `agora_cache.db`, `agoradns.dat`, `agorareport.dat`, `xdump_config`); the SDK's API log `agoraapi.log`, which records the channel name and uids, is deleted by the helper at start and exit |
 | Remove | delete `<datadir>/workbench/agora/` (the app asks again next time) |
 
 The URL is the one Agora publishes in its own Python server SDK (`agora_python_server_sdk` 2.4.11).
