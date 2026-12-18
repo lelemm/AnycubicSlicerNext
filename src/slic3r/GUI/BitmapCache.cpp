@@ -1,4 +1,5 @@
 #include "BitmapCache.hpp"
+#include "GUI_App.hpp"
 
 #include "libslic3r/Utils.hpp"
 #include "../Utils/MacDarkMode.hpp"
@@ -286,6 +287,30 @@ wxBitmap* BitmapCache::load_png(const std::string &bitmap_name, unsigned width, 
     return this->insert(bitmap_key, wxImage_to_wxBitmap_with_alpha(std::move(image)));
 }
 
+// Every teal shade found in upstream's icons (both letter cases: the replace is literal) -> our accent family.
+static void add_accent_replaces(std::map<std::string, std::string>& r, bool dark_mode)
+{
+    const std::string accent = dark_mode ? "#4C94FF" : "#0B6BFF";
+    const std::string hover  = dark_mode ? "#2F7BF5" : "#0957D6";
+    const std::string light  = dark_mode ? "#7FB0FF" : "#3D8BFF";
+    for (const char* k : {"#009688", "#009789"}) r[k] = accent;
+    for (const char* k : {"#26A69A", "#26a69a", "#008172"}) r[k] = hover;
+    for (const char* k : {"#33ABA1", "#33aba1"}) r[k] = light;
+    for (const char* k : {"#00675B", "#00675b", "#4DB6AC", "#4db6ac"}) r[k] = "#4C94FF";
+}
+
+NSVGimage* BitmapCache::nsvgParseFromFileAccent(const std::string& filename, bool dark_mode)
+{
+    std::map<std::string, std::string> replaces;
+    add_accent_replaces(replaces, dark_mode);
+    return nsvgParseFromFileWithReplace(filename.c_str(), "px", 96.0f, replaces);
+}
+
+NSVGimage* BitmapCache::nsvgParseFromFileAccent(const std::string& filename)
+{
+    return nsvgParseFromFileAccent(filename, wxTheApp && wxGetApp().dark_mode());
+}
+
 NSVGimage* BitmapCache::nsvgParseFromFileWithReplace(const char* filename, const char* units, float dpi, const std::map<std::string, std::string>& replaces)
 {
     std::string str;
@@ -339,9 +364,13 @@ wxBitmap* BitmapCache::load_svg(const std::string &bitmap_name, unsigned target_
         return it->second;
 
     // map of color replaces
+    // ui-next accent: upstream's icons are drawn in Orca's teal (#009688). They stay as upstream ships them and are
+    // recoloured here to the accent of our web pages (#0B6BFF light / #4C94FF dark). The code's own teal literals are
+    // rewritten by scripts/ui-next/apply_accent.py, which leaves this file alone: these keys must match the SVGs.
+    const std::string accent       = dark_mode ? "#4C94FF" : "#0B6BFF";
     std::map<std::string, std::string> replaces;
-    replaces["\"#0x00AE42\""] = "\"#009688\"";
-    replaces["\"#00FF00\""] = "\"#52c7b8\"";
+    replaces["\"#0x00AE42\""] = "\"" + accent + "\"";
+    replaces["\"#00FF00\""] = "\"#7FB0FF\"";
     if (dark_mode) {
         replaces["\"#262E30\""] = "\"#EFEFF0\"";
         replaces["\"#323A3D\""] = "\"#B3B3B5\"";
@@ -351,7 +380,7 @@ wxBitmap* BitmapCache::load_svg(const std::string &bitmap_name, unsigned target_
         replaces["\"#6B6B6B\""] = "\"#818182\"";
         replaces["\"#909090\""] = "\"#FFFFFF\"";
         replaces["\"#00FF00\""] = "\"#FF0000\"";
-        replaces["\"#009688\""] = "\"#00675b\"";
+        replaces["\"#009688\""] = "\"" + accent + "\"";
         replaces["\"#F1F1F1\""] = "\"#36363B\"";
         replaces["#DBDBDB"] = "#4A4A51"; // ORCA border color
         replaces["#F0F0F1"] = "#333337"; // ORCA disabled background color
@@ -360,8 +389,8 @@ wxBitmap* BitmapCache::load_svg(const std::string &bitmap_name, unsigned target_
         replaces["#949494"] = "#7C8282"; // ORCA replace icon line color for light theme
     }
 
-    if (strstr(bitmap_name.c_str(), "toggle_on") != NULL && dark_mode) // ORCA only replace color of toggle button
-        replaces["#009688"] = "#00675b";
+    // Every other occurrence of the teal (style attributes, unquoted, other shades) -> our accent.
+    add_accent_replaces(replaces, dark_mode);
 
     if (!new_color.empty())
         replaces["\"#009688\""] = "\"" + new_color + "\"";
@@ -574,7 +603,7 @@ bool BitmapCache::parse_color4(const std::string& scolor, unsigned char* rgba_ou
 //BBS Replace svg green with the specified colour
 bool BitmapCache::load_from_svg_file_change_color(const std::string &filename, unsigned width, unsigned height, ImTextureID &texture_id, const char *hexColor)
 {
-    NSVGimage* image = nsvgParseFromFile(filename.c_str(), "px", 96.0f);
+    NSVGimage* image = nsvgParseFromFileAccent(filename);
     if (image == nullptr) {
         return false;
     }

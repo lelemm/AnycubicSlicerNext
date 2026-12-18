@@ -63,9 +63,9 @@ Palette palette()
 {
     if (wxGetApp().dark_mode())
         return {wxColour("#2D2D31"), wxColour("#4A4A51"), wxColour("#EFEFF0"), wxColour("#C6C6CC"), wxColour("#9A9AA2"),
-                wxColour("#36363D"), wxColour("#45454D"), wxColour("#4DB6AC")};
+                wxColour("#36363D"), wxColour("#45454D"), wxColour("#4C94FF")};
     return {wxColour("#FFFFFF"), wxColour("#DDE1E7"), wxColour("#1F2629"), wxColour("#465063"), wxColour("#7A8496"),
-            wxColour("#F6F7F9"), wxColour("#E9ECF0"), wxColour("#009688")};
+            wxColour("#F6F7F9"), wxColour("#E9ECF0"), wxColour("#0B6BFF")};
 }
 
 // Value of a numeric option, for the scale on the card.

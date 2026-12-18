@@ -35,7 +35,7 @@ static const std::vector<std::string> s_most_used_keys = {
 
 static const int s_max_change_rows = 8;
 
-static wxColour accent_colour() { return wxGetApp().dark_mode() ? wxColour("#4DB6AC") : wxColour("#009688"); }
+static wxColour accent_colour() { return wxGetApp().dark_mode() ? wxColour("#4C94FF") : wxColour("#0B6BFF"); }
 
 QuickText::QuickText(wxWindow *parent, const wxString &text) : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE)
 {
@@ -478,13 +478,13 @@ void ProcessQuickView::rebuild_profiles()
         btn->SetMinSize(wxSize(FromDIP(30), FromDIP(28)));
         btn->SetCanFocus(false);
         if (active) {
-            btn->SetBackgroundColor(StateColor(std::pair(wxColour("#E5F0EE"), (int) StateColor::Normal)));
+            btn->SetBackgroundColor(StateColor(std::pair(wxColour("#E8F1FF"), (int) StateColor::Normal)));
             btn->SetBorderColor(StateColor(std::pair(accent_colour(), (int) StateColor::Normal)));
             btn->SetTextColor(StateColor(std::pair(accent_colour(), (int) StateColor::Normal)));
         } else {
             btn->SetBackgroundColor(StateColor(std::pair(wxColour("#F4F4F4"), (int) StateColor::Hovered),
                                                std::pair(wxColour("#FFFFFF"), (int) StateColor::Normal)));
-            btn->SetBorderColor(StateColor(std::pair(wxColour("#009688"), (int) StateColor::Hovered),
+            btn->SetBorderColor(StateColor(std::pair(wxColour("#0B6BFF"), (int) StateColor::Hovered),
                                            std::pair(wxColour("#DBDBDB"), (int) StateColor::Normal)));
             btn->SetTextColor(StateColor(std::pair(wxColour("#262E30"), (int) StateColor::Normal)));
         }
