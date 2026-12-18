@@ -17,7 +17,10 @@ SERVE_DIR = os.path.abspath(sys.argv[1])
 PORT = int(sys.argv[2])
 DATA = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "mock_data.json")
 LOG = os.path.join(HERE, "api.log")
-MODULES = {"app", "account", "downloader", "mach_mqtt", "cloud_mqtt", "ssdp", "print"}
+MODULES = {"app", "account", "downloader", "mach_mqtt", "cloud_mqtt", "ssdp", "print", "camera"}
+# Cloud camera (module camera): what cloud_open answers, switched with /mock/camera?open=consent|order|ok
+CAMERA = {"open": "consent"}
+SDK_INFO = {"state": "missing", "version": "4.4.33.3", "size": 33717514, "host": "download.agora.io", "percent": 0}
 CONFIG_OVERRIDES = {}
 LOCK = threading.Lock()
 PAIR_TOKEN = "0123456789abcdefFEDCBA9876543210"  # fake: first 16 sign, last 16 = AES key
@@ -73,6 +76,17 @@ class H(SimpleHTTPRequestHandler):
                 except Exception:
                     pass
                 resp = {"code": 0, "data": 0}
+            elif module == "camera":
+                if resource == "cloud_open":
+                    resp = {"consent": {"code": -1, "data": {"reason": "sdk-missing", "sdk": SDK_INFO}},
+                            "order": {"code": -1, "data": {"reason": "order", "msg": "The printer is offline."}},
+                            "ok": {"code": 0, "data": {"stream": "lan/flv", "id": "mock1"}}}[CAMERA["open"]]
+                elif resource == "cloud_state":
+                    resp = {"code": 0, "data": {"helper": True, "sdk": dict(SDK_INFO, state="downloading", percent=42)}}
+                elif resource == "cloud_status":
+                    resp = {"code": 0, "data": {"state": "starting", "reason": ""}}
+                else:
+                    resp = {"code": 0, "data": 0}
             else:
                 resp = data.get("api", {}).get(key, data.get("api", {}).get(f"{module}/{resource}", {"code": 0, "data": 0}))
             log(f"HOST {key} q={json.dumps(q)} body={body[:600]}")
@@ -99,6 +113,9 @@ class H(SimpleHTTPRequestHandler):
                     import time; time.sleep(float(d)); break
             log(f"CLOUD {method} {path} q={json.dumps(q)} body={body[:600]}")
             return self.reply(resp) or True
+        if parts[:2] == ["mock", "camera"]:
+            CAMERA["open"] = q.get("open", "consent")
+            return self.reply(CAMERA) or True
         if parts[:2] == ["mock", "use"]:
             # switch dataset at runtime: /mock/use?name=loggedout  (empty name = default); also clears config writes
             CURRENT["name"] = q.get("name") or None

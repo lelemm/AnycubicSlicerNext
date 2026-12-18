@@ -181,6 +181,8 @@ export async function loadCloudHome(p: Printer, full = true) {
   const pr = await cloud('POST', '/v5/printer/properties/query', { printer_id: Number(p.id), properties: [] });
   if (isOk(pr) && pr.data && typeof pr.data === 'object') {
     for (const [k, v] of Object.entries(pr.data as Record<string, any>)) p.properties[k] = v && typeof v === 'object' && 'value' in v ? v.value : v;
+    // As the official client: properties `camera` (0/1 or {value}) is the printer's has_camera.
+    if (p.properties.camera !== undefined && p.properties.camera !== null) p.hasCamera = Number(p.properties.camera) === 1 || p.hasCamera;
   }
   // Official central init after SUBACK: temperature, fan, light, calibration, extruder and peripheral queries.
   for (const q of ['queryTemps', 'queryFans', 'queryLights', 'calibrationQuery', 'queryPeripherals'] as const) send(p, q);
