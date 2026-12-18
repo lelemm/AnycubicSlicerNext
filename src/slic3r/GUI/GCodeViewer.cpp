@@ -1110,7 +1110,7 @@ void GCodeViewer::SequentialView::GCodeWindow::render(float top, float bottom, f
         dock_colors = push_dock_palette(pal);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::SetNextWindowBgAlpha(1.0f);
-        imgui.begin(std::string("G-code"), ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
+        imgui.begin(std::string("G-code##docked"), ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
         ImDrawList*  dl  = ImGui::GetWindowDrawList();
         const ImVec2 wp  = ImGui::GetWindowPos();
         const float  pad = 12.0f * m_scale;
@@ -4234,7 +4234,8 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     const float max_height = 0.75f * static_cast<float>(cnv_size.get_height());
     const float child_height = 0.3333f * max_height;
     if (docked)
-        imgui.begin(std::string("Legend"), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
+        // own ImGui state ("##docked"): the floating window keeps its own, compact size
+        imgui.begin(std::string("Legend##docked"), ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus);
     else {
     ImGui::SetNextWindowSizeConstraints({ 0.0f, 0.0f }, { -1.0f, max_height });
     imgui.begin(std::string("Legend"), ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
@@ -4639,7 +4640,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         // ui-next print: a disabled "Print" says why (not signed in to the cloud, LAN only, a send running).
         if (!mf->print_action_enabled() && !mf->print_action_hint().empty()) {
             ImGui::SetCursorScreenPos(ImVec2(dk_left, y));
-            ImGui::PushTextWrapPos(dk_right);
+            ImGui::PushTextWrapPos(dk_right - ImGui::GetWindowPos().x); // window-relative
             ImGui::PushStyleColor(ImGuiCol_Text, pal.muted);
             ImGui::TextUnformatted(into_u8(mf->print_action_hint()).c_str());
             ImGui::PopStyleColor();

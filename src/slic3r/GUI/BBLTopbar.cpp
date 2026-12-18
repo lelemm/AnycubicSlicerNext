@@ -13,6 +13,7 @@
 #include "Notebook.hpp"
 #include "Tab.hpp"
 #include "Widgets/Label.hpp"
+#include "Widgets/SideButton.hpp"
 #ifdef __WXGTK__
 #include "LinuxDisplayBackend.hpp"
 #endif
@@ -351,6 +352,7 @@ void BBLTopbar::FinishLayout(wxBoxSizer* side_tools)
         m_side_tools_applied = side_tools->CalcMin();
         m_side_tools_holder->SetMinSize(m_side_tools_applied);
         m_side_tools_holder->Fit();
+        apply_side_tools_colours();
     }
     m_layout_finished = true;
     m_tabs = notebook_tabs();
@@ -537,11 +539,29 @@ BBLTopbar::~BBLTopbar()
     m_app_menu_item = nullptr;
 }
 
+void BBLTopbar::apply_side_tools_colours()
+{
+    if (!m_side_tools_holder)
+        return;
+    const wxColour bg = BgColour();
+    m_side_tools_holder->SetBackgroundColour(bg);
+    std::function<void(wxWindow*)> walk = [&](wxWindow* w) {
+        for (wxWindow* c : w->GetChildren()) {
+            if (auto* btn = dynamic_cast<SideButton*>(c))
+                btn->SetBottomColour(bg);
+            else if (dynamic_cast<wxPanel*>(c))
+                c->SetBackgroundColour(bg);
+            walk(c);
+            c->Refresh();
+        }
+    };
+    walk(m_side_tools_holder);
+}
+
 void BBLTopbar::UpdateTheme()
 {
     SetBackgroundColour(BgColour());
-    if (m_side_tools_holder)
-        m_side_tools_holder->SetBackgroundColour(BgColour());
+    apply_side_tools_colours();
     load_bitmaps();
     Refresh();
 }
@@ -592,6 +612,7 @@ void BBLTopbar::UpdateToolbarWidth(int width)
 }
 
 void BBLTopbar::Rescale() {
+    apply_side_tools_colours();
     GetArtProvider()->SetFont(Label::Body_14);
     m_toolbar_h = FromDIP(TOPBAR_HEIGHT);
     SetMinSize(wxSize(-1, m_toolbar_h));

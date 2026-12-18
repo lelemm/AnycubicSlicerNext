@@ -2814,6 +2814,11 @@ void MainFrame::update_side_button_style()
     auto bg = StateColor::darkModeColorFor(wxColour("#3B4446"));
     m_slice_btn->GetParent()->SetBackgroundColour(bg);
     m_print_btn->GetParent()->SetBackgroundColour(bg);
+#ifndef __APPLE__
+    // ui-next: the buttons sit in our top bar, which has its own colour
+    if (m_topbar)
+        m_topbar->UpdateTheme();
+#endif
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)

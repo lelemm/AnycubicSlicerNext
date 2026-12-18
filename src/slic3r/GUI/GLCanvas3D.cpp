@@ -8795,7 +8795,10 @@ void GLCanvas3D::_render_fps_overlay(int fps) const
     const ImGuiWindow* self = ImGui::FindWindowByName("###fps_overlay");
     const float left = pos.x - (self != nullptr ? self->Size.x : 0.0f);
     // The Preview legend takes the top-right corner.
-    if (const ImGuiWindow* legend = ImGui::FindWindowByName("Legend"); m_canvas_type == ECanvasType::CanvasPreview && legend != nullptr && legend->Active)
+    const ImGuiWindow* legend = ImGui::FindWindowByName("Legend");
+    if (const ImGuiWindow* docked = ImGui::FindWindowByName("Legend##docked"); docked != nullptr && docked->Active)
+        legend = docked; // ui-next: the docked Preview column
+    if (m_canvas_type == ECanvasType::CanvasPreview && legend != nullptr && legend->Active)
         pos = ImVec2(legend->Pos.x - margin, legend->Pos.y);
     // The toolbar row can reach the corner on a narrow canvas; stack the overlay below it then.
     else if (m_main_toolbar.is_enabled() && get_main_toolbar_offset() + get_top_toolbar_width() > left)

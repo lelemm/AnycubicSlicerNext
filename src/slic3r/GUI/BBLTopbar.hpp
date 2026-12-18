@@ -11,6 +11,7 @@
 #include <wx/event.h>
 #include "slic3r/GUI/DeviceCore/DevDefs.h"
 
+#include <functional>
 #include <vector>
 
 class wxFrame;
@@ -90,6 +91,8 @@ private:
     void sync_tabs();
     void rebuild();
     void load_bitmaps();
+    // the slice / print panels and button corners take the bar's colour (2.5 paints them #3B4446 for its dark tab row)
+    void apply_side_tools_colours();
     void balance_title_width();
     void realize_bar();
     void add_window_buttons();
