@@ -4,7 +4,7 @@
 # Uses the helper scripts of the ui-next work environment (run-app.sh, x.sh, data-seed).
 set -u
 TREE=$(readlink -f "${1:?tree}"); N=${2:?display}; EV=$(readlink -f "${3:?evidence dir}"); PY=${4:-python3}
-R=/home/leandro-menezes/AnycubicSlicerNext
+R=${R:-$(cd "$(dirname "$0")/../.." && pwd)}   # repository root
 B=$R/.ux-review/build
 BIN=$TREE/build/src/Release/orca-slicer
 PORT=13680
