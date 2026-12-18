@@ -668,7 +668,7 @@ def add_print_printers():
         if has_camera: h["has_camera"] = 1
         lst.insert(0, p)
         CLOUD[f"/v5/printer/home?printer_id={pid}"] = {"code": 1, "msg": "ok", "data": {"has_printer": 1, "printer": h}}
-    def box(model_id, slots): return [{"id": 0, "model_id": model_id, "status": 1, "temp": 30, "humidity": 35, "auto_feed": 1, "loaded_slot": -1,
+    def box(model_id, slots, box_id=0): return [{"id": box_id, "model_id": model_id, "status": 1, "temp": 30, "humidity": 35, "auto_feed": 1, "loaded_slot": -1,
                                        "drying_status": {"status": 0, "target_temp": 0, "duration": 0, "remain_time": 0}, "slots": slots}]
     ace = box(40001, [slot(0, "PLA", (20, 20, 20)), slot(1, "PLA", (250, 120, 40)), slot(2, "PETG", (10, 70, 160)), slot(3, "PLA", (235, 235, 235))])
     rec(70011, "ks1-print-ace", "S1 Print · ACE", ["auto_leveling_support", "vibration_compensation_support", "flow_calibration_support", "camera_timelapse_support", "drying_first_support", "extfilbox_multicolor_model_suport"], 1, ace)
@@ -679,7 +679,8 @@ def add_print_printers():
                "pre_cancel_support", "shengwang_rdt_support", "delete_batch_support", "vibration_compensation_support", "auto_leveling_support",
                "custom_colors_support", "keep_print_head_temp_support", "preheating_support", "screen_sleep_support", "shengwang_rtc_support",
                "calibration_support", "camera_timelapse_support", "factory_reset_support"]
-    kx_box = box(40002, [slot(0, "PETG", (30, 30, 30), 5), slot(1, "PETG", (200, 40, 40), 5), slot(2, "PLA", (240, 240, 240), 4), slot(3, "PETG", (40, 90, 200), 4)])
+    # The real record reports this box with id -1 (and loaded_slot -1): ams_index must come from the box's position.
+    kx_box = box(40002, [slot(0, "PETG", (30, 30, 30), 5), slot(1, "PETG", (200, 40, 40), 5), slot(2, "PLA", (240, 240, 240), 4), slot(3, "PETG", (40, 90, 200), 4)], box_id=-1)
     rec(70014, "kx-print-copy", "Kobra X (record copy)", kx_true, 0, kx_box, model=("Anycubic Kobra X", 20030),
         tfi=(2, 13, 22, 37, 38, 39, 44, 45, 46, 48, 67, 2006), off_features=["drying_first_support"])
 add_print_printers()
