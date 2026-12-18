@@ -7,6 +7,7 @@
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/Preset.hpp"
 #include "ParamsPanel.hpp"
+#include "GUI.hpp"
 #include "Tab.hpp"
 #include "MainFrame.hpp"
 #include "GUI_App.hpp"
@@ -285,7 +286,7 @@ ParamsPanel::ParamsPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, c
         m_process_icon->Hide();
 
         m_title_label = new Label(m_top_panel, Label::Head_14, _L("Settings"));
-        m_back_btn = new QuickText(m_top_panel, wxString::FromUTF8("\u2039 ") + _CTX("Back", "Sidebar"));
+        m_back_btn = new QuickText(m_top_panel, wxString::FromUTF8("\u2039 ") + _L_CONTEXT("Back", "Sidebar"));
         m_back_btn->SetFont(Label::Body_13);
         m_back_btn->SetForegroundColour(wxColour("#009688"));
         m_back_btn->SetCursor(wxCURSOR_HAND);

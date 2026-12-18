@@ -1,4 +1,5 @@
 #include "SettingsHints.hpp"
+#include "GUI.hpp"
 
 #include <algorithm>
 #include <cfloat>

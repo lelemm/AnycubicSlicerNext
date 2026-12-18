@@ -4,7 +4,7 @@
 #include "WorkbenchHost.hpp"
 #include "WorkbenchPanel.hpp"
 
-#include "libslic3r/GCode/PostProcessor.hpp"
+#include "slic3r/GUI/PostProcessor.hpp"
 #include "libslic3r/Print.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/Utils.hpp"
@@ -148,7 +148,7 @@ void run_print_action()
     // Filaments of the sliced job: index (0-based, as the slicer's filament list), colour, type.
     const auto *colours = cfg.option<ConfigOptionStrings>("filament_colour");
     const auto *types   = cfg.option<ConfigOptionStrings>("filament_type");
-    for (int ext : plate->get_used_extruders()) {
+    for (int ext : plate->get_used_filaments()) {
         int i = ext - 1;
         if (i < 0)
             continue;
@@ -166,7 +166,7 @@ void run_print_action()
     }
     BOOST_LOG_TRIVIAL(info) << "Cloud print: plate ready (" << job->filaments.size() << " filament(s)"
                             << (job->gcode_3mf.empty() ? "" : ", with .gcode.3mf") << "), opening the send sheet";
-    mf->request_select_tab(MainFrame::tpMonitor);
+    mf->request_select_tab(TAB_ID_MONITOR);
 }
 
 }}} // namespace Slic3r::GUI::Workbench

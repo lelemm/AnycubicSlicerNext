@@ -5977,9 +5977,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     }
 
 
-    if (!docked) { // ui-next: the docked column shows these totals as headline numbers at the top
     // total estimated printing time section
-    ImGui::Spacing();
     std::string time_title = m_viewer.get_view_type() == libvgcode::EViewType::FeatureType ? _u8L("Total estimation") : _u8L("Time Estimation");
     auto can_show_mode_button = [this](libvgcode::ETimeMode mode) {
         std::vector<std::string> time_strs;
@@ -5995,6 +5993,8 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     };
 
     const libvgcode::ETimeMode time_mode_id = m_viewer.get_time_mode();
+    if (!docked) { // ui-next: the docked column shows these totals as headline numbers at the top
+    ImGui::Spacing();
     if (can_show_mode_button(time_mode_id)) {
         switch (time_mode_id)
         {

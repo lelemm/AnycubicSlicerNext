@@ -1,4 +1,5 @@
 #include "ProcessQuickView.hpp"
+#include "GUI.hpp"
 
 #include <algorithm>
 #include <cstdio>

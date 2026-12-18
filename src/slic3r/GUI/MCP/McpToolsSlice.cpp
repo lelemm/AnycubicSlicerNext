@@ -17,6 +17,7 @@
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 
 #include <boost/filesystem.hpp>
+#include <map>
 #include <thread>
 
 namespace Slic3r { namespace GUI { namespace MCP {
@@ -96,12 +97,31 @@ json slice_report(int plate_idx, const std::set<std::string> &include, int layer
 
     const auto &ps   = res->print_statistics;
     const auto &mode = ps.modes[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)];
+    // 2.5 keeps per-role / per-move / per-layer times only in the moves (each move carries its own time),
+    // the preview (libvgcode) sums them the same way.
+    const size_t                                 tm = static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal);
+    std::map<ExtrusionRole, double>              roles_times;
+    std::map<EMoveType, double>                  moves_times;
+    std::map<unsigned int, double>               layer_time;
+    std::map<unsigned int, float>                layer_z;
+    for (const auto &m : res->moves) {
+        const double t = m.time[tm];
+        moves_times[m.type] += t;
+        if (m.type == EMoveType::Extrude) {
+            roles_times[m.extrusion_role] += t;
+            auto z = layer_z.find(m.layer_id);
+            if (z == layer_z.end() || m.position.z() > z->second) layer_z[m.layer_id] = m.position.z();
+        }
+        layer_time[m.layer_id] += t;
+    }
+    // layers = the ones with extrusions (as the preview's layer slider)
+    std::vector<std::pair<unsigned int, float>> layers_z(layer_z.begin(), layer_z.end());
     json        r;
     r["plate"]                 = plate_idx;
     r["estimated_time_s"]      = round_to(mode.time, 1);
     r["estimated_time"]        = get_time_dhms(mode.time);
     r["prepare_time_s"]        = round_to(mode.prepare_time, 1);
-    r["layer_count"]           = mode.layers_times.size();
+    r["layer_count"]           = layers_z.size();
     const PrintStatistics &pst = print->print_statistics();
     r["totals"] = json{{"filament_m", round_to(pst.total_used_filament / 1000.0, 3)},
                        {"filament_g", round_to(pst.total_weight, 2)},
@@ -138,7 +158,7 @@ json slice_report(int plate_idx, const std::set<std::string> &include, int layer
 
     if (include.count("time_by_feature")) {
         json roles = json::array();
-        for (const auto &rt : mode.roles_times) {
+        for (const auto &rt : roles_times) {
             json e{{"feature", ExtrusionEntity::role_to_string(rt.first)}, {"time_s", round_to(rt.second, 1)},
                    {"percent", mode.time > 0 ? round_to(100.0 * rt.second / mode.time, 1) : 0.0}};
             auto u = ps.used_filaments_per_role.find(rt.first);
@@ -152,7 +172,7 @@ json slice_report(int plate_idx, const std::set<std::string> &include, int layer
     }
     if (include.count("time_by_move")) {
         json moves = json::array();
-        for (const auto &mt : mode.moves_times)
+        for (const auto &mt : moves_times)
             moves.push_back(json{{"move", move_type_name(mt.first)}, {"time_s", round_to(mt.second, 1)}});
         r["time_by_move"] = moves;
     }
@@ -166,24 +186,15 @@ json slice_report(int plate_idx, const std::set<std::string> &include, int layer
         r["objects"] = objs;
     }
     if (include.count("layers")) {
-        // Layer heights come from the extrusion moves (as in the preview); times from the app's estimator.
-        std::vector<float> zs;
-        for (const auto &m : res->moves)
-            if (m.type == EMoveType::Extrude && (zs.empty() || std::abs(m.position.z() - zs.back()) > 1e-4f)) zs.push_back(m.position.z());
-        std::sort(zs.begin(), zs.end());
-        zs.erase(std::unique(zs.begin(), zs.end(), [](float a, float b) { return std::abs(a - b) < 1e-4f; }), zs.end());
-        const auto &times = mode.layers_times;
-        const bool  aligned = zs.size() == times.size();
+        // Layers with extrusions, in order; time = every move of that layer (travels included), from the estimator.
+        const int   n       = (int) layers_z.size();
         json        layers  = json::array();
-        const int   n       = (int) times.size();
         for (int i = std::max(0, layer_offset); i < n && (int) layers.size() < layer_limit; ++i) {
-            json e{{"layer", i + 1}, {"time_s", round_to(times[i], 2)}};
-            if (aligned) e["z_mm"] = round_to(zs[i], 3);
+            json e{{"layer", i + 1}, {"time_s", round_to(layer_time[layers_z[i].first], 2)}, {"z_mm", round_to(layers_z[i].second, 3)}};
             layers.push_back(e);
         }
         r["layers"] = layers;
         if (layer_offset + (int) layers.size() < n) r["layers_next_offset"] = layer_offset + (int) layers.size();
-        if (!aligned) r["layers_note"] = "Layer heights could not be matched one-to-one with the time estimate's layers, so only times are given.";
     }
     // Warnings and errors the app reported for this plate.
     json warnings = json::array();
