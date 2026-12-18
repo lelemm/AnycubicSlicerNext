@@ -324,5 +324,5 @@ uid (printer), rtc_token, encryption_mode, encryption_key, encryption_kdf_salt, 
 the printer stops publishing ~30 s after its last viewer left. The page plays the stream with the LAN camera's
 mpegts.js settings and first checks `MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028"')` (a GStreamer
 H.264 decoder is needed). Mock: `mock/native_mock.py` answers order 1001 in the real shape and serves a mock SDK zip
-(modes: `POST /mock/camera-mode?order=ok|refuse|offline|nortc&sdk=ok|fail|badsum&helper=ok|crash|novideo|printerleft`);
+(modes: `POST /mock/camera-mode?order=ok|refuse|offline|nortc|expired&sdk=ok|fail|badsum&helper=ok|crash|novideo|printerleft`);
 `mock/fake_cloudcam.py` stands in for the helper (`ACNEXT_CLOUDCAM_HELPER`, loopback mode only).

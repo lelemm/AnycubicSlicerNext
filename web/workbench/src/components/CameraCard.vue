@@ -57,7 +57,7 @@ const REASONS: Record<string, string> = {
   'printer-left': 'cam.err.printerLeft', 'token-expired': 'cam.err.expired',
 };
 function reasonText(reason: string, msg?: string): string {
-  if (reason === 'order' && msg) return msg; // the cloud's own explanation (offline, busy, …)
+  if (reason === 'order' && msg) return `${t('cam.err.order')}: ${msg}`; // plus the cloud's own explanation (English)
   return t(REASONS[reason] || 'cam.err.helperFailed');
 }
 

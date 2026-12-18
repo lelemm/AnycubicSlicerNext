@@ -458,7 +458,7 @@ class CloudH(BaseHTTPRequestHandler):
 # encryption_key, encryption_kdf_salt (base64 of 32 bytes), event_id. All values here are invented. Without
 # "shengwang_rtc_support": true the real server refuses ("Video service upgraded…"). The session handed out is written
 # to <work>/camera-session.json so the fake helper (fake_cloudcam.py) can check what the app passed on.
-# Modes (POST /mock/camera-mode?...): order=ok|refuse|offline|nortc, sdk=ok|fail|badsum, helper=ok|crash|novideo|printerleft.
+# Modes (POST /mock/camera-mode?...): order=ok|refuse|offline|nortc|expired, sdk=ok|fail|badsum, helper=ok|crash|novideo|printerleft.
 # The mock SDK zip (GET /mock/agora-sdk.zip) holds five placeholder files named like the SDK's libraries; its
 # SHA-256 and size are written to <work>/agora-sdk.sha256 / agora-sdk.size for ACNEXT_AGORA_SDK_SHA256 / _SIZE.
 CAMERA_MODE = {"order": "ok", "sdk": "ok", "helper": "ok"}
@@ -495,6 +495,8 @@ def camera_order(headers, body, bj):
         return {"code": 10004, "msg": "Printer not found", "data": None}
     if CAMERA_MODE["order"] == "offline" or int(pr.get("device_status", 1)) != 1:
         return {"code": 10011, "msg": "The printer is offline.", "data": None}
+    if CAMERA_MODE["order"] == "expired":  # what the cloud answers when the sign-in has expired
+        return {"code": 10001, "msg": "Token expired, please log in again.", "data": None}
     if CAMERA_MODE["order"] == "refuse":
         return {"code": 10012, "msg": "The printer is busy with another video session.", "data": None}
     sw = {"appid": os.urandom(16).hex(), "channel": "mock-" + os.urandom(6).hex(), "client_uid": 100000 + int.from_bytes(os.urandom(2), "big"),

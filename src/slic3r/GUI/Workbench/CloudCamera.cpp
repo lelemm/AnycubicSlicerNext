@@ -573,9 +573,11 @@ void CloudCamera::reader(std::shared_ptr<Stream> s, int err_fd)
         s->state  = "failed";
         s->reason = !fail_reason.empty() && WIFEXITED(status) ? fail_reason : "crashed";
     }
-    BOOST_LOG_TRIVIAL(info) << "Cloud camera: helper ended ("
-                            << (WIFEXITED(status) ? "exit " + std::to_string(WEXITSTATUS(status)) : "signal " + std::to_string(WTERMSIG(status)))
-                            << ", " << s->state << ": " << s->reason << ")";
+    std::string how = WIFEXITED(status) ? "exit " + std::to_string(WEXITSTATUS(status)) : "signal " + std::to_string(WTERMSIG(status));
+    if (s->state == "failed")
+        BOOST_LOG_TRIVIAL(warning) << "Cloud camera: helper failed (" << how << ", " << s->reason << ")";
+    else
+        BOOST_LOG_TRIVIAL(info) << "Cloud camera: helper ended (" << how << ", " << s->reason << ")";
 #else
     (void) s;
     (void) err_fd;
