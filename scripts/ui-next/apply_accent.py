@@ -43,7 +43,7 @@ def targets():
             rel_root = os.path.relpath(root, tree)
             if rel_root.startswith(SKIP_DIRS): continue
             for f in files:
-                if not f.endswith(exts) or f.endswith(".min.js"): continue
+                if not f.endswith(exts) or f.endswith((".min.js", ".test.js")): continue
                 p = os.path.join(root, f)
                 if os.path.relpath(p, tree) in SKIP_FILES: continue
                 yield p
