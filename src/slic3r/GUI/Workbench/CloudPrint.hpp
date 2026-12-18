@@ -72,6 +72,10 @@ std::string ams_info(const std::vector<AmsEntry> &map);
 std::string order_form(long long printer_id, long long file_id, const TaskSettings &s, const std::vector<AmsEntry> &map);
 } // namespace wire
 
+// One signed JSON POST to the cloud REST API (same transport as the send sequence; logs the path and the reply code
+// only). Returns the parsed reply object, or null; `http` / `error` describe the transport.
+nlohmann::json cloud_post_json(CloudAccount &account, const std::string &path, const std::string &body, long &http, std::string &error);
+
 class CloudPrint
 {
 public:

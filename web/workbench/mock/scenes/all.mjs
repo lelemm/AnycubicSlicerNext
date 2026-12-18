@@ -22,6 +22,15 @@ export default async function (p) {
     await B({ select: 'Kobra S1 (LAN)' }); await p.clickSel('.cam .play'); await p.sleep(1500); await shot('06a-lan-camera-connecting');
     await p.eval('__mock.camera()'); await p.sleep(800); await shot('06b-lan-camera-mock-stream');
   }
+  if (want('14-cloud-camera')) {
+    const cam = (m) => fetch(`http://127.0.0.1:${PORT}/mock/camera?open=${m}`);
+    await cam('consent'); await B({ select: 'Workshop' }); await shot('14a-cloud-camera-idle');
+    await p.clickSel('.cam .play'); await p.sleep(800); await shot('14b-cloud-camera-consent');
+    await p.clickSel('.cam .btn.pri'); await p.sleep(1200); await shot('14c-cloud-camera-downloading');
+    await cam('order'); await B({ select: 'Workshop' }); await p.clickSel('.cam .play'); await p.sleep(800); await shot('14d-cloud-camera-refused');
+    await cam('ok'); await B({ select: 'Workshop' }); await p.clickSel('.cam .play'); await p.sleep(800); await shot('14e-cloud-camera-connecting');
+    await cam('consent');
+  }
   if (want('07-lan-idle')) { await B({ select: 'Kobra 3 (LAN)' }); await shot('07-lan-idle-drying'); }
   if (want('08-lan-paused')) { await B({ select: 'Kobra S1 (LAN)', lanMode: { ks1: 'paused' } }); await shot('08-lan-paused'); }
   if (want('09-lan-failed')) { await B({ select: 'Kobra S1 (LAN)', lanMode: { ks1: 'failed' } }); await shot('09-lan-failed-error'); }

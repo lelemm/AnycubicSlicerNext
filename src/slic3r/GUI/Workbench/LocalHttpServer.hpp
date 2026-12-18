@@ -38,6 +38,16 @@ struct HttpPipe
     std::function<bool(const std::string &addr)>  allow; // checked for every resolved address
 };
 
+// Streaming from a local producer (the cloud camera helper): the session answers 200 with `content_type`, sends what
+// is read from `fd` (a pipe; the session takes ownership) as a chunked body, and calls `on_close` exactly once when
+// the stream ends for any reason (producer finished, client went away, server stopped). POSIX only.
+struct HttpSource
+{
+    int                   fd{-1};
+    std::string           content_type{"application/octet-stream"};
+    std::function<void()> on_close;
+};
+
 struct HttpResponse
 {
     int                                              status{200};
@@ -45,6 +55,7 @@ struct HttpResponse
     std::string                                      body;
     std::vector<std::pair<std::string, std::string>> headers;
     std::shared_ptr<HttpPipe>                        pipe;
+    std::shared_ptr<HttpSource>                      source;
 };
 
 // Must be called exactly once; may be called from any thread.

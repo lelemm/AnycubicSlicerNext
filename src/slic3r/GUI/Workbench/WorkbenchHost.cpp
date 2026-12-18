@@ -1,5 +1,6 @@
 #include "WorkbenchHost.hpp"
 #include "CloudAccount.hpp"
+#include "CloudCamera.hpp"
 #include "CloudPrint.hpp"
 #include "LocalHttpServer.hpp"
 #include "MqttClient.hpp"
@@ -132,6 +133,7 @@ bool WorkbenchHost::start()
             }
         },
         [weak] { if (auto self = weak.lock()) self->call_page("print_job", json::array()); });
+    m_camera = std::make_shared<CloudCamera>(m_account);
     m_account->set_listener([weak] {
         auto self = weak.lock();
         if (!self)
@@ -210,6 +212,13 @@ void WorkbenchHost::shutdown()
         print = std::move(m_print);
     }
     print.reset(); // stops and joins a running send (outside the lock: its progress callback takes the lock)
+    std::shared_ptr<CloudCamera> camera;
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        camera = std::move(m_camera);
+    }
+    if (camera)
+        camera->shutdown(); // camera helpers leave their channels
     std::lock_guard<std::mutex> lk(m_mutex);
     m_mach.clear();
     m_cloud.reset();
@@ -426,6 +435,19 @@ void WorkbenchHost::handle_http(const HttpRequest &req, HttpResponderFn respond)
     }
     if (boost::starts_with(rest, "lan/"))
         return handle_lan_proxy(rest.substr(4), req, respond);
+    if (boost::starts_with(rest, "cloudcam/")) {
+        // ui-next camera: live FLV from the cloud camera helper (one-time id from camera/cloud_open).
+        std::shared_ptr<CloudCamera> cam;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            cam = m_camera;
+        }
+        if (req.method != "GET" || !cam)
+            return respond(text_response(405, "method not allowed"));
+        HttpResponse r;
+        cam->stream(rest.substr(9), r);
+        return respond(std::move(r));
+    }
     if (rest == "cloud" || boost::starts_with(rest, "cloud/"))
         return handle_cloud_proxy(rest.size() > 5 ? rest.substr(5) : std::string("/"), req, respond);
     if (req.method != "GET")
@@ -528,6 +550,26 @@ void WorkbenchHost::handle_api(const std::string &module, const std::string &res
             else
                 code = -1;
         }
+    }
+    else if (module == "camera") {
+        std::shared_ptr<CloudCamera> cam;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            cam = m_camera;
+        }
+        if (cam && resource == "cloud_open") {
+            // Sends order 1001 (a blocking cloud request): off the network thread, answered when done.
+            std::thread([cam, args, respond] {
+                int  c = 0;
+                json d = cam->api("cloud_open", args, c);
+                respond(json_response(reply(c, d)));
+            }).detach();
+            return;
+        }
+        if (cam)
+            data = cam->api(resource, args, code);
+        else
+            code = -1;
     }
     else {
         code = -1;

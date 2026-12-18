@@ -2,7 +2,7 @@
 // Every call is `<base><module>/<resource>`; the host answers JSON `{ code, data }`.
 // See HOST-CONTRACT.md for the list of modules and resources we use.
 
-export type HostModule = 'app' | 'account' | 'mach_mqtt' | 'cloud_mqtt' | 'ssdp' | 'downloader' | 'print';
+export type HostModule = 'app' | 'account' | 'mach_mqtt' | 'cloud_mqtt' | 'ssdp' | 'downloader' | 'print' | 'camera';
 
 export interface HostReply<T = unknown> {
   code?: number;
