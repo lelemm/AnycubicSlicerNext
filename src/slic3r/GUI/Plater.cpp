@@ -818,6 +818,8 @@ Sidebar::Sidebar(Plater *parent)
         // ui-next: printer, bed type and the printer buttons share one row.
         bed_type_title->Hide();
         m_bed_type_list->SetToolTip(_L("Bed type"));
+        // ui-next: the box is narrow in the compact printer row; its list must still show the whole plate names.
+        m_bed_type_list->GetDropDown().SetUseContentWidth(true);
         hsizer_printer->Add(m_bed_type_list, 2, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
         hsizer_printer->Add(edit_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
         hsizer_printer->Add(connection_btn, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(SidebarProps::ElementSpacing()));
