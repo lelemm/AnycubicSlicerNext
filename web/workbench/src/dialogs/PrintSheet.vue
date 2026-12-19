@@ -26,6 +26,10 @@ const available = computed(() => (printer.value ? printOptions(printer.value) : 
 const slots = computed(() => (printer.value ? loadedSlots(printer.value) : []));
 const mapped = computed(() => needsMapping(slots.value)); // a box is connected: every filament gets a slot (§11)
 const block = computed(() => (login.value.loggedIn ? blockReason(props.job, printer.value, name.value, mapping, slots.value) : 'print.block.signIn'));
+// The model check names both sides, so a plate sliced with another printer profile is obvious at a glance.
+const blockText = computed(() => block.value === 'print.block.model'
+  ? t('print.block.model', { job: props.job.printer_model || '?', printer: printer.value?.properties.modelName || printer.value?.model || '?' })
+  : block.value ? t(block.value) : '');
 
 onMounted(async () => {
   try { memory = JSON.parse((await configRead(MEMORY_KEY)) || '{}') || {}; } catch { memory = {}; }
@@ -143,7 +147,7 @@ const statusText = (st: string) => t('status.' + st);
       </div>
     </div>
 
-    <div v-if="block && !sending" class="note warn" role="status">{{ t(block) }}</div>
+    <div v-if="block && !sending" class="note warn" role="status">{{ blockText }}</div>
     <div v-if="failed && !sending" class="note bad" role="alert">
       <b>{{ t('print.failed', { step: t('print.stepName.' + (failed.failed_step || failed.step)) }) }}</b>
       <div v-if="failed.msg" class="msg">{{ failed.msg }}</div>

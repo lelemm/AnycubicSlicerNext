@@ -302,7 +302,7 @@
  "print.block.assign": "Associe os filamentos aos compartimentos corretos do ACE Pro antes de imprimir.",
  "print.block.busy": "A impressora está ocupada; não é possível iniciar a impressão",
  "print.block.loading": "Carregando os dados da impressora…",
- "print.block.model": "Modelo diferente; não é possível iniciar a impressão. A placa foi fatiada para outro modelo de impressora.",
+ "print.block.model": "Modelo diferente; não é possível iniciar a impressão. A placa foi fatiada com o perfil de {job}, mas a impressora é {printer}. Escolha o perfil de {printer} em Preparar e fatie de novo.",
  "print.block.name": "O nome não pode ficar vazio.",
  "print.block.no3mf": "Esta impressora recebe um arquivo .gcode.3mf empacotado, que não pôde ser gerado para esta placa.",
  "print.block.noAce": "ACE Pro não conectado. Não é possível imprimir em várias cores. Verifique a rede e o cabo do ACE Pro.",

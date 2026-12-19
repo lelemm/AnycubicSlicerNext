@@ -302,7 +302,7 @@
  "print.block.assign": "Assign filaments to correct ACE Pro slots before printing.",
  "print.block.busy": "Printer is busy, unable to initiate printing",
  "print.block.loading": "Loading printer details…",
- "print.block.model": "Model mismatch, unable to initiate printing. The plate was sliced for another printer model.",
+ "print.block.model": "Model mismatch, unable to initiate printing. The plate was sliced with the {job} profile, but the printer is a {printer}. Choose the {printer} profile in Prepare and slice again.",
  "print.block.name": "Name can't be empty.",
  "print.block.no3mf": "This printer takes a packaged .gcode.3mf file, which could not be made for this plate.",
  "print.block.noAce": "ACE Pro not connected. Can't print multi-color. Check network and ACE Pro cable.",
