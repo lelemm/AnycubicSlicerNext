@@ -7,10 +7,14 @@ can connect to the running slicer and:
 - **read** what is loaded: project, plates, presets, objects with their size, volume, triangles, transforms,
   overrides, modifiers and mesh health, rendered images of an object or plate, and the slicing results;
 - **change** settings (any process, filament or printer option, at project level or per object / per part),
-  presets, application preferences (safe subset) and the scene (import, replace a mesh, move / rotate / scale,
-  auto-orient, arrange, copies, delete, split, filament assignment, plates, simplify);
+  presets, the plate type, filament colours, application preferences (safe subset) and the scene (import, several
+  files as the parts of one object, parts / modifiers / support blockers and enforcers inside an object, support
+  painting by region, replace a mesh, move / rotate / scale, auto-orient, arrange, copies, delete, split, filament
+  per object or per part, plates, prime tower position, simplify);
 - **slice** and read the outcome (time, filament per filament in m and g, cost, time per feature, layers,
-  warnings), then iterate: inspect, propose, apply, slice, compare, and export the G-code.
+  warnings) and the toolpaths themselves (tool changes per layer, extent and flow of each feature, supports inside
+  a region, travels without retraction), then iterate: inspect, propose, apply, slice, compare, and export the
+  G-code.
 
 Every tool is a thin wrapper around something the application already does; the server does not compute its own
 estimates or analyses. When the app cannot do something (for example mesh repair outside Windows) the tool says so.
@@ -27,7 +31,9 @@ printer.
 
 While the server is on, a small **● AI** indicator (**● IA** in Portuguese) is shown next to the slice buttons: grey
 dot when no assistant is active, green while an assistant is talking to the app (requests in the last 15 s), red if
-the server could not start (for example the port is in use); its tooltip says which. On windows narrower than
+the server could not start (for example the port is in use); its tooltip says which. When the port is taken by
+another program, Preferences says so in red and offers **Try again** (after closing that program) next to the port
+field (to choose another port). On windows narrower than
 1400 px only the coloured dot is shown, because the top bar has no spare room there. Clicking it opens the
 **activity log**, which also lists earlier sessions (read from `<data dir>/log/mcp-activity.log`).
 
@@ -84,7 +90,9 @@ This is a control channel into the user's machine, so:
 
 - **Off by default.** Only the Preferences switch turns it on.
 - **Loopback only.** The server binds `127.0.0.1` (default port 13680, configurable). It is not reachable from the
-  network.
+  network. Its sockets are not inherited by the programs the app starts (WebKit helpers, the cloud-camera helper,
+  shell commands): before this was fixed such a helper could keep the port busy after the server stopped or the app
+  closed ("address already in use" on the next start). On Windows the port is bound for exclusive use.
 - **Bearer token.** Every request must carry `Authorization: Bearer <token>`. The token (32 random bytes, hex) is
   generated per installation when the server is first enabled and stored in the app configuration. **New token**
   in Preferences invalidates the old one. Tokens in the URL are not accepted. Wrong or missing token: `401`.
@@ -92,17 +100,20 @@ This is a control channel into the user's machine, so:
   other than the server's own (`http://127.0.0.1:<port>` / `http://localhost:<port>`) get `403`, so web pages in a
   browser cannot use the server. The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>` (protection
   against DNS rebinding), otherwise `403`.
-- **Confined file access.** Tools that read or write files (import, replace mesh, export model / G-code) only
+- **Confined file access.** Tools that read or write files (import, import parts, add a part from a file, replace
+  mesh, export model / G-code) only
   accept paths inside the **exchange folders** listed in Preferences (default: `Documents/AnycubicSlicerNext-MCP`).
   Paths are resolved (`..`, `.` and symbolic links) before the check; relative paths and plain file names go to the
   first exchange folder; existing files are only replaced with `overwrite: true`.
 - **No printer control** (see above). Network, account, sync, language and developer preferences cannot be changed.
-- **Undo and audit.** Every change to the 3D project (transform, settings per object, import, replace, split,
-  delete, simplify, orient, arrange, filament assignment, plates) is taken through the app's undo snapshots, so the
+- **Undo and audit.** Every change to the 3D project (transform, settings per object, import, import parts, added
+  parts / modifiers / blockers, support painting, replace, split, delete, simplify, orient, arrange, filament
+  assignment, plates, prime tower position) is taken through the app's undo snapshots, so the
   user can undo it with Ctrl+Z like their own edits. Project-level setting changes behave like edits in the settings
   tabs: they show as modified (with the revert arrow) and are not saved to the preset unless `save_preset` is
   called; the app does not keep preset edits in the 3D undo history, so `set_settings` with `null` restores the
-  preset value. Every changing call (and every export) is listed in the **activity log** (time, client name,
+  preset value. The plate type (`set_bed_type`) and filament colours (`set_filament_color`) are project options the
+  app does not keep in the undo history either (as when chosen by hand); those tools return the old value. Every changing call (and every export) is listed in the **activity log** (time, client name,
   action, result, details), which is also appended to `<data dir>/log/mcp-activity.log`.
 - **Request limits.** 16 MB per request body, 32 concurrent connections, 5 minutes idle timeout per connection.
 
@@ -148,14 +159,33 @@ This is a control channel into the user's machine, so:
 To optimise geometry outside the app: `export_model` (STL of one object) -> modify with external tools ->
 `replace_object_mesh` (keeps placement, settings and modifiers; undoable).
 
+Recipes that came out of real use:
+
+- **Keep supports out of a socket or cavity**: `get_object` (bounding boxes) -> `add_volume` with
+  `type: "support_blocker"`, `shape: "box"` around the cavity, or `paint_supports` with `state: "blocker"` and a box
+  (optionally `facing_down_within_deg`) -> `slice` -> `inspect_toolpaths` with `features: ["Support", "Support
+  interface"]` and the same box: no entry means no support there.
+- **Two colours in one object**: `import_parts` with the files of each part (exported in the same coordinates)
+  and `filaments` per part, `set_filament_color` for the slots, `set_prime_tower_position` if the tower is in the
+  way -> `slice` -> `inspect_toolpaths`: `tool_changes` lists every change with its layer and height, the
+  `Prime tower` feature its real extent.
+- **Brim (or any per-object option) on some objects only**: `set_settings` with `object_id`.
+- **Check a filament's limits**: `inspect_toolpaths` -> `flow.peak` and `flow.filament_limits` (moves above the
+  filament's max volumetric speed), `travels.without_retraction` for stringing.
+- **Plate type**: `set_bed_type` (the temperatures it selects are returned).
+- **Save a copy of the project**: `export_model` with `scope: "project"`, `format: "3mf"`.
+
 ## Limits and what is intentionally not exposed
 
 - Printer control and sending to printers (later, separately confirmed step).
 - Mesh repair ("Fix model") is only available on Windows in the app and is interactive; `get_object` reports mesh
   health but there is no repair tool.
 - Cut: the app's cut works through the interactive gizmo; no cut tool is provided.
-- Painting (supports, seams, colors), variable layer height editing and height-range modifiers are read-only
-  (reported by `get_object`), not editable.
+- Painting: support blockers / enforcers can be painted by region (`paint_supports`, whole triangles; the app's
+  brush subdivides triangles, this tool does not). Seam and colour painting, variable layer height editing and
+  height-range modifiers are read-only (reported by `get_object`), not editable.
+- Saving the project over its own file or under a new name outside the exchange folders is not offered (file
+  writes stay inside the exchange folders); `export_model` writes a project copy there.
 - Rendered images use the thumbnail renderer: model parts only, no bed, supports or toolpaths. There is no
   rendering of the sliced preview.
 - Per-layer data is what the app's estimator gives (time per layer; heights when they can be matched to the
@@ -168,13 +198,14 @@ To optimise geometry outside the app: `export_model` (STL of one object) -> modi
 
 <!-- BEGIN GENERATED REFERENCE -->
 
-_Generated by `tests/mcp/gen_reference.py` from the running server (anycubic-slicer-next 01.10.01.50, protocol 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26)._
+_Generated by `tests/mcp/gen_reference.py` from the running server (anycubic-slicer-next 02.08.01.55, protocol 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26)._
 
-### Tools (36)
+### Tools (44)
 
 | Tool | Read-only | Destructive | Summary |
 |---|---|---|---|
 | [`add_plate`](#tool-add-plate) | no | no | Add a plate |
+| [`add_volume`](#tool-add-volume) | no | no | Add a part, modifier or support blocker |
 | [`arrange`](#tool-arrange) | no | no | Arrange all objects |
 | [`auto_orient`](#tool-auto-orient) | no | no | Auto-orient |
 | [`delete_object`](#tool-delete-object) | no | yes | Delete an object |
@@ -191,9 +222,12 @@ _Generated by `tests/mcp/gen_reference.py` from the running server (anycubic-sli
 | [`get_slice_result`](#tool-get-slice-result) | yes | no | Slicing result |
 | [`get_ui_state`](#tool-get-ui-state) | yes | no | UI state |
 | [`import_model`](#tool-import-model) | no | no | Import a model file |
+| [`import_parts`](#tool-import-parts) | no | no | Import files as parts of one object |
+| [`inspect_toolpaths`](#tool-inspect-toolpaths) | yes | no | Inspect the toolpaths |
 | [`list_objects`](#tool-list-objects) | yes | no | List objects |
 | [`list_presets`](#tool-list-presets) | yes | no | List presets |
 | [`open_setting`](#tool-open-setting) | no | no | Show a setting to the user |
+| [`paint_supports`](#tool-paint-supports) | no | no | Paint support blockers / enforcers |
 | [`redo`](#tool-redo) | no | no | Redo |
 | [`render_view`](#tool-render-view) | yes | no | Render an image |
 | [`replace_object_mesh`](#tool-replace-object-mesh) | no | yes | Replace an object's mesh |
@@ -201,8 +235,12 @@ _Generated by `tests/mcp/gen_reference.py` from the running server (anycubic-sli
 | [`search_options`](#tool-search-options) | yes | no | Search setting options |
 | [`select_objects`](#tool-select-objects) | no | no | Select objects |
 | [`select_preset`](#tool-select-preset) | no | no | Select a preset |
+| [`set_bed_type`](#tool-set-bed-type) | no | no | Choose the plate type |
+| [`set_filament_color`](#tool-set-filament-color) | no | no | Set a filament colour |
 | [`set_object_filament`](#tool-set-object-filament) | no | no | Assign a filament |
+| [`set_part_filament`](#tool-set-part-filament) | no | no | Assign a filament to a part |
 | [`set_preference`](#tool-set-preference) | no | no | Change an app preference |
+| [`set_prime_tower_position`](#tool-set-prime-tower-position) | no | no | Move the prime tower |
 | [`set_settings`](#tool-set-settings) | no | no | Change settings |
 | [`simplify_object`](#tool-simplify-object) | no | yes | Simplify a mesh |
 | [`slice`](#tool-slice) | no | no | Slice |
@@ -217,6 +255,23 @@ _Generated by `tests/mcp/gen_reference.py` from the running server (anycubic-sli
 Adds an empty plate and makes it current.
 
 No arguments.
+
+<a id="tool-add-volume"></a>
+#### `add_volume` — Add a part, modifier or support blocker
+
+Adds a volume to an existing object, like the object list's Add part / Add modifier / Support blocker / Support enforcer / Negative part commands: either a simple shape (box, cylinder with vertical axis, sphere) of a given size centred at a point, or a mesh from a file in an exchange folder. Coordinates are bed (scene) coordinates in mm, as reported by get_object. Typical uses: a support_blocker box inside a cavity or hole so no support is generated there; a support_enforcer under a spot that needs support; a modifier with its own settings (then set_settings with volume_index); a part from a file that was modelled in the same coordinates as the object (placement 'bed'). Returns the new volume_index and its bounding box. Undoable.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `object_id` | integer | yes | Object to add the volume to. |
+| `type` | one of `part`, `negative_part`, `modifier`, `support_blocker`, `support_enforcer` | yes | Kind of volume. |
+| `shape` | one of `box`, `cylinder`, `sphere` |  | A generated shape (give size_mm). |
+| `size_mm` | list of number |  | box: [x, y, z]; cylinder: [diameter, height]; sphere: [diameter]. |
+| `center_mm` | list of number |  | Centre of the shape [x, y, z] in bed coordinates (default: centre of the object's bounding box). |
+| `path` | string |  | Mesh file (STL, OBJ, 3MF, AMF, PLY) inside an exchange folder, instead of a shape. |
+| `placement` | one of `bed`, `center` |  | For a file: 'bed' (default) = the file's coordinates are bed coordinates; 'center' = centred on the object. |
+| `name` | string |  | Name shown in the object list. |
+| `filament` | integer (>= 1) |  | Filament (1-based) for a part or modifier; default: the object's. |
 
 <a id="tool-arrange"></a>
 #### `arrange` — Arrange all objects
@@ -276,7 +331,7 @@ Writes the G-code of a sliced plate to a file in an exchange folder, like Export
 <a id="tool-export-model"></a>
 #### `export_model` — Export geometry
 
-Writes geometry to a file in an allowed exchange folder so you can analyse or modify it with other tools: one object or one plate as STL/OBJ (world coordinates in mm, all instance transforms applied, model parts merged; negative volumes and modifiers are not subtracted), or a plate / the whole project as a 3MF (the app's project format, with settings). Bring a modified mesh back with replace_object_mesh (export it with coordinates='object' for that).
+Writes geometry to a file in an allowed exchange folder so you can analyse or modify it with other tools: one object or one plate as STL/OBJ (world coordinates in mm, all instance transforms applied, model parts merged; negative volumes and modifiers are not subtracted), or a plate / the whole project as a 3MF (the app's project format, with settings): scope 'project' + format '3mf' is the way to save a copy of the project; the app keeps working on its current file. Bring a modified mesh back with replace_object_mesh (export it with coordinates='object' for that).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -371,6 +426,34 @@ Adds the objects of a model file (STL, OBJ, 3MF, STEP, AMF, PLY) from an exchang
 |---|---|---|---|
 | `path` | string | yes | File inside an exchange folder (or a plain file name in the first one). |
 
+<a id="tool-import-parts"></a>
+#### `import_parts` — Import files as parts of one object
+
+Imports several mesh files (STL, OBJ, 3MF, AMF, PLY) from the exchange folders as the parts of ONE new object, keeping their positions relative to each other (files exported in a common coordinate system stay aligned), with an optional filament per part - e.g. a model split into a purple and a white part printed as one object with a colour change. placement 'keep' (default) uses the files' coordinates as bed coordinates; 'free_spot' moves the whole object to a free place on the plate. Undoable.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `paths` | list of string | yes | Mesh files, one per part. |
+| `name` | string |  | Object name (default: the first file's name). |
+| `placement` | one of `keep`, `free_spot` |  | 'keep' (default) or 'free_spot'. |
+| `filaments` | list of integer |  | Filament (1-based) per path, same order; 0 = the object's filament. |
+
+<a id="tool-inspect-toolpaths"></a>
+#### `inspect_toolpaths` — Inspect the toolpaths
+
+Answers questions about the sliced toolpaths of a plate from the app's own processed G-code, without exporting and parsing it: per feature (outer wall, support, support interface, prime tower, brim, ...) the extruded length, volume, grams, layers, z range, XY extent, line widths, volumetric flow (median / p95 / max), speed and fan range; every tool (filament) change with its layer and height, and the first/last layer of each filament; the peak volumetric flow and how many moves exceed each filament's max volumetric speed; and the travels between extrusions with / without retraction (longest unretracted ones listed). Limit it to a box and/or z range (bed coordinates, as in get_object) and/or to some features - e.g. features ["Support", "Support interface"] with a box around a socket shows whether supports were generated inside it.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `plate` | integer (>= -1) |  | Plate (0-based, -1 = current). |
+| `features` | list of string |  | Only these features (names as in get_slice_result time_by_feature, e.g. 'Support', 'Prime tower', 'Outer wall'). |
+| `box_min_mm` | list of number |  | Region corner [x, y, z] (bed coordinates). |
+| `box_max_mm` | list of number |  | Opposite region corner [x, y, z]. |
+| `z_min_mm` | number |  | Only from this height. |
+| `z_max_mm` | number |  | Only up to this height. |
+| `min_travel_mm` | number |  | Ignore travels shorter than this (default 2 mm). |
+| `tool_change_limit` | integer (>= 0, <= 5000) |  | Maximum tool changes listed (default 100). |
+
 <a id="tool-list-objects"></a>
 #### `list_objects` — List objects
 
@@ -401,6 +484,22 @@ Opens the settings page that contains an option and highlights it, so the user c
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `key` | string | yes | Option key (see search_options). |
+
+<a id="tool-paint-supports"></a>
+#### `paint_supports` — Paint support blockers / enforcers
+
+Marks triangles of an object's surface as support blocker or enforcer (or erases the marks), the data the app's Support painting tool stores, selected by region instead of by brush: triangles inside a box (bed coordinates in mm, as in get_object; 'inside' = all three corners in the box, 'centroid' = its centre) and/or triangles facing down within an angle of straight down. Typical use: blocker on the walls of a socket or cavity so no support grows inside it. Whole triangles are painted. dry_run reports what would be selected. Undoable; slice to see the effect (inspect_toolpaths with a box checks the region afterwards).
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `object_id` | integer | yes | Object to paint. |
+| `state` | one of `blocker`, `enforcer`, `none` | yes | blocker, enforcer, or none to erase. |
+| `box_min_mm` | list of number |  | Box corner [x, y, z] (bed coordinates). |
+| `box_max_mm` | list of number |  | Opposite box corner [x, y, z]. |
+| `select` | one of `inside`, `centroid` |  | 'inside' (default): all three corners in the box; 'centroid': the triangle's centre in the box. |
+| `facing_down_within_deg` | number |  | Only triangles whose normal is within this angle of straight down (0-180; 90 = any downward-facing triangle). |
+| `volume_index` | integer (>= 0) |  | Only this part (default: all parts). |
+| `dry_run` | boolean |  | Only report the triangles that would be painted. |
 
 <a id="tool-redo"></a>
 #### `redo` — Redo
@@ -481,6 +580,25 @@ Selects a printer, process or filament preset by name, like the preset combo box
 | `unsaved_changes` | one of `refuse`, `keep`, `discard` |  | What to do with unsaved changes of the current preset (default refuse). |
 | `filament` | integer (>= 1) |  | Filament slot (1-based) when the project has several filaments. |
 
+<a id="tool-set-bed-type"></a>
+#### `set_bed_type` — Choose the plate type
+
+Chooses the build plate type (Textured PEI Plate, Cool Plate, ...) like the plate-type list of the sidebar. It decides which bed temperatures of the filaments are used. Only types the selected printer supports are accepted. Returns the bed temperatures for the new type and plates that have their own type.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `bed_type` | string | yes | Plate type name, e.g. 'Textured PEI Plate', 'Cool Plate', 'High Temp Plate'. |
+
+<a id="tool-set-filament-color"></a>
+#### `set_filament_color` — Set a filament colour
+
+Sets the colour of one filament slot (1-based) like the colour picker of the filament list: changes the 3D view, the thumbnails and the colour written to the project, and the app recalculates flushing volumes when that option is on. It does not change the filament preset.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `filament` | integer (>= 1) | yes | Filament slot (1-based). |
+| `color` | string | yes | Colour as '#RRGGBB'. |
+
 <a id="tool-set-object-filament"></a>
 #### `set_object_filament` — Assign a filament
 
@@ -491,6 +609,17 @@ Assigns one of the project's filaments (1-based) to a whole object, like the fil
 | `object_id` | integer | yes | Object. |
 | `filament` | integer (>= 1) | yes | Filament number (1-based). |
 
+<a id="tool-set-part-filament"></a>
+#### `set_part_filament` — Assign a filament to a part
+
+Assigns one of the project's filaments (1-based) to one part or modifier of a multi-part object, like the filament column of that part's row in the object list. 0 makes a part follow the object's filament. For a whole object use set_object_filament. Undoable.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `object_id` | integer | yes | Object. |
+| `volume_index` | integer (>= 0) | yes | Part or modifier (see get_object volumes). |
+| `filament` | integer (>= 0) | yes | Filament number (1-based), or 0 to inherit the object's. |
+
 <a id="tool-set-preference"></a>
 #### `set_preference` — Change an app preference
 
@@ -500,6 +629,17 @@ Changes one application preference from the safe subset listed by get_preference
 |---|---|---|---|
 | `key` | string | yes | Preference key from get_preferences. |
 | `value` | boolean | yes | New value. |
+
+<a id="tool-set-prime-tower-position"></a>
+#### `set_prime_tower_position` — Move the prime tower
+
+Moves the prime (wipe) tower of a plate, like dragging it in the 3D view. x_mm / y_mm are the tower's front-left corner in the plate's own coordinates (the G-code X/Y). The current position is listed by get_project. Undoable.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `x_mm` | number | yes | X of the front-left corner (mm). |
+| `y_mm` | number | yes | Y of the front-left corner (mm). |
+| `plate` | integer (>= -1) |  | Plate (0-based, -1 = current). |
 
 <a id="tool-set-settings"></a>
 #### `set_settings` — Change settings
