@@ -138,6 +138,15 @@ static const ConfigOptionDef *def_or_throw(const std::string &key)
 {
     const ConfigOptionDef *def = print_config_def.get(key);
     if (!def || preset_type_of(key) == Preset::TYPE_INVALID) {
+        // Project options that are not in any preset have their own tools (agents looked for them here first).
+        static const std::map<std::string, std::string> own_tool = {
+            {"curr_bed_type", "the plate type is chosen with set_bed_type (current value in get_project.bed_type)"},
+            {"filament_colour", "filament colours are set with set_filament_color (current colours in get_project.presets.filaments)"},
+            {"wipe_tower_x", "the prime tower is moved with set_prime_tower_position (current position in get_project.plates)"},
+            {"wipe_tower_y", "the prime tower is moved with set_prime_tower_position (current position in get_project.plates)"},
+        };
+        if (auto it = own_tool.find(key); it != own_tool.end())
+            throw ToolError("'" + key + "' is a project option, not a preset setting: " + it->second + ".");
         auto        sugg = closest_matches(key, all_setting_keys());
         std::string m    = "Option '" + key + "' not found.";
         if (!sugg.empty()) {

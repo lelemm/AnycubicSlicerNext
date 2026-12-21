@@ -146,6 +146,7 @@ void register_settings_tools(Registry &r);
 void register_scene_tools(Registry &r);
 void register_slice_tools(Registry &r);
 void register_ui_tools(Registry &r);
+void register_edit_tools(Registry &r);
 void register_resources_and_prompts(Registry &r);
 
 // ---------------------------------------------------------------------------------------------

@@ -7677,6 +7677,8 @@ struct Plater::priv
     // Returns true if user clicks OK.
     // Returns true if current_warnings vector is empty without showning the dialog
     bool warnings_dialog();
+    // ui-next MCP: exports requested by an MCP client do not show the modal warnings box.
+    void skip_export_warnings_dialog() { show_warning_dialog = false; }
 
     void on_action_add(SimpleEvent&);
     void on_action_add_plate(SimpleEvent&);
@@ -12012,6 +12014,9 @@ bool Plater::mcp_replace_volume_mesh(int obj_idx, int vol_idx, const std::string
 void Plater::mcp_export_gcode(const std::string& path)
 {
     p->export_gcode(fs::path(path), false);
+    // No modal "There are warnings after slicing models" box on the user's screen: the MCP client gets the same
+    // warnings from slice / get_slice_result, and the box would stay open after the export.
+    p->skip_export_warnings_dialog();
 }
 
 void Plater::priv::replace_with_stl()

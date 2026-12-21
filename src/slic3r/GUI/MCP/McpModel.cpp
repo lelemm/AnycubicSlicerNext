@@ -167,6 +167,13 @@ json object_detail(int obj_idx)
         vj["size_mm"]        = vec3_json(v->mesh().bounding_box().size().cwiseProduct(v->get_scaling_factor().cwiseAbs()), 2);
         vj["setting_overrides"] = config_json(v->config);
         if (v->is_model_part()) vj["mesh_health"] = mesh_health(v->mesh().stats());
+        if (v->is_model_part() && !v->supported_facets.empty())
+            vj["support_paint"] = json{{"enforcer_triangles", v->supported_facets.get_facets(*v, EnforcerBlockerType::ENFORCER).indices.size()},
+                                       {"blocker_triangles", v->supported_facets.get_facets(*v, EnforcerBlockerType::BLOCKER).indices.size()}};
+        {
+            const BoundingBoxf3 vb = o.instances.empty() ? BoundingBoxf3() : v->mesh().transformed_bounding_box(o.instances.front()->get_matrix() * v->get_matrix());
+            if (vb.defined) vj["bounding_box_mm"] = json{{"min", vec3_json(vb.min, 2)}, {"max", vec3_json(vb.max, 2)}};
+        }
         vols.push_back(vj);
     }
     j["volumes"]           = vols;

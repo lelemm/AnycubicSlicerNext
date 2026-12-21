@@ -290,6 +290,7 @@ set(SLIC3R_GUI_SOURCES
     GUI/MCP/McpServer.hpp
     GUI/MCP/McpToolsProject.cpp
     GUI/MCP/McpToolsScene.cpp
+    GUI/MCP/McpToolsEdit.cpp
     GUI/MCP/McpToolsSettings.cpp
     GUI/MCP/McpToolsSlice.cpp
     GUI/MCP/McpToolsUi.cpp

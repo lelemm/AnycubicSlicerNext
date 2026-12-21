@@ -21,6 +21,7 @@ Registry::Registry()
     register_scene_tools(*this);
     register_slice_tools(*this);
     register_ui_tools(*this);
+    register_edit_tools(*this);
     register_resources_and_prompts(*this);
     // Deterministic order for tools/list.
     std::stable_sort(m_tools.begin(), m_tools.end(), [](const ToolDef &a, const ToolDef &b) { return a.name < b.name; });

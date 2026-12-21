@@ -61,6 +61,13 @@ json project_summary_json()
 
     const BoundingBoxf3 bed = p.build_volume().bounding_volume();
     j["build_volume_mm"]    = vec3_json(bed.size(), 1);
+    const ConfigOptionDef *bed_def = print_config_def.get("curr_bed_type");
+    auto bed_name = [bed_def](BedType bt) { return bt > btDefault && bt < btCount ? bed_def->enum_values[size_t(bt) - 1] : std::string("default"); };
+    j["bed_type"] = bed_name(bundle.project_config.opt_enum<BedType>("curr_bed_type"));
+    const DynamicPrintConfig full = bundle.full_config();
+    const bool tower = full.has("enable_prime_tower") && full.opt_bool("enable_prime_tower");
+    const ConfigOptionFloats *tower_x = bundle.project_config.option<ConfigOptionFloats>("wipe_tower_x");
+    const ConfigOptionFloats *tower_y = bundle.project_config.option<ConfigOptionFloats>("wipe_tower_y");
 
     PartPlateList &plates = p.get_partplate_list();
     json           pl     = json::array();
@@ -72,6 +79,9 @@ json project_summary_json()
         pj["objects"]    = plate->get_objects_on_this_plate().size();
         pj["sliced"]     = plate->is_slice_result_valid();
         pj["current"]    = i == plates.get_curr_plate_index();
+        if (plate->get_bed_type() != btDefault) pj["own_bed_type"] = bed_name(plate->get_bed_type());
+        if (tower && tower_x && tower_y)
+            pj["prime_tower_position_mm"] = json::array({round_to(tower_x->get_at(i), 2), round_to(tower_y->get_at(i), 2)});
         pl.push_back(pj);
     }
     j["plates"]        = pl;
@@ -352,8 +362,9 @@ void register_project_tools(Registry &r)
         t.description = "Writes geometry to a file in an allowed exchange folder so you can analyse or modify it with other tools: "
                         "one object or one plate as STL/OBJ (world coordinates in mm, all instance transforms applied, model "
                         "parts merged; negative volumes and modifiers are not subtracted), or a plate / the whole project as a "
-                        "3MF (the app's project format, with settings). Bring a modified mesh back with replace_object_mesh "
-                        "(export it with coordinates='object' for that).";
+                        "3MF (the app's project format, with settings): scope 'project' + format '3mf' is the way to save a copy of "
+                        "the project; the app keeps working on its current file. Bring a modified mesh back with "
+                        "replace_object_mesh (export it with coordinates='object' for that).";
         t.input_schema = schema_object(json{{"scope", prop_enum("What to export.", {"object", "plate", "project"})},
                                             {"format", prop_enum("File format (default stl). 3mf only for plate/project.", {"stl", "obj", "3mf"})},
                                             {"object_id", prop_int("Object to export when scope = object.")},
