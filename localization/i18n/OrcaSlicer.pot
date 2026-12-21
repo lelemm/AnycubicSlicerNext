@@ -32694,3 +32694,18 @@ msgstr ""
 
 msgid "G-code export failed. Please check your model and print settings"
 msgstr ""
+
+# ui-next: mcp-gaps
+#, c-format, boost-format
+msgid "The AI assistant connection (MCP) could not start: port %d is already in use by another program. Choose another port in Preferences."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Start the connection again on the same port, for example after closing the program that used it."
+msgstr ""
+
+#, c-format, boost-format
+msgid "Could not start: port %d is already in use by another program. Choose another port below."
+msgstr ""

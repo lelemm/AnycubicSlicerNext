@@ -57,6 +57,7 @@ struct ServerStatus
     bool        running = false;
     int         port    = 0;
     std::string error;           // last start error (port in use, ...)
+    bool        port_in_use = false; // the start failed because another program holds the port
     int         active_requests = 0;
     std::string last_client;     // name from clientInfo
     long long   last_activity_ms = 0; // steady clock ms of the last authenticated request

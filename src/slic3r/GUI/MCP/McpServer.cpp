@@ -23,9 +23,14 @@
 
 #ifdef _WIN32
 #include <winsock2.h>
+#include <windows.h>
 #else
+#include <cerrno>
+#include <fcntl.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <unistd.h>
 #endif
 
 namespace Slic3r { namespace GUI { namespace MCP {
@@ -85,11 +90,61 @@ public:
     Listener(Server &owner, int port) : m_owner(owner), m_port(port), m_acceptor(m_ioc)
     {
         tcp::endpoint ep(net::ip::make_address("127.0.0.1"), (unsigned short) port);
+        // The sockets must not be inherited by the processes the app starts (WebKit helpers, the cloud-camera
+        // helper, shell commands): a child holding the listening socket keeps the port busy after the server
+        // stopped or the app closed, and connections to it hang. Boost.Asio creates sockets inheritable.
+#if defined(_WIN32)
         m_acceptor.open(ep.protocol());
+        ::SetHandleInformation(reinterpret_cast<HANDLE>(m_acceptor.native_handle()), HANDLE_FLAG_INHERIT, 0);
+        // SO_REUSEADDR on Windows lets another program bind the same port; ask for exclusive use instead.
+        BOOL exclusive = TRUE;
+        ::setsockopt(m_acceptor.native_handle(), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive), sizeof(exclusive));
+#else
+#ifdef SOCK_CLOEXEC
+        int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#else
+        int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+#endif
+        if (fd < 0) throw boost::system::system_error(errno, boost::system::system_category(), "socket");
+        set_cloexec(fd);
+        m_acceptor.assign(tcp::v4(), fd);
+        // Rebinding right after a stop must not fail because of connections in TIME_WAIT. (On POSIX this does
+        // not allow two listeners on the same port.)
         m_acceptor.set_option(net::socket_base::reuse_address(true));
+#endif
         m_acceptor.bind(ep);
         m_acceptor.listen(16);
         m_thread = std::thread([this]() { accept_loop(); });
+    }
+
+#ifndef _WIN32
+    static void set_cloexec(int fd)
+    {
+        int flags = ::fcntl(fd, F_GETFD);
+        if (flags >= 0 && !(flags & FD_CLOEXEC)) ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+    }
+#endif
+
+    // Accepts one connection into `s` with the socket marked non-inheritable from the start (Linux: accept4).
+    void accept_one(tcp::socket &s, beast::error_code &ec)
+    {
+#if defined(_WIN32)
+        m_acceptor.accept(s, ec);
+        if (!ec) ::SetHandleInformation(reinterpret_cast<HANDLE>(s.native_handle()), HANDLE_FLAG_INHERIT, 0);
+#elif defined(__linux__)
+        int fd;
+        do fd = ::accept4(m_acceptor.native_handle(), nullptr, nullptr, SOCK_CLOEXEC);
+        while (fd < 0 && errno == EINTR);
+        if (fd < 0) {
+            ec.assign(errno, boost::system::system_category());
+            return;
+        }
+        s.assign(tcp::v4(), fd, ec);
+        if (ec) ::close(fd);
+#else
+        m_acceptor.accept(s, ec);
+        if (!ec) set_cloexec(s.native_handle());
+#endif
     }
 
     ~Listener() { stop(); }
@@ -204,7 +259,7 @@ private:
         while (!m_stopping) {
             auto              conn = std::make_shared<Conn>(m_ioc);
             beast::error_code ec;
-            m_acceptor.accept(conn->socket, ec);
+            accept_one(conn->socket, ec);
             if (m_stopping) break;
             if (ec) continue;
             reap();
@@ -414,6 +469,7 @@ void Server::start(int port, const std::string &token)
         m_status.running = true;
         m_status.port    = port;
         m_status.error.clear();
+        m_status.port_in_use = false;
         BOOST_LOG_TRIVIAL(info) << "MCP: server listening on 127.0.0.1:" << port;
     } catch (const std::exception &e) {
         m_listener.reset();
@@ -421,6 +477,8 @@ void Server::start(int port, const std::string &token)
         m_status.running = false;
         m_status.port    = port;
         m_status.error   = e.what();
+        auto *se = dynamic_cast<const boost::system::system_error *>(&e);
+        m_status.port_in_use = se && (se->code() == net::error::address_in_use || se->code() == net::error::access_denied);
         BOOST_LOG_TRIVIAL(error) << "MCP: cannot listen on 127.0.0.1:" << port << ": " << e.what();
     }
 }

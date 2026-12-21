@@ -256,17 +256,25 @@ private:
             if (GetParent() && GetParent()->GetSizer()) GetParent()->GetSizer()->Layout();
             force = true;
         }
-        if (s == m_state && !force) return;
-        m_state = s;
+        wxString tip;
         switch (s) {
-        case State::Idle: SetToolTip(wxString::Format(_L("AI assistant connection (MCP) is on: 127.0.0.1:%d. No assistant is active. Click to see the activity log."), st.port)); break;
+        case State::Idle: tip = wxString::Format(_L("AI assistant connection (MCP) is on: 127.0.0.1:%d. No assistant is active. Click to see the activity log."), st.port); break;
         case State::Active:
-            SetToolTip(wxString::Format(_L("An AI assistant is connected through MCP (%s). Click to see what it changed."),
-                                        st.last_client.empty() ? _L("unknown client") : from_u8(st.last_client)));
+            tip = wxString::Format(_L("An AI assistant is connected through MCP (%s). Click to see what it changed."),
+                                   st.last_client.empty() ? _L("unknown client") : from_u8(st.last_client));
             break;
-        case State::Error: SetToolTip(_L("The AI assistant connection (MCP) is enabled but could not start:") + " " + from_u8(st.error)); break;
+        case State::Error:
+            tip = st.port_in_use ? wxString::Format(_L("The AI assistant connection (MCP) could not start: port %d is already in use by another program. "
+                                                       "Choose another port in Preferences."), st.port)
+                                 : _L("The AI assistant connection (MCP) is enabled but could not start:") + " " + from_u8(st.error);
+            break;
         default: break;
         }
+        // The text can change while the state stays the same (e.g. the error is known only after the first start attempt).
+        if (s == m_state && tip == m_tip && !force) return;
+        m_state = s;
+        m_tip   = tip;
+        if (!tip.empty()) SetToolTip(tip);
         const bool show = s != State::Hidden;
         if (IsShown() != show) {
             Show(show);
@@ -306,6 +314,7 @@ private:
 
     wxTimer m_timer;
     State   m_state{State::Hidden};
+    wxString m_tip;
     bool    m_show_label{false};
 };
 
@@ -379,8 +388,13 @@ wxSizer *create_preferences_section(wxWindow *page)
 
     // Details panel (shown only when enabled).
     auto *details = new wxBoxSizer(wxVERTICAL);
-    auto *status  = body_text(page, "", wxColour(144, 144, 144));
-    details->Add(status, 0, wxLEFT | wxTOP, left);
+    auto *row_status = new wxBoxSizer(wxHORIZONTAL);
+    auto *status     = body_text(page, "", wxColour(144, 144, 144));
+    row_status->Add(status, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, left);
+    auto *btn_retry = small_button(page, _L("Try again"));
+    btn_retry->SetToolTip(_L("Start the connection again on the same port, for example after closing the program that used it."));
+    row_status->Add(btn_retry, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, page->FromDIP(8));
+    details->Add(row_status, 0, wxTOP, page->FromDIP(3));
 
     auto *row_port = new wxBoxSizer(wxHORIZONTAL);
     row_port->Add(body_text(page, _L("Port")), 0, wxALIGN_CENTER_VERTICAL | wxLEFT, left);
@@ -436,12 +450,17 @@ wxSizer *create_preferences_section(wxWindow *page)
     auto refresh = [=]() {
         const bool enabled = Server::config_enabled();
         ServerStatus st    = Server::instance().status();
+        const bool failed = enabled && !st.running;
         if (enabled && st.running)
             status->SetLabel(wxString::Format(_L("On: listening on 127.0.0.1:%d"), st.port));
-        else if (enabled)
+        else if (failed && st.port_in_use)
+            status->SetLabel(wxString::Format(_L("Could not start: port %d is already in use by another program. Choose another port below."), st.port));
+        else if (failed)
             status->SetLabel(_L("Could not start:") + " " + from_u8(st.error));
         else
             status->SetLabel(_L("Off"));
+        status->SetForegroundColour(failed ? wxColour(225, 71, 71) : wxColour(144, 144, 144));
+        status->Wrap(page->FromDIP(460));
         std::string tok = cfg->get("mcp_server_token");
         token_text->SetLabel(tok.size() > 8 ? from_u8(tok.substr(0, 4) + "..." + tok.substr(tok.size() - 4)) : wxString());
         std::vector<std::string> dirs = Server::allowed_dirs();
@@ -451,6 +470,7 @@ wxSizer *create_preferences_section(wxWindow *page)
         dirs_text->SetToolTip(d);
         outer->Show(details, enabled, true);
         if (copied->GetLabel().empty()) copied->Hide(); // showing the sizer shows every item in it
+        btn_retry->Show(failed);
         // The Preferences page is a fixed-size window inside a scrolled window: refit both so the section is
         // reachable when it grows or shrinks.
         page->Layout();
@@ -509,6 +529,10 @@ wxSizer *create_preferences_section(wxWindow *page)
         refresh();
     });
     btn_log->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) { show_activity_log(page); });
+    btn_retry->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) {
+        apply_server_config(); // not running -> starts again with the configured port
+        refresh();
+    });
     btn_add_dir->Bind(wxEVT_BUTTON, [=](wxCommandEvent &) {
         wxDirDialog dlg(page, _L("Choose a folder AI assistants may use"), wxEmptyString, wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
         if (dlg.ShowModal() != wxID_OK) return;
