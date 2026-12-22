@@ -500,28 +500,6 @@ set(SLIC3R_GUI_SOURCES
     GUI/PrinterWebViewHandler.cpp
     GUI/PrinterWebViewHandler.hpp
     GUI/PrinterWebView.hpp
-    GUI/Workbench/NetPolicy.cpp
-    GUI/Workbench/NetPolicy.hpp
-    GUI/Workbench/MqttClient.cpp
-    GUI/Workbench/MqttClient.hpp
-    GUI/Workbench/SsdpSearch.cpp
-    GUI/Workbench/SsdpSearch.hpp
-    GUI/Workbench/LocalHttpServer.cpp
-    GUI/Workbench/LocalHttpServer.hpp
-    GUI/Workbench/CloudAccount.cpp
-    GUI/Workbench/CloudAccount.hpp
-    GUI/Workbench/CloudCamera.cpp
-    GUI/Workbench/CloudCamera.hpp
-    GUI/Workbench/CloudLogin.cpp
-    GUI/Workbench/CloudLogin.hpp
-    GUI/Workbench/CloudPrint.cpp
-    GUI/Workbench/CloudPrint.hpp
-    GUI/Workbench/PrintAction.cpp
-    GUI/Workbench/PrintAction.hpp
-    GUI/Workbench/WorkbenchHost.cpp
-    GUI/Workbench/WorkbenchHost.hpp
-    GUI/Workbench/WorkbenchPanel.cpp
-    GUI/Workbench/WorkbenchPanel.hpp
     GUI/PrintHostDialogs.cpp
     GUI/PrintHostDialogs.hpp
     GUI/PrintOptionsDialog.cpp
@@ -895,6 +873,35 @@ set(SLIC3R_GUI_SOURCES
     Utils/wxInspectorPlugins/CustomWidgetsPlugin.cpp
     Utils/wxInspectorPlugins/Registration.hpp
 )
+
+# Ours: the Anycubic Device page (Workbench: LAN + cloud bridge, cloud sign-in, print, camera), Anycubic edition only
+# (root CMakeLists, ACNEXT_EDITION). The generic edition keeps upstream's Device tab and printer connectivity.
+if (ACNEXT_EDITION_ANYCUBIC)
+    list(APPEND SLIC3R_GUI_SOURCES
+    GUI/Workbench/NetPolicy.cpp
+    GUI/Workbench/NetPolicy.hpp
+    GUI/Workbench/MqttClient.cpp
+    GUI/Workbench/MqttClient.hpp
+    GUI/Workbench/SsdpSearch.cpp
+    GUI/Workbench/SsdpSearch.hpp
+    GUI/Workbench/LocalHttpServer.cpp
+    GUI/Workbench/LocalHttpServer.hpp
+    GUI/Workbench/CloudAccount.cpp
+    GUI/Workbench/CloudAccount.hpp
+    GUI/Workbench/CloudCamera.cpp
+    GUI/Workbench/CloudCamera.hpp
+    GUI/Workbench/CloudLogin.cpp
+    GUI/Workbench/CloudLogin.hpp
+    GUI/Workbench/CloudPrint.cpp
+    GUI/Workbench/CloudPrint.hpp
+    GUI/Workbench/PrintAction.cpp
+    GUI/Workbench/PrintAction.hpp
+    GUI/Workbench/WorkbenchHost.cpp
+    GUI/Workbench/WorkbenchHost.hpp
+    GUI/Workbench/WorkbenchPanel.cpp
+    GUI/Workbench/WorkbenchPanel.hpp
+    )
+endif ()
 
 # Design/CAD tab: parametric sketch UI, its gizmos, and the MCP control socket.
 # All of it sits behind SLIC3R_CAD and links the CAD kernel in libslic3r.

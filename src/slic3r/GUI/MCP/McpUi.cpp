@@ -357,9 +357,9 @@ static std::string desktop_bridge_config()
     // Claude Desktop launches local servers as commands: use the bundled stdio bridge.
     boost::filesystem::path bridge = boost::filesystem::path(resources_dir()) / "mcp" / "mcp_stdio_bridge.py";
     nlohmann::ordered_json  j;
-    j["mcpServers"]["anycubic-slicer"]["command"] = "python3";
-    j["mcpServers"]["anycubic-slicer"]["args"]    = {bridge.string()};
-    j["mcpServers"]["anycubic-slicer"]["env"]     = {{"ACNEXT_MCP_URL", "http://127.0.0.1:" + std::to_string(Server::config_port()) + "/mcp"},
+    j["mcpServers"][CLIENT_ENTRY]["command"] = "python3";
+    j["mcpServers"][CLIENT_ENTRY]["args"]    = {bridge.string()};
+    j["mcpServers"][CLIENT_ENTRY]["env"]     = {{"ACNEXT_MCP_URL", "http://127.0.0.1:" + std::to_string(Server::config_port()) + "/mcp"},
                                                      {"ACNEXT_MCP_TOKEN", Server::config_token()}};
     return j.dump(2);
 }

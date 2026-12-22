@@ -12,7 +12,7 @@
   var models = [];
   var sel = {};            // model -> Set of nozzles
   var query = "";
-  var FIRST = ["Anycubic", "Custom"];
+  var FIRST = G.edition === "generic" ? ["Custom"] : ["Anycubic", "Custom"];
 
   function vendorName(v) {
     if (v === "BBL") return "Bambu Lab";

@@ -1,4 +1,5 @@
 #include "WebGuideDialog.hpp"
+#include "libslic3r_version.h" // ACNEXT_EDITION
 #include "CloudProvider.hpp"
 #include "ConfigWizard.hpp"
 
@@ -364,6 +365,8 @@ wxString GuideFrame::SetStartPage(GuidePage startpage, bool load)
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__<< boost::format(", strlang=%1%") % into_u8(strlang);
     if (strlang != "")
         TargetUrl = wxString::Format("%s&lang=%s", w2s(TargetUrl), strlang);
+    // Ours: the pages name the product and order the printer list per edition (CMake ACNEXT_EDITION).
+    TargetUrl += "&edition=" ACNEXT_EDITION;
 
     if (load)
         load_url(TargetUrl);

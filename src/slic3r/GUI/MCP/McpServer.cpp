@@ -41,7 +41,7 @@ namespace http  = boost::beast::http;
 using tcp       = boost::asio::ip::tcp;
 
 static const std::vector<std::string> LEGACY_VERSIONS = {"2025-11-25", "2025-06-18", "2025-03-26"};
-static const char *SERVER_NAME = "anycubic-slicer-next";
+static const char *SERVER_NAME = SERVER_ID;
 
 static long long now_ms()
 {
@@ -73,7 +73,7 @@ static std::string server_version() { return std::string(SLIC3R_VERSION); }
 
 static std::string server_instructions()
 {
-    return "This server controls the AnycubicSlicerNext 3D-printing slicer running on the user's computer. "
+    return "This server controls the " ACNEXT_PRODUCT_NAME " 3D-printing slicer running on the user's computer. "
            "Typical loop: get_project -> list_objects / get_object (+ render_view to look at a part) -> read settings with "
            "get_settings / search_options -> change them with set_settings or edit the scene -> slice -> get_slice_result -> "
            "compare -> export_gcode. Every change appears in the app's undo history or as a modified setting the user can revert, "
@@ -398,7 +398,7 @@ std::string Server::default_exchange_dir()
 {
     boost::filesystem::path p(into_u8(wxStandardPaths::Get().GetDocumentsDir()));
     if (p.empty()) p = boost::filesystem::path(data_dir());
-    return (p / "AnycubicSlicerNext-MCP").string();
+    return (p / (ACNEXT_PRODUCT_KEY "-MCP")).string();
 }
 
 static std::mutex               s_dirs_mtx;
@@ -435,7 +435,7 @@ std::string Server::client_config_json()
     http_entry["url"]                      = "http://127.0.0.1:" + std::to_string(config_port()) + ENDPOINT_PATH;
     http_entry["headers"]["Authorization"] = "Bearer " + config_token();
     json root;
-    root["mcpServers"]["anycubic-slicer"] = http_entry;
+    root["mcpServers"][CLIENT_ENTRY] = http_entry;
     return root.dump(2);
 }
 
@@ -566,7 +566,7 @@ void Server::handle(const HttpRequest &req, ResponseWriter &out)
     // Bearer token. Tokens in the query string are not accepted.
     const std::string auth = req.header("authorization");
     if (!boost::istarts_with(auth, "Bearer ") || !constant_time_equal(boost::trim_copy(auth.substr(7)), m_token)) {
-        out.send(401, {{"Content-Type", "application/json"}, {"WWW-Authenticate", "Bearer realm=\"AnycubicSlicerNext MCP\""}},
+        out.send(401, {{"Content-Type", "application/json"}, {"WWW-Authenticate", "Bearer realm=\"" ACNEXT_PRODUCT_KEY " MCP\""}},
                  rpc_error(nullptr, -32600, "Unauthorized: send 'Authorization: Bearer <token>' with the token shown in "
                                              "the slicer's Preferences > AI assistant (MCP).")
                      .dump());
@@ -682,7 +682,7 @@ void Server::handle_post(const HttpRequest &req, ResponseWriter &out)
         result["capabilities"]["tools"]    = json{{"listChanged", false}};
         result["capabilities"]["resources"] = json{{"subscribe", false}, {"listChanged", false}};
         result["capabilities"]["prompts"]  = json{{"listChanged", false}};
-        result["serverInfo"]               = json{{"name", SERVER_NAME}, {"title", "AnycubicSlicerNext"}, {"version", server_version()}};
+        result["serverInfo"]               = json{{"name", SERVER_NAME}, {"title", ACNEXT_PRODUCT_KEY}, {"version", server_version()}};
         result["instructions"]             = server_instructions();
         json resp{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
         out.send(200, {{"Content-Type", "application/json"}, {"Mcp-Session-Id", new_sid}}, resp.dump());

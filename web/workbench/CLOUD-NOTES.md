@@ -50,7 +50,8 @@ STILL UNVERIFIED:
 
 ### Vendor folder default
 
-`ACNEXT_VENDOR_DIR`, else app config `workbench_vendor_dir`, else `<base>/.secrets/anycubic-cloud` (base = folder
+`ACNEXT_VENDOR_DIR`, else app config `workbench_vendor_dir`, else `<data folder>/vendor` when it holds `cloud.json`
+(Windows: `%APPDATA%\AnycubicSlicerNext\vendor\`), else `<base>/.secrets/anycubic-cloud` (base = folder
 holding `resources/`: repository root in a build tree, install folder otherwise; git-ignored). With
 `ACNEXT_NET_LOOPBACK=1` only an explicit `ACNEXT_VENDOR_DIR` is used.
 

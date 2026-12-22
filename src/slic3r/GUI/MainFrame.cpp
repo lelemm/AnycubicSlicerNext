@@ -145,7 +145,9 @@
 #include <wx/glcanvas.h>
 #endif // __WXGTK__
 #include <slic3r/GUI/CreatePresetsDialog.hpp>
+#if ACNEXT_EDITION_ANYCUBIC
 #include "Workbench/WorkbenchPanel.hpp"
+#endif
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Model.hpp"
 #include "slic3r/GUI/DeviceManager.hpp"
@@ -166,7 +168,9 @@
 
 
 using json = nlohmann::json;
+#if ACNEXT_EDITION_ANYCUBIC
 #include "Workbench/PrintAction.hpp"
+#endif
 
 namespace Slic3r {
 namespace GUI {
@@ -1775,11 +1779,13 @@ void MainFrame::show_device(bool should_use_native) {
     }
 
     if (should_use_native) {
+#if ACNEXT_EDITION_ANYCUBIC
         if (m_workbench && (idx = m_tabpanel->FindPage(m_workbench)) != wxNOT_FOUND) { // ui-next track-e
             m_workbench->Show(false);
             m_tabpanel->RemovePage(idx);
             m_workbench->on_removed();
         }
+#endif
         if (m_monitor_page->in_book()) {
             fit_tab_labels(); // ORCA on printer change - same button layout
             return;
@@ -1812,6 +1818,7 @@ void MainFrame::show_device(bool should_use_native) {
 #endif // _MSW_DARK_MODE
 
     } else {
+#if ACNEXT_EDITION_ANYCUBIC // the generic edition keeps upstream's print host view
         // ui-next track-e: Anycubic printers without a print host get our Workbench page instead of the print host view.
         const bool workbench = Workbench::use_workbench_for_selected_printer();
         if (workbench) {
@@ -1849,6 +1856,7 @@ void MainFrame::show_device(bool should_use_native) {
             m_tabpanel->RemovePage(idx);
             m_workbench->on_removed();
         }
+#endif // ACNEXT_EDITION_ANYCUBIC
         if (m_printer_view_page->in_book()) {
             fit_tab_labels(); // ORCA on printer change - same button layout
             return;
@@ -2200,8 +2208,12 @@ bool MainFrame::can_send_gcode() const
         if (! print_host_opt) return false;
         if (!print_host_opt->value.empty())
             return true;
+#if ACNEXT_EDITION_ANYCUBIC
         // ui-next print: Anycubic printers without a print host print through the cloud (Device tab).
         return Workbench::print_action_applies() && Workbench::print_action_ready();
+#else
+        return false;
+#endif
     }
     return true;
 }
@@ -2755,8 +2767,10 @@ bool MainFrame::get_enable_print_status()
 
     // ui-next print: say why "Print" cannot be used for an Anycubic printer (not signed in, LAN only, send running).
     m_print_hint.clear();
+#if ACNEXT_EDITION_ANYCUBIC
     if (m_print_select == eSendGcode && Workbench::print_action_applies())
         Workbench::print_action_ready(&m_print_hint);
+#endif
     if (m_print_btn)
         m_print_btn->SetToolTip(m_print_hint);
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": m_print_select %1%, enable= %2% ")%m_print_select %enable;

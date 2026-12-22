@@ -11,13 +11,17 @@
 <body>
 <main class="g-center">
   <div class="inner">
-    <img class="logo" src="../../../images/AnycubicSlicer.png" alt="">
-    <h1 data-i18n="welcome.title">Welcome</h1>
+    <img id="logo" class="logo" src="../../../images/AnycubicSlicer.png" alt="">
+    <h1 id="title" data-i18n="welcome.title">Welcome</h1>
     <p data-i18n="welcome.body"></p>
     <button id="start" class="btn pri lg" type="button" style="margin-top:18px" data-i18n="welcome.start">Get started</button>
   </div>
 </main>
 <script>
+  if (G.edition === "generic") {
+    document.getElementById("logo").src = "../../../images/OrcaSlicer_192px.png";
+    document.getElementById("title").dataset.i18n = "welcome.title.generic";
+  }
   document.getElementById("start").addEventListener("click", function () { G.go("11"); });
 </script>
 </body>

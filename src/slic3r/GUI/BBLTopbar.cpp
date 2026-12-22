@@ -185,7 +185,12 @@ BBLTopbar::BBLTopbar(wxWindow* pwin, wxFrame* parent)
 static wxBitmap topbar_logo_bitmap(wxWindow* win)
 {
     wxImage img;
-    if (img.LoadFile(Slic3r::var("AnycubicSlicer.png"), wxBITMAP_TYPE_PNG)) {
+#if ACNEXT_EDITION_ANYCUBIC
+    const char* logo = "AnycubicSlicer.png";
+#else
+    const char* logo = "OrcaSlicer_192px.png"; // generic edition: no Anycubic branding
+#endif
+    if (img.LoadFile(Slic3r::var(logo), wxBITMAP_TYPE_PNG)) {
         int sz = win->FromDIP(24);
         img.Rescale(sz, sz, wxIMAGE_QUALITY_HIGH);
         return wxBitmap(img);

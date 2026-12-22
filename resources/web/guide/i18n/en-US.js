@@ -24,6 +24,7 @@
   "common.selected": "{n} selected",
 
   "welcome.title": "Welcome to Anycubic Slicer Next",
+  "welcome.title.generic": "Welcome to OrcaSlicer Next",
   "welcome.body": "A few quick steps to set up your printer and filaments. You can change all of this later.",
   "welcome.start": "Get started",
 

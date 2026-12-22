@@ -81,6 +81,32 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_VERSION VERSION_LESS "3.25")
 endif ()
 
 include("version.inc")
+
+# Product edition (ours):
+#   anycubic - "Anycubic Slicer Next": UI Next, MCP, and the Anycubic Device page (Workbench: LAN + cloud bridge,
+#              cloud sign-in, cloud print, cloud camera).
+#   generic  - "OrcaSlicer Next": UI Next and MCP, no Anycubic code paths; Device tab and printer connectivity are
+#              upstream OrcaSlicer's.
+# The edition also names the data folder, the installer, its install folder and registry keys, so the two editions
+# (and a stock OrcaSlicer) install side by side.
+set(ACNEXT_EDITION "anycubic" CACHE STRING "Product edition: anycubic or generic")
+set_property(CACHE ACNEXT_EDITION PROPERTY STRINGS anycubic generic)
+if (ACNEXT_EDITION STREQUAL "anycubic")
+    set(ACNEXT_EDITION_ANYCUBIC 1)
+    set(ACNEXT_PRODUCT_NAME "Anycubic Slicer Next")
+    set(ACNEXT_PRODUCT_KEY "AnycubicSlicerNext")
+    set(ACNEXT_PRODUCT_ICON "AnycubicSlicerNext")
+elseif (ACNEXT_EDITION STREQUAL "generic")
+    set(ACNEXT_EDITION_ANYCUBIC 0)
+    set(ACNEXT_PRODUCT_NAME "OrcaSlicer Next")
+    set(ACNEXT_PRODUCT_KEY "OrcaSlicerNext")
+    set(ACNEXT_PRODUCT_ICON "OrcaSlicer")
+else ()
+    message(FATAL_ERROR "ACNEXT_EDITION must be 'anycubic' or 'generic', not '${ACNEXT_EDITION}'")
+endif ()
+add_compile_definitions("ACNEXT_EDITION_ANYCUBIC=${ACNEXT_EDITION_ANYCUBIC}")
+message(STATUS "Edition: ${ACNEXT_EDITION} (${ACNEXT_PRODUCT_NAME}, data folder name ${ACNEXT_PRODUCT_KEY})")
+
 include(GNUInstallDirs)
 include(CMakeDependentOption)
 
@@ -1346,12 +1372,19 @@ endif ()
 install(FILES ${CMAKE_SOURCE_DIR}/LICENSE.txt DESTINATION ".")
 configure_file(${LIBDIR}/dev-utils/platform/unix/fhs.hpp.in ${LIBDIR_BIN}/dev-utils/platform/unix/fhs.hpp)
 
-set (CPACK_PACKAGE_NAME "OrcaSlicer")
-set (CPACK_PACKAGE_VENDOR "SoftFever")
+# Our editions install side by side (with each other and with a stock OrcaSlicer): product name, install folder,
+# Start-menu folder and shortcut, registry and uninstaller keys all come from the edition (ACNEXT_PRODUCT_*).
+set (CPACK_PACKAGE_NAME "${ACNEXT_PRODUCT_NAME}")
+set (CPACK_PACKAGE_VENDOR "${ACNEXT_PRODUCT_NAME}")
 set (CPACK_PACKAGE_VERSION_MAJOR "${ORCA_VERSION_MAJOR}")
 set (CPACK_PACKAGE_VERSION_MINOR "${ORCA_VERSION_MINOR}")
 set (CPACK_PACKAGE_VERSION_PATCH "${ORCA_VERSION_PATCH}")
-set (CPACK_PACKAGE_FILE_NAME "OrcaSlicer_Windows_Installer_V${SoftFever_VERSION}")
+# ACNEXT_RELEASE_VERSION (the release tag without its "v", set by the release workflow) names the installer;
+# the program's own version scheme (SoftFever_VERSION, the upstream base) stays as it is.
+if (NOT ACNEXT_RELEASE_VERSION)
+    set (ACNEXT_RELEASE_VERSION "${SoftFever_VERSION}")
+endif ()
+set (CPACK_PACKAGE_FILE_NAME "${ACNEXT_PRODUCT_KEY}_Windows_Installer_${ACNEXT_RELEASE_VERSION}")
 # Suffix the Windows installer with its target arch so the x64 and arm64 builds
 # produce distinct filenames (matches ARCH_SUFFIX in build_orca.yml). Same
 # CMAKE_SYSTEM_PROCESSOR mapping used by orcaslicer_copy_dlls() above.
@@ -1362,20 +1395,24 @@ if (WIN32)
         string (APPEND CPACK_PACKAGE_FILE_NAME "_x64")
     endif ()
 endif ()
-set (CPACK_PACKAGE_DESCRIPTION_SUMMARY "Orca Slicer is an open source slicer for FDM printers")
-set (CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/OrcaSlicer/OrcaSlicer")
-set (CPACK_PACKAGE_INSTALL_DIRECTORY ${CPACK_PACKAGE_NAME})
-set (CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/resources/images\\\\OrcaSlicer.ico")
+set (CPACK_PACKAGE_DESCRIPTION_SUMMARY "${ACNEXT_PRODUCT_NAME}, an open source slicer for FDM printers based on OrcaSlicer")
+set (CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/lelemm/AnycubicSlicerNext")
+set (CPACK_PACKAGE_INSTALL_DIRECTORY "${ACNEXT_PRODUCT_NAME}")
+set (CPACK_NSIS_DISPLAY_NAME "${ACNEXT_PRODUCT_NAME}")
+set (CPACK_NSIS_PACKAGE_NAME "${ACNEXT_PRODUCT_NAME}")
+set (CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/resources/images\\\\${ACNEXT_PRODUCT_ICON}.ico")
 set (CPACK_NSIS_MUI_ICON "${CPACK_PACKAGE_ICON}")
 set (CPACK_NSIS_MUI_UNIICON "${CPACK_PACKAGE_ICON}")
 # Relative to the install dir: CPack's NSIS template prefixes $INSTDIR itself.
 set (CPACK_NSIS_INSTALLED_ICON_NAME "orca-slicer.exe")
 set (CPACK_PACKAGE_CHECKSUM SHA256)
-set (CPACK_PACKAGE_INSTALL_REGISTRY_KEY "OrcaSlicer")
+set (CPACK_PACKAGE_INSTALL_REGISTRY_KEY "${ACNEXT_PRODUCT_KEY}")
 set (CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
 set (CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
 # set (CPACK_NSIS_MODIFY_PATH "ON")
-set(CPACK_PACKAGE_EXECUTABLES "orca-slicer;OrcaSlicer")
+# The program file stays orca-slicer.exe (Bambu's network plug-in checks the host's file name); the shortcut is named
+# after the edition.
+set(CPACK_PACKAGE_EXECUTABLES "orca-slicer;${ACNEXT_PRODUCT_NAME}")
 set(CPACK_CREATE_DESKTOP_LINKS "orca-slicer")
 set (CPACK_RESOURCE_FILE_LICENSE ${CMAKE_SOURCE_DIR}/LICENSE.txt) # must also include in install command
 

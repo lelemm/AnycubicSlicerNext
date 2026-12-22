@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""stdio <-> Streamable HTTP bridge for the AnycubicSlicerNext MCP server.
+"""stdio <-> Streamable HTTP bridge for the slicer's MCP server.
 
 Some MCP clients (for example Claude Desktop's local configuration) can only start a command and talk to it
 over stdin/stdout. This script is that command: it forwards every JSON-RPC message it reads on stdin to the

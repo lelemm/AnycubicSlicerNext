@@ -25,6 +25,14 @@ namespace Slic3r { namespace GUI { namespace MCP {
 constexpr const char *MODERN_VERSION = "2026-07-28";
 constexpr const char *ENDPOINT_PATH  = "/mcp";
 constexpr int         DEFAULT_PORT   = 13680;
+// Names the server and its entry in client configurations; per edition (CMake ACNEXT_EDITION).
+#if ACNEXT_EDITION_ANYCUBIC
+constexpr const char *CLIENT_ENTRY   = "anycubic-slicer";
+constexpr const char *SERVER_ID      = "anycubic-slicer-next";
+#else
+constexpr const char *CLIENT_ENTRY   = "orca-slicer-next";
+constexpr const char *SERVER_ID      = "orca-slicer-next";
+#endif
 
 struct HttpRequest
 {

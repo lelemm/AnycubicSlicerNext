@@ -5,12 +5,14 @@
  *   page -> app : window.wx.postMessage(JSON string) {sequence_id, command, data?}
  *   app -> page : HandleStudio(object)   (e.g. response_userguide_profile)
  * Language: ?lang=<app code> on the first page (0/index.html?target=..&lang=pt_BR); it is carried in the
- * links between pages and remembered in localStorage. Theme: the app writes "dark"/"light" into the user
+ * links between pages and remembered in localStorage. Edition: ?edition=anycubic|generic (product name, logo,
+ * printer order), carried and remembered the same way. Theme: the app writes "dark"/"light" into the user
  * agent and reloads web views when the theme changes, so it is read once at load.
  */
 (function () {
   "use strict";
   var LANG_KEY = "ui-next.guide.lang";
+  var EDITION_KEY = "ui-next.guide.edition";
 
   document.documentElement.dataset.theme = /\bdark\b/i.test(navigator.userAgent) ? "dark" : "light";
 
@@ -20,6 +22,11 @@
   // pages opened without ?lang (e.g. 6, the plug-in download dialog) use the language last passed to Home (loaded at every start), else the wizard's
   else { try { appLang = localStorage.getItem("ui-next.home.lang") || localStorage.getItem(LANG_KEY) || ""; } catch (e) { appLang = ""; } }
   var lang = /^pt/i.test(appLang) ? "pt-BR" : "en-US";
+  var edition = params.get("edition");
+  if (edition) { try { localStorage.setItem(EDITION_KEY, edition); } catch (e) {} }
+  else { try { edition = localStorage.getItem(EDITION_KEY) || ""; } catch (e) { edition = ""; } }
+  edition = edition === "generic" ? "generic" : "anycubic";
+  document.documentElement.dataset.edition = edition;
   var all = window.GUIDE_I18N || {};
   var STR = Object.assign({}, all["en-US"], all[lang] || {});
 
@@ -43,7 +50,7 @@
   }
   /* go("22") -> ../22/index.html?lang=.. */
   function go(page) {
-    var q = appLang ? "?lang=" + encodeURIComponent(appLang) : "";
+    var q = "?edition=" + edition + (appLang ? "&lang=" + encodeURIComponent(appLang) : "");
     window.location.href = "../" + page + "/index.html" + q;
   }
   function el(tag, cls, text) {
@@ -62,7 +69,7 @@
 
   window.addEventListener("wheel", function (e) { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
 
-  window.G = { lang: lang, appLang: appLang, t: t, translate: translate, send: send, go: go, el: el, on: on };
+  window.G = { lang: lang, appLang: appLang, edition: edition, t: t, translate: translate, send: send, go: go, el: el, on: on };
   document.documentElement.lang = lang;
   document.addEventListener("DOMContentLoaded", function () { translate(); });
 })();

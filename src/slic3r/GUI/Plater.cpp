@@ -207,7 +207,9 @@
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignPanel.hpp"
 #endif
+#if ACNEXT_EDITION_ANYCUBIC
 #include "Workbench/PrintAction.hpp" // ui-next print
+#endif
 #include "format.hpp"
 #include "3DScene.hpp"
 #include "GLCanvas3D.hpp"
@@ -3865,9 +3867,11 @@ void Sidebar::update_all_preset_comboboxes()
         wxString apikey;
         if(url.empty()) {
             url = file_url_from_path(boost::filesystem::path(resources_dir()) / "web/orca/missing_connection.html");
+#if ACNEXT_EDITION_ANYCUBIC
             // ui-next print: Anycubic printers without a print host print through the cloud (Device tab).
             if (Workbench::print_action_applies())
                 print_btn_type = MainFrame::PrintSelectType::eSendGcode;
+#endif
         }
         else {
             const auto host_type = cfg.option<ConfigOptionEnum<PrintHostType>>("host_type")->value;
@@ -14113,10 +14117,12 @@ void Plater::priv::on_action_send_gcode(SimpleEvent&)
     if (q != nullptr) {
         BOOST_LOG_TRIVIAL(debug) << __FUNCTION__ << ":received export gcode event\n" ;
         // ui-next print: Anycubic printers without a print host -> send sheet in the Device tab (cloud).
+#if ACNEXT_EDITION_ANYCUBIC
         if (Workbench::print_action_applies()) {
             Workbench::run_print_action();
             return;
         }
+#endif
         q->send_gcode_legacy();
     }
 }
@@ -14583,7 +14589,7 @@ void Plater::priv::set_project_name(const wxString& project_name)
     if (!m_project_name.IsEmpty())
         wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
-    wxGetApp().mainframe->SetTitle(m_project_name + " - OrcaSlicer");
+    wxGetApp().mainframe->SetTitle(m_project_name + " - " SLIC3R_APP_FULL_NAME);
     wxGetApp().mainframe->topbar()->SetTitle(m_project_name);
 #endif
 }
@@ -14603,7 +14609,7 @@ void Plater::priv::update_title_dirty_status()
     wxGetApp().mainframe->SetTitle(title);
     wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
-    wxGetApp().mainframe->SetTitle(title + " - OrcaSlicer");
+    wxGetApp().mainframe->SetTitle(title + " - " SLIC3R_APP_FULL_NAME);
     wxGetApp().mainframe->topbar()->SetTitle(title);
 #endif    
 }

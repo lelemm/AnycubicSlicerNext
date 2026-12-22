@@ -158,7 +158,15 @@ void CloudAccount::load()
     if (dir.empty() && wxGetApp().app_config && !loopback_only())
         dir = wxGetApp().app_config->get("workbench_vendor_dir");
     if (dir.empty() && !loopback_only()) {
-        // Default: <base>/.secrets/anycubic-cloud, where <base> is the folder that holds the app's resources/
+        // Default 1: <data folder>/vendor (e.g. %APPDATA%\AnycubicSlicerNext\vendor on Windows). Read at run time
+        // only: the material is never part of the repository, the build or an installer.
+        boost::system::error_code ec;
+        fs::path def = fs::path(Slic3r::data_dir()) / "vendor";
+        if (!Slic3r::data_dir().empty() && fs::is_regular_file(def / "cloud.json", ec))
+            dir = def.string();
+    }
+    if (dir.empty() && !loopback_only()) {
+        // Default 2: <base>/.secrets/anycubic-cloud, where <base> is the folder that holds the app's resources/
         // (the repository root in a build tree, the install folder otherwise). Git-ignored, never shipped.
         boost::system::error_code ec;
         fs::path res = fs::canonical(fs::path(Slic3r::resources_dir()), ec);
