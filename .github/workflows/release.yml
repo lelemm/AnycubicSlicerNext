@@ -257,7 +257,7 @@ jobs:
             $_.FullName -match '[\\/]\.secrets[\\/]|cloud-session\.json|mqtt_client\.(crt|key)$|mqtt_ca\.crt$|agora' }
           if ($bad) { $bad | ForEach-Object { Write-Host $_.FullName }; throw "Private or third-party material found in the package." }
           if ("${{ matrix.edition }}" -eq "generic" -and (Test-Path build/OrcaSlicer/resources/web/workbench)) {
-            Write-Host "note: the generic edition ships the (unused) Workbench web files"
+            throw "The generic edition must not ship the Anycubic Workbench web app."
           }
 
       - name: Create installer
