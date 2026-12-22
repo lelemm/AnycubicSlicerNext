@@ -1,66 +1,9 @@
 name: Build all
 
+# Ours: upstream's full multi-platform CI, kept for manual runs only. In this fork pushes, pull requests and the
+# nightly schedule do not start it (it would build Linux, Windows, macOS and Flatpak on every push). The Windows
+# releases of our editions are built by release.yml.
 on:
-  push:
-    branches:
-     - main
-     - release/*
-    paths:
-     - 'deps/**'
-     - 'deps_src/**'
-     - 'cmake/**'
-     - 'src/**'
-     - '**/CMakeLists.txt'
-     - 'version.inc'
-     - 'localization/**'
-     - 'resources/**'
-     - ".github/workflows/build_*.yml"
-     - ".github/workflows/unit_tests*.yml"
-     - 'build_linux.sh'
-     - 'build_win.bat'
-     - 'scripts/test_build_win.ps1'
-     - 'scripts/check_exception_throw_info.ps1'
-     - 'scripts/test_check_exception_throw_info.ps1'
-     - 'build_release_macos.sh'
-     - 'scripts/build_preset_cache.*'
-     - 'scripts/prune_cached_presets.ps1'
-     - 'scripts/test_prune_cached_presets.ps1'
-     - 'scripts/flatpak/**'
-     - 'scripts/msix/**'
-     - 'scripts/sign_windows.ps1'
-     - 'tests/**'
-
-  pull_request:
-    branches:
-     - main
-     - release/*
-    paths:
-     - 'deps/**'
-     - 'deps_src/**'
-     - 'cmake/**'
-     - 'src/**'
-     - '**/CMakeLists.txt'
-     - 'version.inc'
-     - ".github/workflows/build_*.yml"
-     - ".github/workflows/unit_tests*.yml"
-     - 'build_linux.sh'
-     - 'build_win.bat'
-     - 'scripts/test_build_win.ps1'
-     - 'scripts/check_exception_throw_info.ps1'
-     - 'scripts/test_check_exception_throw_info.ps1'
-     - 'build_release_macos.sh'
-     - 'scripts/build_preset_cache.*'
-     - 'scripts/prune_cached_presets.ps1'
-     - 'scripts/test_prune_cached_presets.ps1'
-     - 'scripts/flatpak/**'
-     - 'scripts/msix/**'
-     - 'scripts/sign_windows.ps1'
-     - 'tests/**'
-
-
-  schedule:
-      - cron: '15 2 * * *' # 10:15 AM Singapore time (UTC+8), when macOS runners are least busy
-
   workflow_dispatch: # allows for manual dispatch
     inputs:
       build-deps-only:

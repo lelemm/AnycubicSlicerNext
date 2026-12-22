@@ -1,0 +1,343 @@
+# Windows release of our two editions (see CMakeLists.txt, ACNEXT_EDITION):
+#   anycubic -> "Anycubic Slicer Next"  AnycubicSlicerNext_Windows_Installer_<ver>_x64.exe
+#   generic  -> "OrcaSlicer Next"       OrcaSlicerNext_Windows_Installer_<ver>_x64.exe
+# A pushed tag v<ver> builds both and creates a DRAFT GitHub release for it with both installers and portable zips;
+# publishing the draft is left to a person. A manual run builds both; with the "tag" input it also creates the draft.
+#
+# Reuses upstream's Windows machinery: build_win.bat (clang-cl + Ninja, as upstream's CI), the dependency build,
+# CPack/NSIS. No secrets are used: nothing is signed, and the Anycubic cloud vendor material is never part of the
+# build (the app reads it at run time from %APPDATA%\AnycubicSlicerNext\vendor\).
+name: Release (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+    # TEMPORARY (CI bring-up, removed before merge): pushes to this branch build and refresh the test draft v0.0.0-ci1.
+    branches:
+      - ci/windows-release
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of the draft release to create (e.g. v1.0.0). Empty: build only, artifacts on the run.'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  ARCH: x64
+  NSIS_VERSION: '3.13'
+  NSIS_SHA256: BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="$INPUT_TAG"; fi
+          # TEMPORARY (CI bring-up, removed before merge)
+          if [ "$GITHUB_REF" = "refs/heads/ci/windows-release" ]; then tag="v0.0.0-ci1"; fi
+          if [ -n "$tag" ]; then
+            if ! [[ "$tag" =~ ^v[0-9A-Za-z._-]+$ ]]; then echo "::error::Tag '$tag' must look like v1.2.3"; exit 1; fi
+            version="${tag#v}"
+          else
+            version="dev-${GITHUB_SHA::8}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Tag: ${tag:-<none>}  version: $version"
+
+  # One dependency build, shared by both editions through the Actions cache (the key hashes deps/ only, like
+  # upstream's build_check_cache.yml). Skipped work when the cache already has it.
+  deps:
+    name: Dependencies (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    outputs:
+      cache-key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: 'false'
+
+      - name: Cache key
+        id: key
+        shell: bash
+        run: echo "key=windows-${ARCH}-clang-cache-orcaslicer_deps-build-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up cached dependencies
+        id: lookup
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - uses: lukka/get-cmake@latest
+        if: steps.lookup.outputs.cache-hit != 'true'
+        with:
+          cmakeVersion: "~4.3.0"
+
+      - name: setup MSVC
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Build dependencies
+        if: steps.lookup.outputs.cache-hit != 'true'
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          choco install strawberryperl
+          $deps = "${{ github.workspace }}/deps/build".Replace('\', '/')
+          .\build_win.bat -d --arch $env:ARCH --deps-dir $deps -l -x
+
+      - name: Save dependencies
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+          key: ${{ steps.key.outputs.key }}
+
+  build:
+    name: ${{ matrix.edition }} edition (Windows x64)
+    needs: [version, deps]
+    runs-on: windows-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: anycubic
+            product: AnycubicSlicerNext
+          - edition: generic
+            product: OrcaSlicerNext
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRODUCT: ${{ matrix.product }}
+      # build_win.bat passes this to the slicer's CMake configure.
+      ORCA_SLICER_CMAKE_ARGS: -DACNEXT_EDITION=${{ matrix.edition }} -DACNEXT_RELEASE_VERSION=${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: 'false'
+
+      - name: Restore dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+          key: ${{ needs.deps.outputs.cache-key }}
+          fail-on-cache-miss: true
+
+      - uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: "~4.3.0"
+
+      # Compiler cache per edition (the edition is a compile definition of every target), as upstream's
+      # build_orca.yml does it. A failed install costs the caching, not the build.
+      - name: Name the compiler cache leg
+        shell: bash
+        run: |
+          leg="Windows-${ARCH}-clang-${{ matrix.edition }}"
+          echo "CCACHE_LEG=$leg" >> "$GITHUB_ENV"
+          echo "CCACHE_ENTRY=ccache-$leg-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_ENV"
+
+      - name: Compiler cache
+        id: ccache
+        continue-on-error: true
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: ${{ env.CCACHE_LEG }}
+          max-size: 2G
+          restore: false
+          save: false
+          job-summary: ''
+
+      - name: Restore compiler cache
+        id: ccache_restore
+        if: ${{ steps.ccache.outcome == 'success' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ env.CCACHE_ENTRY }}
+          restore-keys: ccache-${{ env.CCACHE_LEG }}-
+
+      - name: Enable compiler cache
+        if: ${{ steps.ccache.outcome == 'success' }}
+        shell: bash
+        run: |
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
+          echo "CCACHE_DEPEND=1" >> "$GITHUB_ENV"
+          ccache -z
+
+      - name: setup MSVC
+        uses: microsoft/setup-msbuild@v3
+
+      # Pinned portable NSIS kept in the Actions cache (same as upstream's build_orca.yml).
+      - name: Restore NSIS
+        id: nsis-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/nsis
+          key: nsis-${{ env.NSIS_VERSION }}
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          $nsisDir = Join-Path $env:RUNNER_TEMP 'nsis'
+          $makensis = Join-Path $nsisDir 'makensis.exe'
+          if (-not (Test-Path $makensis)) {
+            $zip = Join-Path $env:RUNNER_TEMP "nsis-$env:NSIS_VERSION.zip"
+            curl.exe -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o $zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/$env:NSIS_VERSION/nsis-$env:NSIS_VERSION.zip"
+            if ($LASTEXITCODE -ne 0) { throw "NSIS $env:NSIS_VERSION download failed." }
+            if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:NSIS_SHA256) {
+              throw "NSIS $env:NSIS_VERSION archive does not match its pinned SHA256."
+            }
+            Expand-Archive $zip $env:RUNNER_TEMP
+            Move-Item (Join-Path $env:RUNNER_TEMP "nsis-$env:NSIS_VERSION") $nsisDir
+          }
+          & $makensis /VERSION
+          $nsisDir | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
+
+      - name: Save NSIS
+        if: steps.nsis-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/nsis
+          key: nsis-${{ env.NSIS_VERSION }}
+
+      - name: Build slicer
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          $deps = "${{ github.workspace }}/deps/build".Replace('\', '/')
+          .\build_win.bat -s -i --arch $env:ARCH --build-dir build --deps-dir $deps -l -x
+
+      - name: Compiler cache statistics
+        if: ${{ always() && steps.ccache.outcome == 'success' }}
+        shell: bash
+        run: ccache -s -v || ccache -s
+
+      - name: Save compiler cache
+        if: ${{ always() && steps.ccache_restore.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ env.CCACHE_ENTRY }}
+
+      - name: Build system preset cache
+        shell: cmd
+        # Shipped into both the installed tree (portable zip) and the checkout cpack installs from.
+        run: scripts\build_preset_cache.bat --prune-source build "resources\profiles" "build\OrcaSlicer\resources\profiles"
+
+      - name: Check that no private material is packaged
+        shell: pwsh
+        run: |
+          $bad = Get-ChildItem -Recurse -Force build/OrcaSlicer | Where-Object {
+            $_.FullName -match '[\\/]\.secrets[\\/]|cloud-session\.json|mqtt_client\.(crt|key)$|mqtt_ca\.crt$|agora' }
+          if ($bad) { $bad | ForEach-Object { Write-Host $_.FullName }; throw "Private or third-party material found in the package." }
+          if ("${{ matrix.edition }}" -eq "generic" -and (Test-Path build/OrcaSlicer/resources/web/workbench)) {
+            Write-Host "note: the generic edition ships the (unused) Workbench web files"
+          }
+
+      - name: Create installer
+        working-directory: ${{ github.workspace }}/build
+        shell: pwsh
+        run: |
+          cpack -G NSIS
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content _CPack_Packages/*/NSIS/NSISOutput.log -Tail 80
+            exit 1
+          }
+          Get-ChildItem *.exe | Format-Table Name, Length
+
+      - name: Pack portable zip
+        working-directory: ${{ github.workspace }}/build
+        shell: pwsh
+        run: |
+          Rename-Item OrcaSlicer $env:PRODUCT
+          & "C:/Program Files/7-Zip/7z.exe" a -tzip "${env:PRODUCT}_Windows_${env:VERSION}_x64_portable.zip" $env:PRODUCT
+          if ($LASTEXITCODE -ne 0) { throw "7-Zip failed" }
+          Rename-Item $env:PRODUCT OrcaSlicer
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.product }}_Windows_Installer_${{ env.VERSION }}_x64
+          path: ${{ github.workspace }}/build/${{ matrix.product }}_Windows_Installer_${{ env.VERSION }}_x64.exe
+          if-no-files-found: error
+
+      - name: Upload portable zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.product }}_Windows_${{ env.VERSION }}_x64_portable
+          path: ${{ github.workspace }}/build/${{ matrix.product }}_Windows_${{ env.VERSION }}_x64_portable.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: [version, build]
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Download installers and zips
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la dist
+          files=(dist/*.exe dist/*.zip)
+          [ "${#files[@]}" -eq 4 ] || { echo "::error::expected 2 installers and 2 zips, found ${#files[@]}"; exit 1; }
+          (cd dist && sha256sum *.exe *.zip > SHA256SUMS.txt)
+          notes=$(cat <<EOF
+          Windows x64 installers of two editions, built from ${GITHUB_SHA::10}:
+
+          - **Anycubic Slicer Next** (\`AnycubicSlicerNext_Windows_Installer_${VERSION}_x64.exe\`): UI Next, MCP, and the Anycubic Device page (LAN + cloud). The cloud needs your own vendor folder in \`%APPDATA%\\AnycubicSlicerNext\\vendor\\\`; cloud video is not available on Windows yet.
+          - **OrcaSlicer Next** (\`OrcaSlicerNext_Windows_Installer_${VERSION}_x64.exe\`): UI Next and MCP, with OrcaSlicer's own Device tab and printer connectivity (Bambu Lab, Moonraker, print hosts).
+
+          Both install side by side (and next to a stock OrcaSlicer). The installers are not code-signed.
+          EOF
+          )
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "::error::Release $TAG is already published; not touching it."; exit 1
+            fi
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber dist/*.exe dist/*.zip dist/SHA256SUMS.txt
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+              --title "AnycubicSlicerNext / OrcaSlicer Next ${VERSION}" --notes "$notes" \
+              dist/*.exe dist/*.zip dist/SHA256SUMS.txt
+          fi
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,isDraft,assets -q '{url, isDraft, assets: [.assets[] | {name, size}]}'
