@@ -371,8 +371,8 @@ private:
     bool                                                           m_source_done{false};
 #ifndef _WIN32
     std::shared_ptr<asio::posix::stream_descriptor>                m_src;
+    std::array<char, 256>                                          m_client_buf{}; // only read on the POSIX path
 #endif
-    std::array<char, 256>                                          m_client_buf{};
     unsigned                                                       m_version{11};
 };
 
