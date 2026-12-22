@@ -13,9 +13,6 @@ on:
   push:
     tags:
       - 'v*'
-    # TEMPORARY (CI bring-up, removed before merge): pushes to this branch build and refresh the test draft v0.0.0-ci1.
-    branches:
-      - ci/windows-release
   workflow_dispatch:
     inputs:
       tag:
@@ -50,8 +47,6 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="$INPUT_TAG"; fi
-          # TEMPORARY (CI bring-up, removed before merge)
-          if [ "$GITHUB_REF" = "refs/heads/ci/windows-release" ]; then tag="v0.0.0-ci1"; fi
           if [ -n "$tag" ]; then
             if ! [[ "$tag" =~ ^v[0-9A-Za-z._-]+$ ]]; then echo "::error::Tag '$tag' must look like v1.2.3"; exit 1; fi
             version="${tag#v}"
