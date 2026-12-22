@@ -226,11 +226,24 @@ jobs:
           key: nsis-${{ env.NSIS_VERSION }}
 
       - name: Build slicer
+        id: build
         working-directory: ${{ github.workspace }}
         shell: pwsh
         run: |
           $deps = "${{ github.workspace }}/deps/build".Replace('\', '/')
           .\build_win.bat -s -i --arch $env:ARCH --build-dir build --deps-dir $deps -l -x
+
+      # On a compile failure, finish compiling everything else (-k 0) so the log names every error at once.
+      - name: List every compile error
+        if: ${{ failure() && steps.build.outcome == 'failure' }}
+        working-directory: ${{ github.workspace }}
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" > nul
+          cmake --build build --config Release -- -k 0 > build-errors.log 2>&1
+          findstr /C:"error:" /C:"FAILED:" build-errors.log
+          exit /b 0
 
       - name: Compiler cache statistics
         if: ${{ always() && steps.ccache.outcome == 'success' }}

@@ -95,10 +95,10 @@ public:
         // stopped or the app closed, and connections to it hang. Boost.Asio creates sockets inheritable.
 #if defined(_WIN32)
         m_acceptor.open(ep.protocol());
-        ::SetHandleInformation(reinterpret_cast<HANDLE>(m_acceptor.native_handle()), HANDLE_FLAG_INHERIT, 0);
+        ::SetHandleInformation(reinterpret_cast<HANDLE>(static_cast<SOCKET>(m_acceptor.native_handle())), HANDLE_FLAG_INHERIT, 0);
         // SO_REUSEADDR on Windows lets another program bind the same port; ask for exclusive use instead.
         BOOL exclusive = TRUE;
-        ::setsockopt(m_acceptor.native_handle(), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive), sizeof(exclusive));
+        ::setsockopt(static_cast<SOCKET>(m_acceptor.native_handle()), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive), sizeof(exclusive));
 #else
 #ifdef SOCK_CLOEXEC
         int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -130,7 +130,7 @@ public:
     {
 #if defined(_WIN32)
         m_acceptor.accept(s, ec);
-        if (!ec) ::SetHandleInformation(reinterpret_cast<HANDLE>(s.native_handle()), HANDLE_FLAG_INHERIT, 0);
+        if (!ec) ::SetHandleInformation(reinterpret_cast<HANDLE>(static_cast<SOCKET>(s.native_handle())), HANDLE_FLAG_INHERIT, 0);
 #elif defined(__linux__)
         int fd;
         do fd = ::accept4(m_acceptor.native_handle(), nullptr, nullptr, SOCK_CLOEXEC);
@@ -293,7 +293,7 @@ private:
     {
 #ifdef _WIN32
         DWORD tv = seconds * 1000;
-        setsockopt(s.native_handle(), SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv, sizeof(tv));
+        setsockopt(static_cast<SOCKET>(s.native_handle()), SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv, sizeof(tv));
 #else
         struct timeval tv;
         tv.tv_sec  = seconds;

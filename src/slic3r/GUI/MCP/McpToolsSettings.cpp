@@ -168,8 +168,8 @@ static json option_definition(const std::string &key, const ConfigOptionDef &def
     j["category"] = def.category;
     j["type"]     = type_name(def.type);
     if (!def.sidetext.empty()) j["unit"] = def.sidetext;
-    if (def.min != INT_MIN) j["min"] = def.min;
-    if (def.max != INT_MAX) j["max"] = def.max;
+    if (def.min != static_cast<float>(INT_MIN)) j["min"] = def.min;
+    if (def.max != static_cast<float>(INT_MAX)) j["max"] = def.max;
     if (!def.enum_values.empty()) {
         j["choices"] = def.enum_values;
         if (def.enum_labels.size() == def.enum_values.size()) j["choice_labels"] = def.enum_labels;
@@ -281,10 +281,10 @@ static std::unique_ptr<ConfigOption> make_option(const std::string &key, const C
     // Range check against the option definition.
     auto check = [&](double v, bool is_percent) {
         if (is_percent) return; // ranges in the definitions are for absolute values
-        if (def.min != INT_MIN && v < def.min)
+        if (def.min != static_cast<float>(INT_MIN) && v < def.min)
             throw ToolError("Value " + std::to_string(v) + " for '" + key + "' is below the minimum " + std::to_string(def.min) +
                             (def.sidetext.empty() ? "" : " " + def.sidetext) + ".");
-        if (def.max != INT_MAX && v > def.max)
+        if (def.max != static_cast<float>(INT_MAX) && v > def.max)
             throw ToolError("Value " + std::to_string(v) + " for '" + key + "' is above the maximum " + std::to_string(def.max) +
                             (def.sidetext.empty() ? "" : " " + def.sidetext) + ".");
     };
